@@ -139,7 +139,7 @@ export const loadBalancing: Pattern = {
       q: 'Your API runs on 4 servers at 80% CPU each. You must survive one server failing. What is the minimum fleet size?',
       options: ['4', '5', '6', '8'],
       answer: 1,
-      why: '4 × 80% = 3.2 servers of work. With one down you need ≥ 4 healthy at ≤ 80%… 3.2 / 4 = 80%, so 5 total gives N+1.',
+      why: '4 × 80% = 3.2 servers of work. Keeping each server at ≤ 80% needs 3.2 / 0.8 = 4 healthy servers, so surviving one failure needs 5 (N+1). 4 ignores the failure; 6 or 8 over-provision.',
     },
     {
       id: 'lb-q2',
@@ -154,6 +154,30 @@ export const loadBalancing: Pattern = {
       options: ['DDoS attacks', 'Sending traffic to dead or unhealthy instances', 'Slow database queries', 'Data loss'],
       answer: 1,
       why: 'Health checks remove failing instances from rotation; they don\'t fix slow dependencies or attacks.',
+    },
+    {
+      id: 'lb-q4',
+      q: 'After a deploy, 1 of 10 instances returns HTTP 500 in 2 ms (healthy ones take 50 ms), yet its /health endpoint returns 200. The LB uses least-connections, and the error rate jumps far above 10%. Why?',
+      options: [
+        'The health-check interval is too long',
+        'The failing instance finishes requests fastest, so it always has the fewest open connections and least-connections sends it most of the traffic',
+        'Least-connections ignores instances with errors',
+        'The other 9 instances are overloaded and also failing',
+      ],
+      answer: 1,
+      why: 'A fast-failing instance becomes a black hole under least-connections. A shorter health-check interval would not help because /health still returns 200. Fix with outlier detection on 5xx rate (eject the instance) and health checks that exercise real dependencies.',
+    },
+    {
+      id: 'lb-q5',
+      q: 'A WebSocket chat service runs on 4 instances. You scale to 8, but an hour later the 4 new instances carry almost no connections. What is the most likely reason?',
+      options: [
+        'The new instances are failing health checks',
+        'Long-lived connections stay on the instance that accepted them; the LB only balances new connections',
+        'Round robin does not work with WebSockets',
+        'Clients cache the old instance IPs in DNS',
+      ],
+      answer: 1,
+      why: 'Balancing happens once, at connect time. Failing health checks would show the instances out of rotation, but here they are healthy and simply get only the few new connections. Rebalance by capping connection age or asking a share of clients to reconnect, with jitter to avoid a reconnect storm.',
     },
   ],
   challenge: {
@@ -314,6 +338,25 @@ export const caching: Pattern = {
       answer: 1,
       why: 'Local caches fragment the working set and can\'t be invalidated consistently across nodes.',
     },
+    {
+      id: 'cache-q4',
+      q: 'A product page key gets 20k reads/s and is cached with a 60 s TTL. Every minute, DB CPU spikes to 100% for about a second and p99 latency jumps. Most likely cause?',
+      options: [
+        'Redis evicting keys under memory pressure',
+        'When the hot key expires, thousands of concurrent misses all query the DB at once (cache stampede)',
+        'Replication lag on the DB',
+        'The TTL is too long',
+      ],
+      answer: 1,
+      why: 'The spike repeats exactly on the TTL period, which points to expiry, not eviction (eviction is not periodic). Fix with request coalescing (single-flight), early probabilistic refresh, or serving stale while one request refreshes.',
+    },
+    {
+      id: 'cache-q5',
+      q: 'A service serves 100k reads/s at a 99% hit ratio. A deploy changes the cache key format for some objects and the hit ratio falls to 98%. What happens to DB read load?',
+      options: ['Rises about 1% (to ~1,010/s)', 'Doubles (from ~1,000/s to ~2,000/s)', 'Rises 10×', 'Unchanged'],
+      answer: 1,
+      why: 'DB load is driven by the miss rate: 1% of 100k = 1,000/s, 2% = 2,000/s. A one-point drop in hit ratio doubled the load, which is why you alert on miss rate and DB QPS rather than hit ratio alone.',
+    },
   ],
   challenge: {
     id: 'cache-leaderboard',
@@ -406,7 +449,7 @@ export const cdn: Pattern = {
       title: 'Put a CDN in front',
       tag: 'technique',
       body: [
-        'A CDN is a global network of caching reverse proxies (PoPs). DNS sends each user to a nearby PoP. On a hit it answers in ~10–20 ms; on a miss it fetches from your origin once and caches it.',
+        'A CDN is a global network of caching reverse proxies (PoPs). DNS or anycast routing sends each user to a nearby PoP. On a hit it answers in ~10–20 ms; on a miss it fetches from your origin once and caches it.',
         'The origin goes from 30k req/s to ~1.5k.',
       ],
       add: ['cdn'],
@@ -464,6 +507,30 @@ export const cdn: Pattern = {
       answer: 1,
       why: 'Immutable, versioned URLs: new content = new URL, so there is nothing to invalidate.',
     },
+    {
+      id: 'cdn-q4',
+      q: 'Product images are cached at the CDN with a 1-day TTL, but the edge hit ratio is only 40%. Most likely cause?',
+      options: [
+        'The TTL is too short',
+        'The cache key varies on things that do not change the image, such as utm_ query parameters or a Vary: Cookie header',
+        'Too few PoPs',
+        'The origin is too slow',
+      ],
+      answer: 1,
+      why: 'A 1-day TTL is plenty for images; the problem is cache-key cardinality. Each unique query string or cookie creates a separate cache entry. Normalise the key: strip tracking parameters and remove Vary on cookies for static assets.',
+    },
+    {
+      id: 'cdn-q5',
+      q: 'A 1 GB game patch is released to players worldwide through a CDN with ~300 PoPs. Which change most reduces the load on the origin at launch?',
+      options: [
+        'A longer TTL',
+        'An origin shield (tiered cache), so PoPs fetch from a mid-tier cache and the origin serves each object roughly once',
+        'More origin servers',
+        'A shorter TTL so content stays fresh',
+      ],
+      answer: 1,
+      why: 'TTL does not help the first request: every PoP still misses once, which is ~300 GB and 300 simultaneous fetches. A shield collapses those misses into one origin fetch per object; pre-warming the shield before launch helps further.',
+    },
   ],
   challenge: {
     id: 'cdn-downloads',
@@ -507,7 +574,7 @@ export const readReplicas: Pattern = {
   realWorld: [
     { who: 'GitHub', how: 'MySQL primaries with many replicas; reads go to replicas, with lag-aware routing.' },
     { who: 'Instagram', how: 'Postgres primary per shard with streaming replicas for reads and failover.' },
-    { who: 'AWS RDS / Aurora', how: 'Up to 15 read replicas sharing storage; promote one if the writer dies.' },
+    { who: 'Amazon Aurora', how: 'Up to 15 replicas share one storage volume, so replica lag is typically under 100 ms; a replica is promoted automatically if the writer dies.' },
   ],
   scenario: {
     id: 'rep-profiles',
@@ -615,6 +682,25 @@ export const readReplicas: Pattern = {
       options: ['Replicas become read-only', 'Writes acknowledged by the old primary but not yet replicated are lost', 'Reads get slower', 'Nothing'],
       answer: 1,
       why: 'Async replication trades a small window of potential data loss for write latency.',
+    },
+    {
+      id: 'rep-q4',
+      q: 'Replica lag climbs steadily to 30 minutes every night while a bulk-update job runs on the primary, then recovers. Most likely cause?',
+      options: [
+        'A network failure between primary and replica',
+        'The replica cannot apply changes as fast as the batch writes them (apply is often single-threaded), so it falls behind',
+        'The replica is out of disk',
+        'Too many user reads on the replica',
+      ],
+      answer: 1,
+      why: 'Lag that tracks primary write volume points to replay throughput. User reads can add contention, but they would not line up with the nightly job. Chunk and throttle the batch, enable parallel apply, and route lag-sensitive reads to the primary when lag exceeds a threshold.',
+    },
+    {
+      id: 'rep-q5',
+      q: 'Reads (20k/s) go only to replicas; the primary takes 1k writes/s. Each node handles 6k ops/s, and every replica must apply all writes. How many replicas do you need to serve reads and still survive losing one?',
+      options: ['3', '4', '5', '20'],
+      answer: 2,
+      why: 'Each replica spends 1k ops/s applying writes, leaving 5k for reads: 20k / 5k = 4 replicas, plus 1 for failure = 5. Answering 4 (20k / 6k rounded up) forgets the write apply cost or the spare.',
     },
   ],
   challenge: {
@@ -762,6 +848,30 @@ export const sharding: Pattern = {
       options: ['Write scaling', 'Smaller indexes per node', 'Redundancy if a shard dies', 'Parallelism'],
       answer: 2,
       why: 'Each shard owns its data exclusively; it needs its own replicas for durability/HA.',
+    },
+    {
+      id: 'shard-q4',
+      q: 'Posts are hash-sharded by user_id across 64 shards. A new "top 100 posts in the last hour" feature queries every shard and merges results, and its p99 is terrible. Best fix?',
+      options: [
+        'Add more shards',
+        'Maintain a precomputed ranking: stream new posts and votes into a separate top-N store and read that',
+        'Reshard posts by created_at',
+        'Add replicas to every shard',
+      ],
+      answer: 1,
+      why: 'A 64-way scatter-gather is as slow as its slowest shard, so more shards make it worse and replicas do not reduce the fan-out. Resharding by time creates a hot shard and breaks per-user queries. Cross-shard reads belong in a purpose-built derived view.',
+    },
+    {
+      id: 'shard-q5',
+      q: 'A SaaS database is sharded by tenant_id across 16 shards. One tenant now generates 30% of all writes, and its shard is saturated. Best fix?',
+      options: [
+        'Re-shard every table by a random row id',
+        'Move that tenant to a dedicated shard and, if needed, sub-shard it by (tenant_id, user_id), leaving other tenants alone',
+        'Add read replicas to the hot shard',
+        'Increase to 64 shards',
+      ],
+      answer: 1,
+      why: 'More shards cannot split a single key: the tenant still hashes to one shard. Replicas do not absorb writes. Random row ids would break tenant locality for everyone. Isolate the outlier and give it a finer key.',
     },
   ],
   challenge: {

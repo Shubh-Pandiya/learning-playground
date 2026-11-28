@@ -18,7 +18,7 @@ const SECTIONS = [
   { id: 'takeaways', label: 'Recap' },
 ] as const;
 
-function H({ n, title, sub }: { n?: string; title: string; sub?: string }) {
+export function H({ n, title, sub }: { n?: string; title: string; sub?: string }) {
   return (
     <div className="mb-2 border-b border-line pb-1">
       <h3 className="font-mono text-[13.5px] font-semibold">
@@ -30,7 +30,7 @@ function H({ n, title, sub }: { n?: string; title: string; sub?: string }) {
   );
 }
 
-const P = ({ t, className }: { t: string; className?: string }) => (
+export const P = ({ t, className }: { t: string; className?: string }) => (
   <p className={cn('text-[13px] leading-relaxed text-ink/90', className)}>
     <Rich text={t} />
   </p>
@@ -70,7 +70,7 @@ export function Table({ t }: { t: DeepTable }) {
   );
 }
 
-function Insight({ text }: { text: string }) {
+export function Insight({ text }: { text: string }) {
   return (
     <div className="flex gap-2 rounded-md border border-violet/40 bg-violet/[0.06] px-2.5 py-2 text-[12.5px] leading-relaxed">
       <Lightbulb size={14} className="mt-0.5 shrink-0 text-violet" />
@@ -82,11 +82,13 @@ function Insight({ text }: { text: string }) {
   );
 }
 
-function DeepDive({ s, open, onToggle, idx }: { s: DeepSection; open: boolean; onToggle: () => void; idx: number }) {
+export function DeepDive({ s, open, onToggle, idx, prefix = '4' }: { s: DeepSection; open: boolean; onToggle: () => void; idx: number; prefix?: string }) {
   return (
     <div className={cn('rounded-lg border bg-surface transition-colors', open ? 'border-accent/40' : 'border-line')}>
       <button onClick={onToggle} className="flex w-full items-start gap-2 px-3 py-2 text-left">
-        <span className="mt-0.5 font-mono text-[11px] text-faint">4.{idx + 1}</span>
+        <span className="mt-0.5 font-mono text-[11px] text-faint">
+          {prefix}.{idx + 1}
+        </span>
         <span className="min-w-0 flex-1">
           <span className="block font-mono text-[12.5px] font-semibold text-ink">{s.title}</span>
           <span className="block text-[11.5px] leading-snug text-muted">
@@ -192,7 +194,7 @@ export function fmtMs(ms: number) {
   return `${+(ms / 1000).toFixed(1)}s`;
 }
 
-function Capacity({ c }: { c: Deep['capacity'] }) {
+export function Capacity({ c }: { c: Deep['capacity'] }) {
   const [shown, setShown] = useState(0);
   return (
     <div className="rounded-lg border border-line bg-surface p-3">

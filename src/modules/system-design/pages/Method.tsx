@@ -88,7 +88,7 @@ export function Method() {
         </Link>
         <h1 className="mt-3 font-mono text-2xl font-semibold">How this playground teaches</h1>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
-          The goal is to solve problems you've never seen, not to memorise 20 diagrams. Each mechanic below comes from learning research.
+          The goal is to solve problems you've never seen, not to memorise a set of diagrams. Each mechanic below comes from learning research.
         </p>
         <div className="mt-5 space-y-3">
           {PRINCIPLES.map((p, i) => (

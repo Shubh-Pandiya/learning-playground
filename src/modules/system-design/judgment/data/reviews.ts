@@ -1,6 +1,8 @@
+import { REVIEWS_C } from './extra-c';
+import { REVIEWS_D } from './extra-d';
 import type { ReviewCase } from '../types';
 
-export const REVIEWS: ReviewCase[] = [
+const BASE: ReviewCase[] = [
   /* ------------------------------------------------------------------ */
   {
     id: 'rev-photo-sharing-mvp',
@@ -634,3 +636,5 @@ export const REVIEWS: ReviewCase[] = [
       'A gateway should be a thin, horizontally scaled, boring piece of infrastructure: verify identity locally, reject cheaply, route, observe. Every remote call or line of business logic you add to it becomes a dependency of every request.',
   },
 ];
+
+export const REVIEWS = [...BASE, ...REVIEWS_C, ...REVIEWS_D];

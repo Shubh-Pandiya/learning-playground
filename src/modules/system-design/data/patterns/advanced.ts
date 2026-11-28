@@ -14,7 +14,7 @@ export const leaderElection: Pattern = {
   realWorld: [
     { who: 'Kubernetes', how: 'etcd (Raft) stores cluster state; controllers use leases to elect a single active leader.' },
     { who: 'Kafka', how: 'KRaft quorum elects the controller; partition leaders change when brokers fail.' },
-    { who: 'GitHub / Shopify (MySQL)', how: 'Orchestrator + Consul quorum detect failed primaries and promote a replica.' },
+    { who: 'GitHub (MySQL)', how: 'Orchestrator, itself run as a Raft cluster, detects failed MySQL primaries and promotes a replica; Consul points clients at the new primary.' },
   ],
   scenario: {
     id: 'le-orders',
@@ -123,6 +123,30 @@ export const leaderElection: Pattern = {
       answer: 1,
       why: 'Majority of 5 is 3, so 2 can fail.',
     },
+    {
+      id: 'le-q4',
+      q: 'A billing job takes a Redis lock (SET NX PX 30000) so only one instance runs. One instance pauses for 40 s in GC, the lock expires, another instance takes it, and the first wakes up and writes. Customers are billed twice. What is the right fix?',
+      options: [
+        'Switch to Redlock across 5 Redis masters',
+        'Raise the TTL to 120 s',
+        'Take a lease from a consensus store (etcd/ZooKeeper) that issues a monotonically increasing fencing token, and have the billing DB reject writes with an older token',
+        'Check that the lock is still held just before writing',
+      ],
+      answer: 2,
+      why: 'Any pause can outlast any TTL, and a check before writing leaves the same gap. Redlock also has no fencing token and depends on timing, which was Kleppmann\'s critique. Only the resource rejecting stale tokens closes the gap.',
+    },
+    {
+      id: 'le-q5',
+      q: 'Two data centres each run a database node; each auto-promotes itself if it cannot see the other for 30 s. The link between them fails for 45 s. What happens, and what is the fix?',
+      options: [
+        'Nothing; the primary keeps working',
+        'Both sides become primary and accept writes (split brain); add a voter or witness in a third site so only the side with a majority can promote, and fence the old primary',
+        'Use 2 voters in each DC for a 4-node quorum',
+        'Lower the detection time to 5 s',
+      ],
+      answer: 1,
+      why: 'Without a majority rule, both sides decide alone. 2 + 2 voters fail differently: a 2–2 split has no majority, so neither side can write. A third site breaks the tie. GitHub\'s October 2018 incident started with a 43 s partition and led to about 24 hours of degraded service.',
+    },
   ],
   challenge: {
     id: 'le-scheduler',
@@ -161,7 +185,7 @@ export const idempotency: Pattern = {
   signals: ['"payments"', '"client retries on timeout"', '"duplicate orders"', '"exactly once"', '"at-least-once delivery"'],
   learn: ['Why exactly-once delivery is impossible but exactly-once effects are not', 'Idempotency keys and their storage', 'Atomic check-and-record', 'Idempotent consumers for queues'],
   realWorld: [
-    { who: 'Stripe', how: 'Every POST accepts an `Idempotency-Key`; results are stored 24 h and replayed for retries.' },
+    { who: 'Stripe', how: 'Every POST accepts an `Idempotency-Key`; results are kept for at least 24 h and replayed for retries.' },
     { who: 'AWS', how: 'ClientToken on EC2/RunInstances etc. makes create calls retry-safe.' },
     { who: 'Kafka', how: 'Idempotent producers (producer id + sequence) and transactional consume-process-produce.' },
   ],
@@ -267,6 +291,30 @@ export const idempotency: Pattern = {
       answer: 1,
       why: 'Check-then-act races are the classic duplicate bug.',
     },
+    {
+      id: 'idem-q4',
+      q: 'Idempotency keys are stored in Redis without persistence; charges are stored in Postgres. After a Redis failover, some customers are charged twice. Best fix?',
+      options: [
+        'Enable Redis AOF with fsync=always',
+        'Store the key in Postgres in the same transaction as the charge, with a unique constraint, and pass a derived key to the payment processor\'s own idempotency key',
+        'Shorten the key TTL',
+        'Add a Redis replica',
+      ],
+      answer: 1,
+      why: 'Even durable Redis is a separate system: a crash between the Redis write and the Postgres commit still leaves them disagreeing. A unique key in the same transaction makes key and charge atomic, and passing the key on covers the processor hop.',
+    },
+    {
+      id: 'idem-q5',
+      q: 'A client reuses an idempotency key from a $20 payment for a new $25 payment. What should the API do?',
+      options: [
+        'Return the stored $20 response',
+        'Process the $25 payment as new',
+        'Reject with an error: the request fingerprint does not match the one stored for that key',
+        'Overwrite the stored request and process $25',
+      ],
+      answer: 2,
+      why: 'The key identifies one intent. Replaying the $20 result would hide a client bug and the customer might never be charged the $25; processing it breaks the key\'s meaning. Stripe returns an error when parameters differ from the original request.',
+    },
   ],
   challenge: {
     id: 'idem-orders',
@@ -310,7 +358,7 @@ export const blobStorage: Pattern = {
   realWorld: [
     { who: 'Instagram', how: 'Photos in blob storage served via CDN; Postgres keeps only media ids and metadata.' },
     { who: 'Dropbox', how: 'Magic Pocket stores blocks; metadata service tracks files → block hashes.' },
-    { who: 'Slack', how: 'File uploads go straight to S3 via presigned URLs; thumbnails are generated asynchronously.' },
+    { who: 'GitHub', how: 'Release-asset downloads redirect to short-lived signed object-storage URLs, so app servers never stream the bytes.' },
   ],
   scenario: {
     id: 'blob-photos',
@@ -423,6 +471,30 @@ export const blobStorage: Pattern = {
       answer: 1,
       why: 'Parts upload in parallel and failed parts are retried alone.',
     },
+    {
+      id: 'blob-q4',
+      q: 'Private images are served with S3 presigned URLs through a CDN that forwards query strings so S3 can verify them. The CDN hit ratio is 3%. Why, and what fixes it?',
+      options: [
+        'The TTL is too short; raise it to a year',
+        'Each presigned URL has a unique signature, so every request is a different cache key; sign at the CDN (signed URLs or cookies), lock the bucket with origin access control, and keep the signature out of the cache key',
+        'The CDN needs more edge locations',
+        'Make the bucket public',
+      ],
+      answer: 1,
+      why: 'With the query string in the cache key, two users (or the same user minutes later) never share an entry, whatever the TTL. CDN-level signing keeps access control while all viewers share one cached object; making the bucket public removes access control.',
+    },
+    {
+      id: 'blob-q5',
+      q: 'The client uploads via a presigned URL, then calls /complete. Some clients never call it, and some call it before upload succeeds. How should the system stay consistent?',
+      options: [
+        'Trust /complete and mark the file ready',
+        'List the bucket every minute to find new files',
+        'Create a PENDING row at presign time, mark it READY from the storage ObjectCreated event after validating the object, and expire stale PENDING rows and incomplete uploads with a sweeper and lifecycle rules',
+        'Proxy uploads through the API instead',
+      ],
+      answer: 2,
+      why: 'The storage event is the reliable signal; the client call is only a hint. Listing does not scale and still cannot validate content. Lifecycle rules (including AbortIncompleteMultipartUpload) clean up what is never confirmed.',
+    },
   ],
   challenge: {
     id: 'blob-docs',
@@ -462,7 +534,7 @@ export const searchIndexing: Pattern = {
   signals: ['"full-text search"', '"search by keyword, filter, rank"', '"typeahead"', '"search must reflect new items quickly"'],
   learn: ['Inverted indexes vs B-trees', 'Keeping the index in sync: dual write vs CDC', 'Relevance, analyzers and denormalised documents', 'Reindexing without downtime'],
   realWorld: [
-    { who: 'GitHub', how: 'Code and issue search on Elasticsearch (now a custom Rust engine), fed from change streams.' },
+    { who: 'GitHub', how: 'Issue and pull-request search run on Elasticsearch; code search moved to Blackbird, a custom Rust engine, in 2023.' },
     { who: 'Airbnb', how: 'Listing changes flow through SpinalTap (CDC) into search indexes.' },
     { who: 'Shopify', how: 'Product search in Elasticsearch, updated from Kafka events.' },
   ],
@@ -581,6 +653,30 @@ export const searchIndexing: Pattern = {
       options: ['Edit it in place', 'Build a new index, backfill + replay changes, swap an alias', 'Delete and recreate', 'Restart the cluster'],
       answer: 1,
       why: 'Aliases make the switch atomic.',
+    },
+    {
+      id: 'search-q4',
+      q: 'The indexer reads changes from Kafka and fans them out round-robin to 16 threads. A few products show stale prices indefinitely. Best fix?',
+      options: [
+        'Lower refresh_interval so changes appear faster',
+        'Have the app write to Elasticsearch directly as well',
+        'Index with external versions from the source (version_type=external with the row version or LSN) and keep updates for the same id in order',
+        'Rebuild the index every night',
+      ],
+      answer: 2,
+      why: 'Two updates to one product raced and the older one landed last. Refresh only affects visibility, dual writes add more races, and a nightly rebuild only hides the bug for a day. Versioned writes make Elasticsearch reject anything older than what it holds.',
+    },
+    {
+      id: 'search-q5',
+      q: 'Product documents include stock_count, updated 3,000 times a second across the catalogue. Indexing latency and disk I/O are climbing. Best fix?',
+      options: [
+        'Add more replicas',
+        'Increase the heap above 64 GB',
+        'Keep the volatile value out of the index (index a coarse in_stock flag) and fetch exact stock from the DB or cache when rendering results',
+        'Use partial updates so only the field is rewritten',
+      ],
+      answer: 2,
+      why: 'Lucene segments are immutable, so a "partial" update still reindexes the whole document. Replicas index every update too, adding load; heaps above ~31 GB lose compressed pointers. Removing the hot field removes the churn.',
     },
   ],
   challenge: {
@@ -734,6 +830,30 @@ export const autoscaling: Pattern = {
       options: ['Compressing responses', 'Signalling upstream to slow down (bounded queues, 429s) instead of accepting unbounded work', 'Retrying faster', 'Adding replicas'],
       answer: 1,
       why: 'Bounded resources make overload visible and controllable.',
+    },
+    {
+      id: 'auto-q4',
+      q: 'During a peak, the API scales from 10 to 40 pods. Each pod has a 20-connection pool to Postgres (max_connections 500). Errors go up, not down. Why, and what fixes it?',
+      options: [
+        'The pods are not warmed up yet',
+        '40 × 20 = 800 connections exceed what Postgres accepts; cap maxReplicas from database capacity, add a pooler such as PgBouncer, and shed or queue excess load',
+        'The HPA target is too high',
+        'Postgres needs more read replicas',
+      ],
+      answer: 1,
+      why: 'Scaling the stateless tier moved the bottleneck to the database. Warm-up causes slow requests, not connection errors, and replicas do not raise the primary\'s connection limit. The cap and the pooler bound what reaches the DB.',
+    },
+    {
+      id: 'auto-q5',
+      q: 'Queue workers call a slow payment API and sit at 15% CPU. The HPA scales on 70% CPU, so it scales them in while the backlog grows. What should it scale on?',
+      options: [
+        'Memory usage',
+        'A lower CPU target, like 10%',
+        'Backlog per worker or the age of the oldest message, with maxReplicas capped by what the payment API can take',
+        'Request latency at the load balancer',
+      ],
+      answer: 2,
+      why: 'I/O-bound workers wait, so CPU does not reflect their load; a lower CPU target just scales on noise. Backlog per worker measures the actual work, and the cap stops more workers from overloading the slow API.',
     },
   ],
   challenge: {

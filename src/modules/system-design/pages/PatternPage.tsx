@@ -1,27 +1,31 @@
 import { useEffect } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Footprints, Hammer, Trophy } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Footprints, GraduationCap, Hammer, Trophy } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { PATTERNS, getPattern } from '../data/patterns';
 import { useSd, type Mode } from '../store';
+import { SeniorView } from '../senior/SeniorView';
 import { Learn } from './Learn';
 import { Workbench } from './Workbench';
 
-const MODES: { m: Mode; label: string; icon: typeof Hammer; hint: string }[] = [
+type PageMode = Mode | 'senior';
+
+const MODES: { m: PageMode; label: string; icon: typeof Hammer; hint: string }[] = [
   { m: 'learn', label: 'Learn', icon: Footprints, hint: 'Guided, narrated walkthrough' },
   { m: 'build', label: 'Build', icon: Hammer, hint: 'Design it yourself' },
   { m: 'challenge', label: 'Challenge', icon: Trophy, hint: 'Same pattern, new problem' },
+  { m: 'senior', label: 'Senior', icon: GraduationCap, hint: 'SDE-3 layer: variants, decisions, failures, numbers, interview' },
 ];
 
 export function PatternPage() {
   const { id, mode: rawMode } = useParams();
   const p = getPattern(id);
-  const mode: Mode = rawMode === 'build' || rawMode === 'challenge' ? rawMode : 'learn';
+  const mode: PageMode = rawMode === 'build' || rawMode === 'challenge' || rawMode === 'senior' ? rawMode : 'learn';
   const visit = useSd((s) => s.visit);
   const prog = useSd((s) => (id ? s.patterns[id] : undefined));
 
   useEffect(() => {
-    if (p) visit(p.id, mode);
+    if (p && mode !== 'senior') visit(p.id, mode);
   }, [p, mode, visit]);
 
   if (!p) return <Navigate to="/system-design" replace />;
@@ -30,7 +34,7 @@ export function PatternPage() {
   const idx = PATTERNS.indexOf(p);
   const prev = PATTERNS[idx - 1];
   const next = PATTERNS[idx + 1];
-  const done: Record<Mode, boolean> = { learn: !!prog?.guidedDone, build: !!prog?.buildSolved, challenge: !!prog?.challengeSolved };
+  const done: Record<PageMode, boolean> = { learn: !!prog?.guidedDone, build: !!prog?.buildSolved, challenge: !!prog?.challengeSolved, senior: false };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -72,7 +76,7 @@ export function PatternPage() {
         </nav>
       </div>
       <div className="min-h-0 flex-1">
-        {mode === 'learn' ? <Learn key={p.id} pattern={p} /> : <Workbench key={`${p.id}:${mode}`} pattern={p} mode={mode} />}
+        {mode === 'senior' ? <SeniorView key={p.id} pattern={p} /> : mode === 'learn' ? <Learn key={p.id} pattern={p} /> : <Workbench key={`${p.id}:${mode}`} pattern={p} mode={mode} />}
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ const RATING: { id: Rating; label: string; cls: string }[] = [
 ];
 
 /** SDE-3 interview drill: answer first, reveal model answer, then face the follow-up probes and compare with the senior signal. */
-export function DeepInterview({ d, onAttempted }: { d: Deep; onAttempted?: () => void }) {
+export function DeepInterview({ d, onAttempted }: { d: Pick<Deep, 'interview'>; onAttempted?: () => void }) {
   const [open, setOpen] = useState<Record<number, boolean>>({});
   const [rated, setRated] = useState<Record<number, Rating>>({});
   const done = Object.keys(rated).length;

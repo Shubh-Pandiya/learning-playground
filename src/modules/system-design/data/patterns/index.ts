@@ -3,6 +3,9 @@ import { blobStorage, autoscaling, idempotency, leaderElection, searchIndexing }
 import { cqrs, circuitBreaker, eventSourcing, saga, serviceDiscovery } from './architecture';
 import { apiGateway, consistentHashing, pubsub, queues, rateLimiting } from './messaging';
 import { caching, cdn, loadBalancing, readReplicas, sharding } from './scaling';
+// Each of these files exports only Pattern constants.
+import * as distributed from './distributed';
+import * as global from './global';
 
 export const PATTERNS: Pattern[] = [
   loadBalancing,
@@ -25,6 +28,8 @@ export const PATTERNS: Pattern[] = [
   blobStorage,
   searchIndexing,
   autoscaling,
+  ...(Object.values(distributed) as Pattern[]),
+  ...(Object.values(global) as Pattern[]),
 ].sort((a, b) => a.num - b.num);
 
 const BY_ID = new Map(PATTERNS.map((p) => [p.id, p]));

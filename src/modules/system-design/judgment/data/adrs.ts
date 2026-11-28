@@ -1,6 +1,8 @@
+import { ADRS_C } from './extra-c';
+import { ADRS_D } from './extra-d';
 import type { AdrCase } from '../types';
 
-export const ADRS: AdrCase[] = [
+const BASE: AdrCase[] = [
   /* ------------------------------------------------------------------ */
   {
     id: 'adr-kafka-vs-sqs',
@@ -305,3 +307,5 @@ export const ADRS: AdrCase[] = [
     },
   },
 ];
+
+export const ADRS = [...BASE, ...ADRS_C, ...ADRS_D];

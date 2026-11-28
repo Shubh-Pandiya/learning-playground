@@ -14,7 +14,7 @@ export const consistentHashing: Pattern = {
   realWorld: [
     { who: 'Amazon Dynamo / DynamoDB', how: 'Partitions keys on a ring with virtual nodes; each key is replicated to the next N nodes.' },
     { who: 'Apache Cassandra', how: 'Token ring with vnodes; adding a node streams only its token ranges.' },
-    { who: 'Discord / Memcached clients', how: 'Ketama-style consistent hashing so a cache node loss only misses ~1/N of keys.' },
+    { who: 'Memcached clients (libketama)', how: 'Last.fm\'s Ketama scheme places ~160 points per server on a ring, so losing a cache node only misses ~1/N of keys.' },
   ],
   scenario: {
     id: 'ch-carts',
@@ -123,6 +123,30 @@ export const consistentHashing: Pattern = {
       options: ['On 3 random nodes', 'On the owner and the next 2 distinct nodes clockwise', 'In a separate replica cluster', 'On the coordinator'],
       answer: 1,
       why: 'The preference list is the next N distinct physical nodes on the ring.',
+    },
+    {
+      id: 'ch-q4',
+      q: 'A consistent-hash ring has 3 cache nodes with one point each. Keys are random UUIDs, yet one node holds ~55% of keys. Why, and what fixes it?',
+      options: [
+        'The keys are skewed; switch to a better hash function',
+        'With one point per node, the random arc lengths are very uneven; give each node ~100+ virtual nodes',
+        'The replication factor is too low',
+        'Consistent hashing cannot balance 3 nodes; use hash % 3',
+      ],
+      answer: 1,
+      why: 'Random UUIDs hash uniformly, so the skew comes from the ring, not the keys. Three random points split the ring into very unequal arcs; many virtual nodes per server average the arcs out. hash % 3 balances but moves most keys on every resize.',
+    },
+    {
+      id: 'ch-q5',
+      q: 'A 20-node cache cluster uses consistent hashing with virtual nodes. One celebrity profile key gets 200k reads/s and saturates its node. What helps?',
+      options: [
+        'Add 20 more nodes',
+        'Increase the number of virtual nodes',
+        'Replicate the hot key: a short-TTL in-process cache in front, or copies under suffixed keys (key#1..key#k) spread across nodes',
+        'Switch to modulo hashing',
+      ],
+      answer: 2,
+      why: 'Consistent hashing balances keys, not load per key: one key always maps to one node, however many nodes or virtual nodes exist. Hot keys need replication or local caching on top of the ring.',
     },
   ],
   challenge: {
@@ -297,6 +321,25 @@ export const queues: Pattern = {
       answer: 1,
       why: 'A DB-as-queue reinvents visibility timeouts, acks and DLQs — badly — while loading the primary.',
     },
+    {
+      id: 'q-q4',
+      q: 'One malformed message makes the consumer throw. It is redelivered every 30 s, and workers keep wasting time on it. What is the right fix?',
+      options: [
+        'Increase the visibility timeout',
+        'Set a max receive count so the message moves to a dead-letter queue after N failures, and alert on DLQ depth',
+        'Add more consumers',
+        'Purge the queue',
+      ],
+      answer: 1,
+      why: 'More consumers just pick up the poison message and fail too; a longer timeout only slows the loop; purging throws away good messages. A DLQ isolates the bad message for inspection and later redrive, while the rest keep flowing.',
+    },
+    {
+      id: 'q-q5',
+      q: 'After a 2-hour consumer outage, 600k messages are queued. Producers keep sending 500 msg/s, and you run 120 workers at 5 msg/s each. Roughly how long until the backlog drains?',
+      options: ['~17 minutes', '~20 minutes', '~100 minutes', 'Never'],
+      answer: 2,
+      why: 'Capacity is 120 × 5 = 600/s, but 500/s is still arriving, so only 100/s goes to the backlog: 600k / 100 = 6,000 s ≈ 100 min. The tempting 17 minutes (600k / 600) forgets new arrivals. Scale consumers temporarily if that drain time is too long.',
+    },
   ],
   challenge: {
     id: 'q-emails',
@@ -434,7 +477,7 @@ export const pubsub: Pattern = {
         question: 'The email sender is down for 30 minutes. What happens to checkout?',
         options: ['Fails', 'Slows down', 'Unaffected; receipts are sent when Email recovers'],
         answer: 2,
-        explain: 'Temporal decoupling: the broker retains undelivered events per subscription.',
+        explain: 'Temporal decoupling: the broker retains undelivered events per subscription, up to its retention limit (SQS defaults to 4 days, Google Pub/Sub to 7), so a 30-minute outage is safe but a week-long one may lose events.',
       },
     },
     {
@@ -473,6 +516,30 @@ export const pubsub: Pattern = {
       options: ['Tighter coupling', 'Harder to see end-to-end flow and to know when all consumers are done', 'Lower throughput', 'No retries'],
       answer: 1,
       why: 'Choreography hides the workflow; observability and contracts matter more.',
+    },
+    {
+      id: 'ps-q4',
+      q: 'On a managed broker (SNS + SQS or Google Pub/Sub), a new analytics subscriber is slow and its backlog grows to millions of events. What happens to the other subscribers?',
+      options: [
+        'They slow down because they share the topic',
+        'Nothing directly: each subscription has its own backlog, but analytics will lose events once they pass the retention limit',
+        'The broker drops events for every subscriber',
+        'Publishers are blocked until analytics catches up',
+      ],
+      answer: 1,
+      why: 'Each subscription is an independent copy with its own cursor, so one slow subscriber does not hold back the others. The real risk is local to analytics: events older than retention (for example 4 days on SQS by default) are deleted unprocessed. Alert on oldest-message age per subscription.',
+    },
+    {
+      id: 'ps-q5',
+      q: 'A consumer sometimes receives OrderCancelled before OrderCreated for the same order and fails. Best fix?',
+      options: [
+        'Sleep for a second before processing each event',
+        'Publish with an ordering key of order_id (FIFO group, partition key) so events for one order arrive in order, and have the consumer check versions',
+        'Use a single consumer for the whole topic',
+        'Merge all order events into one message',
+      ],
+      answer: 1,
+      why: 'Ordering is only needed per order, so a per-entity key preserves it while keeping parallelism across orders. A single global consumer would also order events but caps throughput at one worker; sleeping only hides the race.',
     },
   ],
   challenge: {
@@ -628,6 +695,25 @@ export const rateLimiting: Pattern = {
       answer: 1,
       why: 'Scale for legitimate demand; reject abuse.',
     },
+    {
+      id: 'rl-q4',
+      q: 'Each of 4 gateway instances enforces a local token bucket of 1,000 req/min per API key. Requests are spread evenly. What is the most a single key can get?',
+      options: ['1,000/min', '2,000/min', '4,000/min', '250/min'],
+      answer: 2,
+      why: 'Each instance admits the full 1,000 independently, so the key gets up to 4×. 2,000 is the fixed-window boundary burst, a different effect. Setting each instance to 250 caps the total but under-admits when traffic is uneven; exact limits need a shared counter or synced counts.',
+    },
+    {
+      id: 'rl-q5',
+      q: 'The Redis cluster behind your rate limiter goes down. Which policy is best?',
+      options: [
+        'Fail closed on every endpoint',
+        'Fail open on every endpoint',
+        'Fail open with local fallback buckets for general API quotas; fail closed or use strict local limits for login and OTP attempts',
+        'Return 503 for all requests until Redis recovers',
+      ],
+      answer: 2,
+      why: 'Failing closed everywhere turns a limiter outage into a full API outage. Failing open everywhere removes the protection that matters most, against password guessing. Decide per limit, ahead of time.',
+    },
   ],
   challenge: {
     id: 'rl-login',
@@ -740,7 +826,7 @@ export const apiGateway: Pattern = {
       add: ['api-gateway'],
       body: [
         'The **API gateway** is a reverse proxy with opinions: TLS termination, authentication, rate limits, request routing (`/orders/*` → Orders), response caching, and request/response transformation.',
-        'Services sit on a private network and trust the gateway\'s verified identity headers.',
+        'Services sit on a private network and trust the gateway\'s verified identity headers (with mTLS between gateway and services so those headers can\'t be forged).',
       ],
       keyIdea: 'Centralise cross-cutting concerns; keep business logic out of the gateway.',
     },
@@ -791,6 +877,25 @@ export const apiGateway: Pattern = {
       options: ['Gateways are faster', 'Gateways add API-level policy (auth, quotas, transforms, versioning)', 'LBs can\'t route by path', 'No difference'],
       answer: 1,
       why: 'LBs distribute traffic; gateways also enforce API policies.',
+    },
+    {
+      id: 'gw-q4',
+      q: 'The gateway makes up to 3 attempts per request, service A makes up to 3 attempts to service B, and B makes up to 3 attempts to the database. The database is timing out. Worst case, how many DB calls does one client request cause?',
+      options: ['3', '9', '27', '81'],
+      answer: 2,
+      why: 'Retries multiply across layers: 3 × 3 × 3 = 27. Adding (3 + 3 + 3 = 9) is the tempting mistake. Retry at one layer, with a retry budget, and pass a deadline downstream.',
+    },
+    {
+      id: 'gw-q5',
+      q: 'The gateway calls a central auth service to validate every token (3 ms p50, 200 ms p99 under load), and all APIs are slow. Best fix?',
+      options: [
+        'Add more gateway instances',
+        'Use signed JWTs verified locally against cached public keys (JWKS), with short token lifetimes to bound revocation delay',
+        'Raise the gateway timeout',
+        'Have each service call the auth service instead',
+      ],
+      answer: 1,
+      why: 'The bottleneck is the remote call on every request, not gateway capacity, so more instances only add load to the auth service. Local verification takes microseconds; the trade-off is that revocation waits for token expiry unless you add a deny list.',
     },
   ],
   challenge: {

@@ -90,7 +90,7 @@ export function Home() {
       <div className="mx-auto max-w-6xl px-6 py-8">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="eyebrow">System Design Playground · 20 patterns</p>
+            <p className="eyebrow">System Design Playground · {PATTERNS.length} patterns</p>
             <h1 className="mt-2 font-mono text-3xl font-semibold leading-tight">Build it. Break it. Explain it.</h1>
             <p className="mt-2 text-[14.5px] leading-relaxed text-muted">
               Each pattern is a live, simulated system. Watch the reference design assemble step by step, then rebuild it from a palette full of tempting
@@ -124,7 +124,7 @@ export function Home() {
                 </div>
                 <div className="mt-1 font-mono text-2xl font-semibold">
                   {v}
-                  {typeof v === 'number' && <span className="text-sm text-faint"> / 20</span>}
+                  {typeof v === 'number' && <span className="text-sm text-faint"> / {PATTERNS.length}</span>}
                 </div>
               </div>
             ))}
@@ -145,7 +145,7 @@ export function Home() {
           </Link>
         </div>
         <div className="mt-3">
-          <ProgressBar value={mastered} max={20} size="xs" tone="ok" />
+          <ProgressBar value={mastered} max={PATTERNS.length} size="xs" tone="ok" />
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <InsideTeaser />

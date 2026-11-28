@@ -1,6 +1,6 @@
 # System Design Playground: learning design
 
-The goal is to solve system-design problems you have never seen, not to memorise 20 diagrams.
+The goal is to solve system-design problems you have never seen, not to memorise a set of diagrams.
 Every mechanic below comes from learning research. The same list is shown in the app at `/system-design/method`
 (source of truth: `PRINCIPLES` in `pages/Method.tsx`).
 
@@ -11,9 +11,10 @@ Every mechanic below comes from learning research. The same list is shown in the
 | **Learn** | `/system-design/p/:id/learn` | Step through a narrated build of the reference design. Failure and spike steps pause until you predict the outcome. | Worked example, generation effect |
 | **Build** | `/system-design/p/:id/build` | Same scenario, no narration. Drag components, wire them, and watch the score and capabilities update. 3 hint levels. | Faded guidance, immediate feedback |
 | **Challenge** | `/system-design/p/:id/challenge` | New domain with the same deep structure. 2 hints, and the "still missing" list is hidden. | Transfer, desirable difficulty |
+| **Senior** | `/system-design/p/:id/senior` | The pattern's SDE-3 layer: clarifying questions and design drivers, a variant comparison, collapsible decision deep dives with diagrams, a scale path (what forces each step), failure modes with detection and mitigation, napkin numbers and a worked capacity estimate, down-level traps (SDE-2 answer vs SDE-3 answer), and interview questions with reveal-after-answering, follow-ups and the senior signal. Links to the component guides for mechanics. | Elaboration, expert contrast, retrieval |
 | **Review** | `/system-design/review` | Interleaved recall questions across patterns, plus "name the pattern from the interview cue" drills, on a spaced schedule. | Retrieval, spacing, interleaving |
 
-A pattern counts as **mastered** once its Challenge is solved.
+A pattern counts as **mastered** once its Challenge is solved. Each pattern's quiz has 3 core recall questions plus 2 senior scenario questions (diagnose a failure, do the math, or pick a variant) that enter the same spaced-review queue.
 
 ## Beyond patterns: internals and judgment
 
@@ -73,12 +74,12 @@ Why this design:
 14. **Deliberate, case-based practice** (Ericsson, Klein). Incident drills rehearse decisions under pressure with immediate explanation and blameless postmortems.
 15. **Self-explanation + expert comparison** (Chi, Dunlosky). ADR-lite makes you commit and justify before seeing the expert reasoning, which exposes the forces you missed.
 
-## Patterns (20)
+## Patterns (26)
 
-- **Scaling:** Load Balancing, Caching (cache-aside), CDN, Replication & Read Replicas, Sharding, Consistent Hashing, Autoscaling & Backpressure.
-- **Messaging:** Message Queues & Async Workers, Pub/Sub fan-out.
-- **Reliability:** Rate Limiting, Circuit Breakers/Timeouts/Retries, Service Discovery & Health Checks, Leader Election & Consensus, Idempotency.
-- **Architecture and data:** API Gateway, CQRS, Event Sourcing, Sagas, Object Storage & Presigned URLs, Search Indexing via CDC.
+- **Scaling:** Load Balancing, Caching (cache-aside), CDN, Replication & Read Replicas, Sharding, Consistent Hashing, Autoscaling & Backpressure, Hot-Key Mitigation.
+- **Messaging:** Message Queues & Async Workers, Pub/Sub fan-out, Transactional Outbox, Notification Fan-out.
+- **Reliability:** Rate Limiting, Circuit Breakers/Timeouts/Retries, Service Discovery & Health Checks, Leader Election & Consensus, Idempotency, Multi-Region / Geo-Distribution.
+- **Architecture and data:** API Gateway, CQRS, Event Sourcing, Sagas, Object Storage & Presigned URLs, Search Indexing via CDC, Distributed ID Generation, Distributed Cache Consistency.
 
 ## How it is built
 
@@ -88,5 +89,6 @@ Why this design:
 - `engine/evaluate.ts` checks the requirements, scores closeness to the reference, and generates node/edge verdicts and hints.
 - `engine/diff.ts` diffs two evaluations into a change-log entry. `ui/ChangeLog.tsx` renders it.
 - `internals/` holds the per-component internals content (`data/*.ts`, typed by `internals/types.ts`), the views (`Anatomy`, `Assemble`, `InternalsView`) and the labs. `internals/deep/` holds the SDE-3 guides (`data/<kind>.ts`, one lazy chunk per component) and their UI (`Guide`, `Diagram`, `DeepInterview`).
+- `senior/` holds each pattern's SDE-3 layer (`data/<patternId>.ts`, typed by `senior/types.ts`, one lazy chunk per pattern) and `SeniorView`.
 - `judgment/` holds review, incident and ADR cases (`data/*.ts`) and the drill pages are in `pages/{Practice,DesignReview,Incident,Adr}.tsx`.
 - `store.ts` handles progress (including internals seen, assembled and lab, drill best scores and ADR drafts), saved canvases and spaced-repetition cards, persisted in localStorage under `lp:sd:progress`.

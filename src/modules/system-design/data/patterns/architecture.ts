@@ -134,6 +134,30 @@ export const circuitBreaker: Pattern = {
       answer: 1,
       why: 'Non-critical features can degrade gracefully; critical ones need redundancy instead.',
     },
+    {
+      id: 'cb-q4',
+      q: 'Recommendations latency goes from 50 ms to 2 s, with no errors. Each page server makes 100 recs calls/s through a 200-thread pool and has a breaker that opens at 50% errors. What happens?',
+      options: [
+        'The breaker opens within seconds and pages fall back to a generic row',
+        'The breaker never opens because slow calls succeed; 100 calls/s × 2 s = 200 calls in flight fills the pool and every page stalls',
+        'Nothing serious: 2 s is slow but pages still render',
+        'The load balancer ejects the recommendations service automatically',
+      ],
+      answer: 1,
+      why: 'A breaker counts failures, and a slow success is not one. Little\'s law gives 200 calls in flight, exactly the pool size, so threads run out before anything trips. You need a call timeout (which turns slowness into failures) or a slow-call-rate threshold, as in resilience4j.',
+    },
+    {
+      id: 'cb-q5',
+      q: 'Edge → BFF → Orders → Inventory: every caller makes up to 3 attempts. Inventory goes down. How many calls can one user request cause at Inventory, and what is the fix?',
+      options: [
+        '3; retries only happen at the layer that failed',
+        '9; two layers retry',
+        '27; retry at one layer only (usually nearest the failure) with a retry budget, and fail fast elsewhere',
+        '27; increase timeouts so fewer retries are needed',
+      ],
+      answer: 2,
+      why: 'Each layer multiplies: 3 × 3 × 3 = 27 calls into a service that is already down. Longer timeouts only hold threads for longer. Retry at one layer, cap retries to ~10% of traffic with a budget, and propagate a deadline so lower layers stop when the caller has given up.',
+    },
   ],
   challenge: {
     id: 'cb-shipping',
@@ -175,7 +199,7 @@ export const serviceDiscovery: Pattern = {
   learn: ['Client-side vs server-side discovery', 'Registration, heartbeats and TTLs', 'Liveness vs readiness checks', 'Why DNS alone is slow to converge'],
   realWorld: [
     { who: 'Netflix', how: 'Eureka registry + Ribbon client-side load balancing for thousands of instances.' },
-    { who: 'Kubernetes', how: 'Endpoints are updated from readiness probes; kube-proxy/ service mesh route only to ready pods.' },
+    { who: 'Kubernetes', how: 'EndpointSlices list only pods passing their readiness probes; kube-proxy or a mesh sidecar routes to them.' },
     { who: 'HashiCorp Consul', how: 'Registry with health checks, DNS and HTTP interfaces, used by Stripe, Criteo and others.' },
   ],
   scenario: {
@@ -286,6 +310,30 @@ export const serviceDiscovery: Pattern = {
       options: ['No library needed', 'No extra network hop and smarter per-client load balancing', 'Better security', 'Works without health checks'],
       answer: 1,
       why: 'The client picks an instance directly; the trade-off is a discovery library per language.',
+    },
+    {
+      id: 'sd-q4',
+      q: 'Every rolling deploy causes ~1% of requests to fail with 502 for a few seconds. Health checks and the registry look healthy. Most likely cause and fix?',
+      options: [
+        'DNS TTL too long; set it to 0',
+        'Pods stop accepting connections before callers and proxies have dropped them from their endpoint lists; add a preStop delay to drain, and retry idempotent calls on another instance',
+        'Readiness probes are not strict enough; check every dependency in them',
+        'The registry lost quorum during the deploy',
+      ],
+      answer: 1,
+      why: 'Deregistration propagates asynchronously, so for a few seconds callers still send to a terminating pod. A short preStop sleep keeps it serving until they update, then it shuts down gracefully. DNS TTL is not the path here, and stricter probes would not change the ordering.',
+    },
+    {
+      id: 'sd-q5',
+      q: 'The readiness probe checks the database and Redis. Redis blips for 20 s. What happens?',
+      options: [
+        'Only requests that need Redis fail',
+        'Every instance fails readiness at the same time, all are removed from discovery, and the whole service is down, including requests that never touch Redis',
+        'The registry keeps the instances because they are still alive',
+        'Traffic shifts to a healthy region automatically',
+      ],
+      answer: 1,
+      why: 'A shared dependency in readiness turns a partial outage into a total one. Keep readiness about the instance itself (can it serve?), handle dependency failures in the request path, and use a panic threshold (as in Envoy) that keeps routing to all endpoints when too many look unhealthy at once.',
     },
   ],
   challenge: {
@@ -445,6 +493,30 @@ export const cqrs: Pattern = {
       answer: 1,
       why: 'Dual writes without a transaction spanning both stores are a consistency bug waiting to happen.',
     },
+    {
+      id: 'cqrs-q4',
+      q: 'A seller edits a product price, is redirected to the product page and sees the old price; the read model lags 1–2 s. Best fix?',
+      options: [
+        'Use two-phase commit between the write store and the read model',
+        'Cache product pages for 5 minutes to smooth it out',
+        'Return the new version from the command; the seller\'s next query waits briefly for the read model to reach that version or reads from the write model',
+        'Add more read replicas',
+      ],
+      answer: 2,
+      why: 'Read-your-writes only matters for the author, so solve it for the author: a version token lets the query wait or fall back. 2PC couples the stores and removes the point of CQRS; a cache makes the staleness worse; replicas do not reduce projection lag.',
+    },
+    {
+      id: 'cqrs-q5',
+      q: 'To speed up the projector, events are spread round-robin over 8 workers. Afterwards ~0.1% of read rows stay wrong forever. Why, and what fixes it?',
+      options: [
+        'Eventual consistency; the rows will converge',
+        'Updates to the same entity are applied out of order; partition events by entity id so one worker handles each key in order, and use version-guarded upserts',
+        'The workers need more memory',
+        'The read database is dropping writes; switch databases',
+      ],
+      answer: 1,
+      why: 'If v2 lands after v3, the row ends at v2 and no later event corrects it, so "eventual" never arrives. Per-key ordering plus "update only if incoming version is newer" makes the projection both parallel and correct.',
+    },
   ],
   challenge: {
     id: 'cqrs-courier',
@@ -602,6 +674,30 @@ export const eventSourcing: Pattern = {
       answer: 1,
       why: 'Immutable events must remain readable forever; reads go through projections.',
     },
+    {
+      id: 'es-q4',
+      q: 'A busy wallet has ~20 events a day for two years (~14,600 events) and takes 300 ms to load before each payment. Best fix?',
+      options: [
+        'Move the event store to faster SSDs',
+        'Validate payments against the read model instead of the stream',
+        'Snapshot the aggregate every N events and replay only the tail, or close the books periodically and start a new stream from the balance',
+        'Delete events older than a year',
+      ],
+      answer: 2,
+      why: 'Snapshots bound the replay. Faster disks only shave a constant; the read model lags, so validating against it allows overspending; deleting events destroys the audit trail that is the reason for event sourcing.',
+    },
+    {
+      id: 'es-q5',
+      q: 'You add a new projection and replay all events to build it. Customers receive thousands of old "payment received" emails. What went wrong?',
+      options: [
+        'The replay ran too fast',
+        'Side effects ran inside the projection; projections must be pure, and emails belong in a separate reactor with its own checkpoint that only processes new events',
+        'Events should have been deleted after the email was sent',
+        'The email provider should deduplicate',
+      ],
+      answer: 1,
+      why: 'Replay is the core feature of event sourcing, so anything that runs during replay must be side-effect free. Reactors that send emails or call APIs keep a durable position and start from "now" when first deployed.',
+    },
   ],
   challenge: {
     id: 'es-inventory',
@@ -646,7 +742,7 @@ export const saga: Pattern = {
   learn: ['Why 2PC doesn\'t fit microservices', 'Compensating transactions', 'Orchestration vs choreography', 'Idempotent, retryable steps and the lack of isolation'],
   realWorld: [
     { who: 'Uber', how: 'Cadence/Temporal workflows orchestrate multi-step trips, payments and payouts with compensations.' },
-    { who: 'Airbnb', how: 'Orpheus-style idempotent orchestration for payments across ledgers and processors.' },
+    { who: 'Airbnb', how: 'Multi-step payment flows across ledgers and processors; Orpheus, an idempotency library, makes each step safe to retry.' },
     { who: 'AWS', how: 'Step Functions is commonly used to implement sagas with Catch → compensate states.' },
   ],
   scenario: {
@@ -777,6 +873,30 @@ export const saga: Pattern = {
       options: ['Performance', 'The orchestrator retries steps after crashes/timeouts', 'Required by HTTP', 'To allow 2PC'],
       answer: 1,
       why: 'At-least-once execution is unavoidable; duplicates must be harmless.',
+    },
+    {
+      id: 'saga-q4',
+      q: 'A booking saga: hold a room, authorise the card, capture the payment, email the confirmation. In what order should risky steps run?',
+      options: [
+        'Capture the payment first, since it matters most',
+        'Run all steps in parallel to reduce latency',
+        'Run the most failure-prone, easily compensated steps first (hold, authorise) and make capture the last step before the point of no return',
+        'Use 2PC across the services instead',
+      ],
+      answer: 2,
+      why: 'Steps that often fail should fail before anything expensive to undo has happened. Capture is the pivot: once it succeeds, the saga only moves forward. Charging first means refunds on every room failure; parallel steps make compensation harder to reason about.',
+    },
+    {
+      id: 'saga-q5',
+      q: 'The HoldRoom call times out. The orchestrator does not know whether the hold exists. What should it do?',
+      options: [
+        'Assume it failed and move on to the next step',
+        'Retry HoldRoom with the same idempotency key (sagaId + step) or query its status; if giving up, send CancelHold, which must succeed even if no hold exists or if it arrives before the hold',
+        'Assume it succeeded and continue',
+        'Fail the saga and let the user retry with a new saga',
+      ],
+      answer: 1,
+      why: 'A timeout means "unknown". Retrying with the same key resolves it without creating a second hold. A compensation may race the original request, so the participant records a tombstone for the cancelled key and refuses a hold that arrives later.',
     },
   ],
   challenge: {

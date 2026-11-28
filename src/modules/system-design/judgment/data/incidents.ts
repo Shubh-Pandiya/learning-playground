@@ -1,6 +1,8 @@
+import { INCIDENTS_C } from './extra-c';
+import { INCIDENTS_D } from './extra-d';
 import type { IncidentCase } from '../types';
 
-export const INCIDENTS: IncidentCase[] = [
+const BASE: IncidentCase[] = [
   /* ------------------------------------------------------------------ */
   {
     id: 'inc-cache-stampede',
@@ -912,3 +914,5 @@ export const INCIDENTS: IncidentCase[] = [
       'Netflix built Eureka AP with self-preservation precisely so that a registry-side network problem would not deregister a healthy fleet, and paired it with client-side retries and zone affinity in Ribbon. The tradeoff is the window shown here. Knewton’s 2014 essay "Eureka! Why You Shouldn’t Use ZooKeeper for Service Discovery" makes the same AP-vs-CP argument from the other side.',
   },
 ];
+
+export const INCIDENTS = [...BASE, ...INCIDENTS_C, ...INCIDENTS_D];
