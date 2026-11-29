@@ -1,6 +1,7 @@
 import { createPersistedStore, isDue, newCard, review, type RecallGrade, type ReviewCard } from '@/shared/progress';
-import { TOPICS, type Topic } from './data';
+import { TOPICS, type Topic, type Question } from './data';
 import { COUNTERFACTUALS } from './scenarios';
+import { REQUEST_SCENARIOS } from './security-model';
 
 interface State {
   studied: Record<string, boolean>;
@@ -33,7 +34,10 @@ export const useJava = createPersistedStore<State>('java', 'progress', (set) => 
   })),
 }), { version: 1, partialize: (s) => ({ studied: s.studied, solved: s.solved, ordered: s.ordered, cards: s.cards, confidence: s.confidence, last: s.last }) });
 
-export interface ReviewItem { id: string; topic: Topic; kind: 'prediction' | 'recall' | 'drill' | 'counterfactual' }
+export type ReviewItem = { id: string; topic: Topic } & (
+  { kind: 'prediction' | 'recall' | 'drill' | 'counterfactual' }
+  | { kind: 'request'; question: Question }
+);
 export const REVIEW_ITEMS: ReviewItem[] = TOPICS.flatMap((topic) =>
   (['prediction', 'recall', 'drill'] as const).map((kind) => ({ id: `${topic.id}:${kind}`, topic, kind })),
 );
@@ -44,12 +48,20 @@ export function dueItems(state: Pick<State, 'studied' | 'cards'>, now = new Date
   const spring = TOPICS.filter((t) => t.domain === 'Spring');
   const topics = java.flatMap((t, i) => spring[i] ? [t, spring[i]] : [t]);
   topics.push(...spring.slice(java.length));
-  return (['prediction', 'recall', 'drill', 'counterfactual'] as const).flatMap((kind) => topics.flatMap((topic) => {
+  const due: ReviewItem[] = (['prediction', 'recall', 'drill', 'counterfactual'] as const).flatMap((kind) => topics.flatMap((topic) => {
     const id = `${topic.id}:${kind}`;
     if (kind === 'counterfactual' && (!COUNTERFACTUALS[topic.id] || !state.cards[id])) return [];
     return state.studied[topic.id] && (!state.cards[id] || isDue(state.cards[id], now))
       ? [{ id, topic, kind }] : [];
   }));
+  const requests: ReviewItem[] = REQUEST_SCENARIOS.flatMap((scenario) => {
+    const id = `request:${scenario.id}`;
+    const topic = TOPICS.find((item) => item.id === scenario.topicId);
+    return topic && state.cards[id] && isDue(state.cards[id], now)
+      ? [{ id, topic, kind: 'request' as const, question: scenario.prediction }] : [];
+  });
+  // Mix scenario predictions into the ordinary queue rather than burying them after every recall.
+  return due.flatMap((item, i) => requests[i] ? [item, requests[i]] : [item]).concat(requests.slice(due.length));
 }
 
 export function mastered(topic: Topic, state: Pick<State, 'studied' | 'solved' | 'ordered' | 'cards'>): boolean {

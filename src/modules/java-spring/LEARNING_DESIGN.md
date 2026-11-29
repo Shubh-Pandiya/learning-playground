@@ -2,10 +2,13 @@
 
 ## Audience and scope
 
-SDE-2 engineers preparing for senior backend interviews. Fourteen concentrated
+SDE-2 engineers preparing for senior backend interviews. Twenty-nine concentrated
 concept clusters prioritize production failure mechanisms: JVM/GC, memory model,
 locks, executors, collections, language contracts, IoC, Boot wiring, proxies,
-transactions, MVC/WebFlux, JPA and security/observability. Java 21 is the baseline;
+transactions, MVC/WebFlux, JPA and security/observability, plus the Collections
+Framework, concurrent collection contracts, Comparator/Comparable, stream
+reductions, interfaces/default methods, GoF pattern tradeoffs, annotations,
+external configuration and a seven-stage API-to-Spring-Security path. Java 21 is the baseline;
 collector and virtual-thread changes in newer JDKs are explicitly labeled. Spring
 examples assume ordinary proxy-based imperative transactions unless stated.
 
@@ -93,5 +96,60 @@ Shared controls and theme tokens are reused. Motion respects reduced-motion
 preferences. Review queues snapshot at session start to prevent ratings from
 shuffling a card out from under the learner.
 
+## Interview essentials and security expansion
+
+The **Interviews** view prioritizes the topics requested from the learner's
+interview experience. This is not a claim about measured population-wide
+interview frequency. Each new cluster has a prediction, causal trace, senior
+retrieval answer and incident; meaningful stream/configuration/OAuth/chain
+ordering also has reconstruction. Patterns are taught through variation boundaries
+and failure tradeoffs, not a mandate to produce code or memorize class diagrams.
+
+The **Security** view separates API trust fundamentals, browser CSRF/CORS,
+OAuth2/OIDC, chain selection, authentication/context, JWT resource-server
+validation and request/method/object authorization. Thirteen selectable request
+scenarios trace the same boundaries and expose why superficially similar failures
+occur at different stages. Scenario predictions are separately persisted and
+included in delayed review after first attempt; they never reveal a mechanism
+until the learner commits an answer/confidence and grades the feedback.
+
+Security traces use a deterministic explanatory policy, **not actual credential
+validation** or a production Spring implementation. They assume Servlet/Spring
+Security 6.x, synchronous dispatch, HTTPS, an existing order, explicit audience
+validation, and configured bearer 401/403 handlers. The read-policy POST is an
+illustrative query and still receives default unsafe-method CSRF protection when
+session-authenticated. Filter ordering and exception handlers are feature/version
+dependent. A shadowed or unmatched chain yielding 200 is labeled an insecure
+configuration outcome, not successful authorization. Method denial distinguishes
+controller entry from service-target entry. Preflight success does not authenticate
+the subsequent actual request. Context cleanup does not revoke tokens/sessions.
+
+References read for this expansion:
+
+- [Servlet architecture](https://docs.spring.io/spring-security/reference/servlet/architecture.html):
+  delegation, first-match chain selection, configured filters and cleanup.
+- [Security 6.5 authentication](https://docs.spring.io/spring-security/reference/6.5/servlet/authentication/architecture.html):
+  manager/providers, holder versus context, and thread-local semantics.
+- [Security 6.5 CSRF](https://docs.spring.io/spring-security/reference/6.5/servlet/exploits/csrf.html):
+  unsafe methods, direct denial handler and deferred/masked tokens.
+- [Method security](https://docs.spring.io/spring-security/reference/6.5/servlet/authorization/method-security.html):
+  enabling method checks, before/after execution and proxy boundaries.
+- [JWT resource server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html):
+  provider/decoder/converter, issuer/time/audience and authority mapping.
+- [Boot external configuration](https://docs.spring.io/spring-boot/reference/features/external-config.html):
+  precedence, profiles and structured binding.
+- [Java 21 streams](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/package-summary.html):
+  lazy/consumable pipelines, reduction and non-interference.
+
+Current unversioned Spring documentation may describe newer versions. The
+curriculum deliberately avoids depending on newer discovery timing or
+version-specific extra authorities; it labels configuration-dependent behavior
+and links Security 6.5 for its servlet baseline. All topic sources are additional
+reference reading, not a claim of exhaustive research or an experimentally
+optimal interface.
+
 No telemetry, external AI calls, paid services or runtime research requests are
 needed. This keeps both learning and ongoing AI-credit usage inexpensive.
+
+Focused request-model checks: `node --test src/modules/java-spring/security-model.test.ts`
+(requires Node with TypeScript type stripping, as in the development runtime).

@@ -8,6 +8,9 @@ import { SOURCES, TOPICS, topicById, type Topic } from './data';
 import { Incident, Ordering, Prediction, Recall } from './exercises';
 import { dueItems, mastered, useJava } from './store';
 import { COUNTERFACTUALS } from './scenarios';
+import { INTERVIEW_TOPICS } from './interview-topics';
+import { SECURITY_PATH } from './security-topics';
+import { REQUEST_SCENARIOS, traceSecurityRequest } from './security-model';
 
 const base = '/java-spring';
 const path = (topic: Topic) => `${base}/learn/${topic.id}`;
@@ -33,14 +36,14 @@ function Reporter() {
   return null;
 }
 
-function Home({ inside = false, drills = false }: { inside?: boolean; drills?: boolean }) {
+function Home({ inside = false, drills = false, interviews = false }: { inside?: boolean; drills?: boolean; interviews?: boolean }) {
   const state = useJava();
   const [filter, setFilter] = useState<'All' | 'Java' | 'Spring'>('All');
   const due = dueItems(state);
   return <div className="space-y-6">
     <header className="space-y-3">
       <p className="eyebrow">SDE-2 to senior · mechanism-first learning</p>
-      <h1 className="font-mono text-2xl font-semibold">{drills ? 'Incident & spot-the-bug drills' : inside ? 'Inside the mechanisms' : 'Java & Spring Boot'}</h1>
+      <h1 className="font-mono text-2xl font-semibold">{interviews ? 'Interview essentials: Java & Spring' : drills ? 'Incident & spot-the-bug drills' : inside ? 'Inside the mechanisms' : 'Java & Spring Boot'}</h1>
       <p className="max-w-3xl text-sm leading-relaxed text-muted">{drills
         ? 'Read evidence, predict the cause, and choose the smallest defensible fix. No code-writing exercises.'
         : 'Understand the causal model, predict what happens, reconstruct the flow, then explain and diagnose from memory. Learn theory as decisions, not annotation trivia.'}</p>
@@ -53,10 +56,15 @@ function Home({ inside = false, drills = false }: { inside?: boolean; drills?: b
     {!drills && <Callout tone="tip" title="A 20-minute study loop">
       <p className="text-sm">5 min due recall → 8 min one prediction + mechanism → 5 min incident or assembly → 2 min explain the tradeoff aloud. Return on the scheduled date; delayed recall matters more than rereading.</p>
     </Callout>}
+    {!drills && <div className="grid gap-3 sm:grid-cols-2">
+      <Link to={`${base}/interviews`}><Card interactive className="space-y-2"><p className="eyebrow">Interview essentials</p><p className="text-sm">Collections · HashMap · streams · ordering · interfaces · patterns · annotations · environment</p></Card></Link>
+      <Link to={`${base}/security`}><Card interactive className="space-y-2"><p className="eyebrow">API → Spring Security</p><p className="text-sm">7 concept stages + 13 request scenarios. Predict the boundary, then trace identity, authorization and cleanup.</p></Card></Link>
+    </div>}
     <div className="flex gap-2" aria-label="Filter topics">{(['All', 'Java', 'Spring'] as const).map((domain) =>
       <Button key={domain} size="sm" active={filter === domain} onClick={() => setFilter(domain)}>{domain}</Button>)}</div>
     <div className="grid gap-4 md:grid-cols-2">
-      {TOPICS.filter((topic) => filter === 'All' || topic.domain === filter).map((topic, i) => (
+      {TOPICS.filter((topic) => (!interviews || topic.id === 'collections' || INTERVIEW_TOPICS.some((item) => item.id === topic.id))
+        && (filter === 'All' || topic.domain === filter)).map((topic, i) => (
         <Link key={topic.id} to={drills ? `${base}/drills/${topic.id}` : inside ? `${base}/inside/${topic.id}` : path(topic)}>
           <Card interactive className="h-full space-y-3">
             <div className="flex items-center gap-2"><Tag tone={topic.domain === 'Java' ? 'info' : 'violet'}>{topic.domain}</Tag>
@@ -88,6 +96,16 @@ function Trace({ topic, cardId }: { topic: Topic; cardId: string }) {
     }} /> : <>
       <div className="rounded-xl border border-line bg-sunken bg-grid p-4">
         <div className="mb-5 flex items-center justify-between gap-2"><h3 className="font-mono text-sm font-semibold">{frame.title}</h3><Tag>{stepper.step + 1}/{topic.frames.length}</Tag></div>
+        {frame.flow && <ol className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Request flow">
+          {frame.flow.nodes.map((node, i) => <motion.li key={node} layout={!reducedMotion}
+            aria-current={frame.flow?.active === i ? 'step' : undefined}
+            className={`rounded-lg border p-3 text-xs font-mono ${frame.flow?.active === i
+              ? frame.flow.result === 'deny' ? 'border-bad bg-bad/10 text-bad'
+                : frame.flow.result === 'allow' ? 'border-ok bg-ok/10 text-ok' : 'border-accent bg-accent/10 text-accent'
+              : 'border-line bg-surface text-muted'}`}>
+            <span className="mr-2">{i + 1} →</span>{node}
+          </motion.li>)}
+        </ol>}
         <div className="grid gap-3 md:grid-cols-3" aria-label="Mechanism state">
           {frame.lanes.map((lane) => <motion.div key={lane.label} layout={!reducedMotion}
             transition={{ duration: reducedMotion ? 0 : 0.3 }}
@@ -185,16 +203,60 @@ function ReviewPage() {
       <p className="text-sm">{queue.length ? 'Your ratings set the next review dates. If more cards remain due, start another short session after a break.' : 'Finish a mechanism to activate its prediction, senior explanation and incident cards. Scheduled cards reappear when due.'}</p>
       <Link to={base} className="mt-3 inline-block text-sm underline">Back to roadmap</Link>
     </Callout> : <>
-      <p className="text-xs text-muted">Card {index + 1}/{queue.length} · alternating Java and Spring when available · predict, explain, diagnose</p>
+      <p className="text-xs text-muted">Card {index + 1}/{queue.length} · mixed Java/Spring concepts and request-boundary predictions · predict, explain, diagnose</p>
       <Card key={item.id}>
         {item.kind === 'recall' ? <Recall topic={item.topic} onGraded={onGrade} />
           : item.kind === 'drill' ? <Incident topic={item.topic} onGraded={onGrade} />
-            : <Prediction question={item.kind === 'counterfactual'
+            : <Prediction question={item.kind === 'request' ? item.question : item.kind === 'counterfactual'
               ? COUNTERFACTUALS[item.topic.id]!.prediction : item.topic.prediction} onGraded={onGrade} />}
       </Card>
       {graded && <Link className="block text-xs text-accent underline" to={path(item.topic)}>Revisit: {item.topic.title}</Link>}
       <Button variant="primary" disabled={!graded} onClick={() => { setIndex(index + 1); setGraded(false); }}>Next card</Button>
     </>}
+  </div>;
+}
+
+function SecurityPage() {
+  const [scenarioId, setScenarioId] = useState(REQUEST_SCENARIOS[0].id);
+  const selected = REQUEST_SCENARIOS.find((item) => item.id === scenarioId)!;
+  const topic = topicById(selected.topicId)!;
+  const trace = useMemo(() => traceSecurityRequest(selected.request), [selected]);
+  return <div className="space-y-6">
+    <header className="space-y-3">
+      <p className="eyebrow">API fundamentals → Spring Security internals</p>
+      <h1 className="font-mono text-2xl font-semibold">Follow the trust boundary</h1>
+      <p className="max-w-3xl text-sm leading-relaxed text-muted">Learn the seven stages below, then change the request scenario. Commit a prediction before seeing the animated path. Locate the exact denial boundary; a valid credential never implies unrestricted access.</p>
+    </header>
+    <Callout tone="info" title="Explicit model, not a running security server">
+      <p className="text-sm">Spring Security 6.x servlet concepts with modern bean-based configuration. HTTPS, synchronous dispatch, an existing order and explicit issuer/time/audience validation are assumed. The API uses bearer 401/403 handlers; cookie scenarios have a saved session. The illustrative orders policy requires read permission, including its POST query. Filter lists vary by version/features. WebFlux uses different reactive machinery.</p>
+    </Callout>
+    <div className="grid gap-3 sm:grid-cols-2">
+      {SECURITY_PATH.map((id, i) => {
+        const stage = topicById(id)!;
+        return <Link key={id} to={path(stage)}><Card interactive className="h-full space-y-2">
+          <p className="eyebrow">Stage {i + 1} · predict → explain → diagnose</p>
+          <h2 className="font-mono text-sm font-semibold">{stage.title}</h2>
+          <p className="text-xs text-muted">{stage.tagline}</p>
+        </Card></Link>;
+      })}
+    </div>
+    <section aria-labelledby="security-lab-title" className="space-y-4">
+      <h2 id="security-lab-title" className="font-mono text-xl font-semibold">Request boundary lab</h2>
+      <label className="block space-y-2 text-sm">
+        <span className="font-mono">Change the request scenario</span>
+        <select value={scenarioId} onChange={(event) => setScenarioId(event.target.value)}
+          className="block w-full rounded-lg border border-line bg-surface p-3 text-ink">
+          {REQUEST_SCENARIOS.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+        </select>
+      </label>
+      <p className="text-xs text-muted">Compare: expired token vs missing authority; URL allow vs object denial; cookie CSRF vs CORS preflight; specific chain vs shadowed/no chain. Each scenario has its own spaced prediction card. Incorrect predictions cannot earn successful review grades.</p>
+      <Trace key={selected.id} cardId={`request:${selected.id}`} topic={{ ...topic, frames: trace.frames, prediction: selected.prediction }} />
+      <div className="flex flex-wrap gap-4 text-sm text-accent underline">
+        <Link to={path(topic)}>Explain the underlying concept</Link>
+        <Link to={`${base}/drills/${topic.id}`}>Diagnose the related incident</Link>
+        <Link to={`${base}/review`}>Retrieve due scenarios</Link>
+      </div>
+    </section>
   </div>;
 }
 
@@ -229,13 +291,15 @@ export default function JavaSpringModule() {
     <Reporter />
     <nav className="border-b border-line bg-surface" aria-label="Java and Spring sections">
       <div className="mx-auto flex max-w-5xl flex-wrap gap-1 px-4 py-3">{[
-        ['Roadmap', base], ['Inside', `${base}/inside`], ['Incidents', `${base}/drills`], ['Review', `${base}/review`], ['Method', `${base}/method`],
+        ['Roadmap', base], ['Interviews', `${base}/interviews`], ['Security', `${base}/security`], ['Inside', `${base}/inside`], ['Incidents', `${base}/drills`], ['Review', `${base}/review`], ['Method', `${base}/method`],
       ].map(([label, to]) => <NavLink key={to} to={to} end={to === base}
         className={({ isActive }) => `rounded px-3 py-2 font-mono text-xs ${isActive ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-ink/5'}`}>{label}</NavLink>)}</div>
     </nav>
     <main className="mx-auto max-w-5xl px-4 py-7 md:px-6">
       <Routes>
         <Route index element={<Home />} />
+        <Route path="interviews" element={<Home interviews />} />
+        <Route path="security" element={<SecurityPage />} />
         <Route path="learn/:id" element={<TopicPage />} />
         <Route path="inside" element={<Home inside />} />
         <Route path="inside/:id" element={<TopicPage inside />} />

@@ -1,3 +1,6 @@
+import { INTERVIEW_TOPICS } from './interview-topics';
+import { SECURITY_TOPICS } from './security-topics';
+
 export interface Question {
   prompt: string;
   options: string[];
@@ -9,6 +12,7 @@ export interface Frame {
   title: string;
   explain: string;
   lanes: { label: string; value: string; active?: boolean }[];
+  flow?: { nodes: string[]; active: number; result?: 'allow' | 'deny' | 'neutral' };
 }
 
 export interface Topic {
@@ -137,6 +141,8 @@ export const TOPICS: Topic[] = [
       'HashMap spreads the key hash, indexes a power-of-two table with (n - 1) & hash, then uses equals within a bucket. Equal keys must have equal hash codes; collisions are allowed.',
       'At the default load factor 0.75, exceeding the threshold typically grows capacity. When capacity doubles, a node stays at its old index or moves by oldCapacity according to (hash & oldCapacity).',
       'In OpenJDK HashMap, a sufficiently crowded bin may treeify around 8 entries only when capacity is at least 64; a smaller table resizes instead. These are implementation thresholds, not a Map API guarantee.',
+      'Expected get/put cost is O(1) with suitable hashing; resizing is O(n) work amortized across insertions. Tree bins mitigate some collision cases, but do not promise every adversarial key lookup is O(log n), especially when ordering cannot discriminate keys. Avoid presenting an implementation threshold as a universal complexity guarantee.',
+      'put replaces the value for an equal key, not an additional duplicate entry. Null keys/values are permitted; get(null) is valid and get(k)==null alone does not distinguish absence from a null mapping. Iteration order is unspecified and fail-fast behavior is best-effort, not thread safety.',
       'HashMap is not thread-safe. ConcurrentHashMap uses CAS and bin coordination in modern JDKs, not the old fixed-segment explanation. Its iterators are weakly consistent; null keys/values are disallowed. ArrayList gives indexed access; LinkedList has traversal/allocation costs despite O(1) relinking once a node is found.',
     ],
     frames: [
@@ -314,6 +320,8 @@ export const TOPICS: Topic[] = [
     drill: { title: 'The restart storm', evidence: 'A shared database is temporarily unavailable. Every instance marks liveness DOWN and restarts repeatedly, losing warm caches and making recovery slower.', prompt: 'What is the better health policy?', options: ['Restart every instance faster', 'Use readiness to stop traffic; keep liveness about recoverability of this process', 'Expose every actuator endpoint publicly'], answer: 1, why: 'A process restart does not repair a shared database. Separate health semantics, secure endpoints and verify recovery without a restart cascade.' },
     source: 'https://docs.spring.io/spring-security/reference/servlet/architecture.html',
   },
+  ...INTERVIEW_TOPICS,
+  ...SECURITY_TOPICS,
 ];
 
 export const topicById = (id: string) => TOPICS.find((topic) => topic.id === id);
