@@ -2,6 +2,7 @@ import { createPersistedStore, isDue, newCard, review, type RecallGrade, type Re
 import { TOPICS, type Topic, type Question } from './data';
 import { COUNTERFACTUALS } from './scenarios';
 import { REQUEST_SCENARIOS } from './security-model';
+import { WORKED_EXAMPLES } from './worked-examples';
 
 interface State {
   studied: Record<string, boolean>;
@@ -35,7 +36,7 @@ export const useJava = createPersistedStore<State>('java', 'progress', (set) => 
 }), { version: 1, partialize: (s) => ({ studied: s.studied, solved: s.solved, ordered: s.ordered, cards: s.cards, confidence: s.confidence, last: s.last }) });
 
 export type ReviewItem = { id: string; topic: Topic } & (
-  { kind: 'prediction' | 'recall' | 'drill' | 'counterfactual' }
+  { kind: 'prediction' | 'recall' | 'drill' | 'counterfactual' | 'worked' | 'faded' | 'followup' }
   | { kind: 'request'; question: Question }
 );
 export const REVIEW_ITEMS: ReviewItem[] = TOPICS.flatMap((topic) =>
@@ -48,9 +49,10 @@ export function dueItems(state: Pick<State, 'studied' | 'cards'>, now = new Date
   const spring = TOPICS.filter((t) => t.domain === 'Spring');
   const topics = java.flatMap((t, i) => spring[i] ? [t, spring[i]] : [t]);
   topics.push(...spring.slice(java.length));
-  const due: ReviewItem[] = (['prediction', 'recall', 'drill', 'counterfactual'] as const).flatMap((kind) => topics.flatMap((topic) => {
+  const due: ReviewItem[] = (['prediction', 'recall', 'drill', 'counterfactual', 'worked', 'faded', 'followup'] as const).flatMap((kind) => topics.flatMap((topic) => {
     const id = `${topic.id}:${kind}`;
     if (kind === 'counterfactual' && (!COUNTERFACTUALS[topic.id] || !state.cards[id])) return [];
+    if ((kind === 'worked' || kind === 'faded' || kind === 'followup') && (!WORKED_EXAMPLES[topic.id] || !state.cards[id])) return [];
     return state.studied[topic.id] && (!state.cards[id] || isDue(state.cards[id], now))
       ? [{ id, topic, kind }] : [];
   }));

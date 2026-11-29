@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, BookOpen, Brain, CheckCircle2, FlaskConical } from 'lucide-react';
-import { Button, Callout, Card, StepControls, Tag, useStepper } from '@/shared/ui';
+import { Button, Callout, Card, CodeBlock, StepControls, Tag, useStepper } from '@/shared/ui';
 import { useReportProgress } from '@/shared/progress';
 import { SOURCES, TOPICS, topicById, type Topic } from './data';
 import { Incident, Ordering, Prediction, Recall } from './exercises';
@@ -11,6 +11,8 @@ import { COUNTERFACTUALS } from './scenarios';
 import { INTERVIEW_TOPICS } from './interview-topics';
 import { SECURITY_PATH } from './security-topics';
 import { REQUEST_SCENARIOS, traceSecurityRequest } from './security-model';
+import { WorkedLesson } from './worked-lesson';
+import { WORKED_EXAMPLES } from './worked-examples';
 
 const base = '/java-spring';
 const path = (topic: Topic) => `${base}/learn/${topic.id}`;
@@ -46,7 +48,7 @@ function Home({ inside = false, drills = false, interviews = false }: { inside?:
       <h1 className="font-mono text-2xl font-semibold">{interviews ? 'Interview essentials: Java & Spring' : drills ? 'Incident & spot-the-bug drills' : inside ? 'Inside the mechanisms' : 'Java & Spring Boot'}</h1>
       <p className="max-w-3xl text-sm leading-relaxed text-muted">{drills
         ? 'Read evidence, predict the cause, and choose the smallest defensible fix. No code-writing exercises.'
-        : 'Understand the causal model, predict what happens, reconstruct the flow, then explain and diagnose from memory. Learn theory as decisions, not annotation trivia.'}</p>
+        : 'Read a small Java example. Predict its behavior. Step through the highlighted code and changing diagram. Complete a missing step, spot a bug, then answer interview follow-ups from memory.'}</p>
       <div className="flex flex-wrap items-center gap-3">
         <Tag tone="accent">{TOPICS.filter((t) => mastered(t, state)).length}/{TOPICS.length} practiced concepts</Tag>
         <Link to={`${base}/review`} className="text-sm text-accent underline">{due.length} reviews due</Link>
@@ -145,14 +147,20 @@ function TopicContent({ topic, inside }: { topic: Topic; inside: boolean }) {
     <header className="space-y-2">
       <p className="eyebrow">{topic.domain} · {inside ? 'Inside' : 'Learn'} · senior interview depth</p>
       <h1 className="font-mono text-2xl font-semibold">{topic.title}</h1>
-      <p className="text-sm text-muted">{topic.tagline}</p>
+      <p className="text-sm text-muted">{WORKED_EXAMPLES[topic.id].hook}</p>
     </header>
-    <Mechanism key={topic.id} topic={topic} />
-    <Card className="space-y-4">
-      <h2 className="flex items-center gap-2 font-mono font-semibold"><BookOpen size={18} />Theory that explains the trace</h2>
-      <ul className="space-y-3">{topic.theory.map((point) => <li key={point} className="border-l-2 border-accent/30 pl-3 text-sm leading-relaxed">{point}</li>)}</ul>
-      <a href={topic.source} target="_blank" rel="noreferrer" className="inline-block text-xs text-accent underline">Check the runtime/framework reference</a>
-    </Card>
+    <WorkedLesson key={topic.id} topic={topic} />
+    <details className="rounded-xl border border-line bg-surface p-4">
+      <summary className="cursor-pointer font-mono text-sm font-semibold">Go deeper: original mechanism and counterfactuals</summary>
+      <div className="mt-4"><Mechanism key={topic.id} topic={topic} /></div>
+    </details>
+    <details className="rounded-xl border border-line bg-surface p-4">
+      <summary className="cursor-pointer font-mono text-sm font-semibold"><BookOpen size={16} className="mr-2 inline" />Senior detail: contracts, caveats and production tradeoffs</summary>
+      <div className="mt-4 space-y-4">
+        <ul className="space-y-3">{topic.theory.map((point) => <li key={point} className="border-l-2 border-accent/30 pl-3 text-sm leading-relaxed">{point}</li>)}</ul>
+        <a href={topic.source} target="_blank" rel="noreferrer" className="inline-block text-xs text-accent underline">Check the runtime/framework reference</a>
+      </div>
+    </details>
     {topic.order && <Card><Ordering topic={{ ...topic, order: topic.order }} /></Card>}
     <Card className="space-y-4">
       <p className="eyebrow">Retrieval · explain, do not recite</p>
@@ -205,9 +213,13 @@ function ReviewPage() {
     </Callout> : <>
       <p className="text-xs text-muted">Card {index + 1}/{queue.length} · mixed Java/Spring concepts and request-boundary predictions · predict, explain, diagnose</p>
       <Card key={item.id}>
-        {item.kind === 'recall' ? <Recall topic={item.topic} onGraded={onGrade} />
+        {item.kind === 'recall' || item.kind === 'followup' ? <Recall topic={item.kind === 'followup'
+          ? { ...item.topic, recall: WORKED_EXAMPLES[item.topic.id].followup } : item.topic} onGraded={onGrade} />
           : item.kind === 'drill' ? <Incident topic={item.topic} onGraded={onGrade} />
-            : <Prediction question={item.kind === 'request' ? item.question : item.kind === 'counterfactual'
+            : item.kind === 'worked' || item.kind === 'faded' ? <div className="space-y-4">
+              <CodeBlock language="java" code={item.kind === 'worked' ? WORKED_EXAMPLES[item.topic.id].code : WORKED_EXAMPLES[item.topic.id].faded.code} />
+              <Prediction question={item.kind === 'worked' ? WORKED_EXAMPLES[item.topic.id].prediction : WORKED_EXAMPLES[item.topic.id].faded} onGraded={onGrade} />
+            </div> : <Prediction question={item.kind === 'request' ? item.question : item.kind === 'counterfactual'
               ? COUNTERFACTUALS[item.topic.id]!.prediction : item.topic.prediction} onGraded={onGrade} />}
       </Card>
       {graded && <Link className="block text-xs text-accent underline" to={path(item.topic)}>Revisit: {item.topic.title}</Link>}
@@ -266,7 +278,7 @@ function MethodPage() {
     <Callout tone="tip" title="What is best supported?"><p className="text-sm">Spaced retrieval with feedback is the core. Visuals, prediction and assembly are supporting tools for causal understanding, not proof that you have memorized it. There is no universally optimal psychological method or scientifically optimal SM-2 interval for this particular curriculum.</p></Callout>
     <Card className="space-y-4">
       <h2 className="font-mono font-semibold">The loop</h2>
-      <p className="text-sm leading-relaxed">Activate prior knowledge with a prediction. Step through one small causal mechanism with labels and state changes. Reconstruct callback/request/transaction ordering where order is meaningful. Explain the senior answer from memory, then compare it. Diagnose an incident from evidence. Return later for a mixed review instead of repeatedly reading the same topic.</p>
+      <p className="text-sm leading-relaxed">Start with a plain explanation and one concrete analogy. Read the worked Java example, predict its behavior, then follow each highlighted line and state change. Next, complete a missing code or policy step with less guidance. Diagnose a bug and answer the follow-up from memory. Return later for mixed review instead of repeatedly reading the same example.</p>
       <p className="text-sm leading-relaxed">A concept is marked practiced only after its mechanism is completed, its incident is solved, its ordering exercise is solved when available, and at least one senior recall is rated successful. This is practice completion, not certification of interview readiness. Wrong answers remain valuable feedback and cannot earn a successful recall interval.</p>
       <p className="text-sm leading-relaxed">Before revealing answers, record confidence. Confident mistakes expose misconceptions. Free explanations are self-assessed, not AI-graded; use the supplied mechanism/tradeoff answer honestly. The shared scheduler adapts future dates to Forgot/Hard/Good/Easy; spacing is evidence-backed, the exact intervals are a practical heuristic.</p>
     </Card>

@@ -327,6 +327,7 @@ export const TOPICS: Topic[] = [
 export const topicById = (id: string) => TOPICS.find((topic) => topic.id === id);
 
 export const SOURCES = [
+  { title: 'Renkl & Atkinson: from worked examples to problem solving', url: 'https://doi.org/10.1207/S15326985EP3801_3', note: 'Background literature for reducing guidance gradually. Our missing-step choices apply this idea without claiming an experimentally optimal Java curriculum.' },
   { title: 'Learning Scientists: six evidence-based strategies', url: 'https://www.learningscientists.org/blog/2016/8/18-1', note: 'Spacing and retrieval have the strongest evidence; interleaving, examples and dual coding support this design.' },
   { title: 'Learning Scientists: retrieval practice', url: 'https://www.learningscientists.org/blog/2016/6/23-1', note: 'Retrieve before looking; include relationships and applications, not only definitions.' },
   { title: 'Carnegie Mellon: research-based learning principles', url: 'https://www.cmu.edu/teaching/principles/learning.html', note: 'Organized knowledge, targeted practice/feedback and integrating component skills support transfer.' },

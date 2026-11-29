@@ -14,7 +14,9 @@ examples assume ordinary proxy-based imperative transactions unless stated.
 
 The module is not a Java compiler, JVM emulator, full Spring runtime, exhaustive
 language course or interview-readiness certification. It contains no code-writing
-exercises. Snippets are erroneous examples to read and diagnose.
+exercises. Code now includes worked examples, missing-step completion choices
+and erroneous examples to read and diagnose. Spring snippets explicitly state
+their framework assumptions and omitted application context.
 
 ## Evidence and design decisions
 
@@ -153,3 +155,55 @@ needed. This keeps both learning and ongoing AI-credit usage inexpensive.
 
 Focused request-model checks: `node --test src/modules/java-spring/security-model.test.ts`
 (requires Node with TypeScript type stripping, as in the development runtime).
+
+## Code-linked interview revision
+
+All 29 topics now begin with a short hook, an analogy and definitions of the
+local jargon. A small Java example connects highlighted source lines to four
+explicit states in an arrow-linked diagram. Learners must predict and rate
+before seeing that trace. Controls support manual stepping, line-linked step
+selection and reduced motion. Completion requires visiting every step, not just
+clicking the final one. This is a deterministic teaching trace, not execution of
+Java or Spring in the browser.
+
+Each topic provides three distinct interview-style exercises: predict the worked
+example, complete a missing code/policy step, and diagnose its existing incident.
+A second open-response interview follow-up complements the original senior
+question. Worked, faded and follow-up attempts have separate persisted review
+identities; only attempted new cards enter spaced review. Earlier progress remains
+valid. Unattempted additions do not inflate due queues. Original counterfactuals,
+ordering exercises and detailed theory remain available below the simpler lesson.
+
+The progression is **worked example -> faded example -> diagnosis -> explanation
+-> delayed mixed retrieval**. Worked examples reduce initial problem-solving
+load; fading removes part of the support rather than jumping directly to an empty
+editor. This is informed by the worked-example literature, for example
+Renkl & Atkinson (2003),
+[transitioning from example study to problem solving](https://doi.org/10.1207/S15326985EP3801_3).
+This citation is background literature, not a newly verified full-text review.
+The Learning Scientists synthesis and CMU learning principles were fetched again
+for this revision. Their strongest broad support is for retrieval and spacing;
+they do not establish a universally best Java interface or per-topic optimum.
+
+| Topic family | Study adaptation |
+| --- | --- |
+| Collections, equality, ordering | Same concrete inputs; trace collisions, duplicate identity and ownership; compare alternative contracts |
+| Streams | Move one item through lazy stages; predict short-circuiting; complete a reduction identity |
+| Interfaces and patterns | Follow runtime dispatch or delegation; change one implementation without changing the caller |
+| JMM, locks and executors | Show one legal interleaving or resource-wait cycle; contrast the missing synchronization boundary |
+| JVM and GC | Separate class stages and root-reference paths; change one reference, not the collector slogan |
+| Beans, annotations and configuration | Track metadata to its processor, dependency lifecycle and winning property source |
+| Transactions and JPA | Keep logical scope, physical transaction, managed object and database state distinct |
+| Security and MVC | Trace credential, chain selection, trust, permission and target-entry boundaries separately |
+
+Analogy limits are made concrete in the code and assumptions; analogies do not
+replace runtime contracts. Advanced prose is progressively disclosed rather than
+deleted, keeping senior caveats without overloading the first read. The examples
+target concepts requested from the learner's interview experience; no unsupported
+population-wide frequency ranking is claimed.
+
+Validate content and executable Java outputs:
+`node --test src/modules/java-spring/worked-examples.test.ts`.
+The content checks always run; the actual Java-output check is explicitly skipped
+if Java is unavailable. Eight standard-library examples run against the installed
+JDK; Spring traces are explanatory models, not Spring integration tests.
