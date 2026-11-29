@@ -1,0 +1,77 @@
+import { useEffect } from 'react';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { BookOpen, ChevronLeft, ChevronRight, Hammer, Microscope } from 'lucide-react';
+import { cn } from '@/shared/cn';
+import { LLD_PROBLEMS, lldProblem } from '../data/problems';
+import { useLld } from '../store';
+import { LldLearn } from './LldLearn';
+import { LldBuild } from './LldBuild';
+import { LldDeep } from './LldDeep';
+
+const MODES = [
+  { id: 'learn', label: 'Learn', icon: BookOpen, title: 'Guided build with predictions' },
+  { id: 'build', label: 'Build', icon: Hammer, title: 'Assemble the class diagram yourself' },
+  { id: 'deep', label: 'Deep dive', icon: Microscope, title: 'Extensions, concurrency, tradeoffs, interview' },
+] as const;
+
+export function ProblemPage() {
+  const { id, mode = 'learn' } = useParams();
+  const p = lldProblem(id ?? '');
+  const prog = useLld((s) => (p ? s.problems[p.id] : undefined));
+  const setLast = useLld((s) => s.setLast);
+  const m = MODES.find((x) => x.id === mode) ?? MODES[0];
+  useEffect(() => {
+    if (p) setLast(`/system-design/lld/p/${p.id}/${m.id}`, `${p.title} (${m.label.toLowerCase()})`);
+  }, [p, m, setLast]);
+  if (!p) return <Navigate to="/system-design/lld" replace />;
+  const idx = LLD_PROBLEMS.indexOf(p);
+  const prev = LLD_PROBLEMS[idx - 1];
+  const next = LLD_PROBLEMS[idx + 1];
+  const doneOf = { learn: prog?.guidedDone, build: prog?.buildSolved, deep: prog?.deepDone };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-paper px-4 py-1.5">
+        <div className="flex items-center gap-1">
+          {prev ? (
+            <Link to={`/system-design/lld/p/${prev.id}/${m.id}`} title={prev.title} className="rounded p-0.5 text-faint hover:bg-ink/5 hover:text-ink">
+              <ChevronLeft size={16} />
+            </Link>
+          ) : (
+            <span className="w-5" />
+          )}
+          <div className="min-w-0">
+            <div className="font-mono text-[10px] text-faint">
+              LLD #{String(p.num).padStart(2, '0')} · {p.level} · {p.minutes} min
+            </div>
+            <h1 className="font-mono text-[14px] font-semibold leading-tight">{p.title}</h1>
+          </div>
+          {next && (
+            <Link to={`/system-design/lld/p/${next.id}/${m.id}`} title={next.title} className="rounded p-0.5 text-faint hover:bg-ink/5 hover:text-ink">
+              <ChevronRight size={16} />
+            </Link>
+          )}
+        </div>
+        <div className="flex rounded-lg border border-line bg-sunken/60 p-0.5">
+          {MODES.map(({ id: mid, label, icon: Icon, title }) => (
+            <Link
+              key={mid}
+              to={`/system-design/lld/p/${p.id}/${mid}`}
+              title={title}
+              className={cn('flex items-center gap-1 rounded-md px-2.5 py-1 font-mono text-[11.5px] transition', mid === m.id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
+            >
+              <Icon size={12} /> {label}
+              {doneOf[mid] && <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-ok" />}
+            </Link>
+          ))}
+        </div>
+        <p className="hidden min-w-0 flex-1 truncate text-[12px] text-muted lg:block">{p.tagline}</p>
+      </div>
+      <div className="min-h-0 flex-1">
+        {m.id === 'learn' && <LldLearn key={p.id} p={p} />}
+        {m.id === 'build' && <LldBuild key={p.id} p={p} />}
+        {m.id === 'deep' && <LldDeep key={p.id} p={p} />}
+      </div>
+    </div>
+  );
+}

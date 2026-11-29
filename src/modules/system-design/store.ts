@@ -5,6 +5,7 @@ import { ADRS } from './judgment/data/adrs';
 import { INCIDENTS } from './judgment/data/incidents';
 import { REVIEWS } from './judgment/data/reviews';
 import type { ComponentKind, GEdge, GNode } from './types';
+import { lldSummary, useLld } from './lld/store';
 
 export type Mode = 'learn' | 'build' | 'challenge';
 
@@ -222,16 +223,20 @@ export function useSdReport() {
   const due = dueQuestions(cards).length;
   const resume = lastP && last ? { label: `${lastP.num}. ${lastP.title} · ${MODE_LABEL[last.mode]}`, path: `/system-design/p/${lastP.id}/${last.mode}` } : { label: 'Pattern map', path: '/system-design' };
   const nDrills = Object.keys(drills).length;
-  const detail = `${walked} walkthroughs · ${mastered} mastered · ${nDrills} judgment drills`;
-  const reviews = reviewPlan(cards);
-  const nextSteps = nextPlan(patterns, drills);
+  const lldProblems = useLld((s) => s.problems);
+  const lldCards = useLld((s) => s.cards);
+  const lldDone = useLld((s) => s.done);
+  const lld = lldSummary({ problems: lldProblems, cards: lldCards, done: lldDone });
+  const detail = `HLD: ${walked} walkthroughs · ${mastered} mastered · ${nDrills} drills · LLD: ${lld.solved}/${lld.total} problems`;
+  const reviews = [...reviewPlan(cards), ...lld.reviews];
+  const nextSteps = [...nextPlan(patterns, drills).slice(0, 2), ...lld.next];
   const planKey = [...reviews, ...nextSteps].map((x) => x.label + x.detail).join('|');
   useEffect(() => {
     try {
-      reportProgress('system-design', { completed: built, total: PATTERNS.length, unit: 'patterns', detail, dueForReview: due, resume, reviews, nextSteps });
+      reportProgress('system-design', { completed: built, total: PATTERNS.length, unit: 'patterns', detail, dueForReview: due + lld.due, resume, reviews, nextSteps });
     } catch {
       // progress reporting must never break the module
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, detail, due, resume.path, planKey]);
+  }, [built, detail, due, lld.due, resume.path, planKey]);
 }

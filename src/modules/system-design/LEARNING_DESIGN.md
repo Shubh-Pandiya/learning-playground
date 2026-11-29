@@ -4,6 +4,29 @@ The goal is to solve system-design problems you have never seen, not to memorise
 Every mechanic below comes from learning research. The same list is shown in the app at `/system-design/method`
 (source of truth: `PRINCIPLES` in `pages/Method.tsx`).
 
+## Two tracks: HLD and LLD
+
+The module is split by a track switch at the top. **HLD** (`/system-design`) asks which boxes run on which machines: patterns, component internals and judgment drills.
+**LLD** (`/system-design/lld`) asks what the classes are and why each arrow exists: the machine-coding / object-design round. In neither track do you write code.
+
+### LLD loop for each problem (9: parking lot, LRU cache, rate limiter, elevator, movie booking, vending machine, Splitwise, logger, cab booking)
+
+1. **Learn (worked example).** The reference class diagram assembles step by step. Before each reveal you predict a decision (e.g. "ParkingLot → ParkingFloor: composition or aggregation?"). Animated call flows show a request moving through the objects.
+2. **Build (faded guidance).** Drag classes (reference ones and plausible traps such as a god-class `ParkingManager` or a `switch`-based `FeeCalculator`) onto a UML canvas and connect them, choosing the relationship kind. Every class or arrow says what it solves and costs. Wrong choices turn red with why and what to use instead. Quality meters (cohesion, OCP, DIP, thread safety, testability), a closeness score, a requirements checklist and a "What changed" feed with metric deltas update live.
+3. **Deep dive (interview depth).** Clarifying questions, traps, extension questions ("add EV charging spots"), concurrency hot spots, a tradeoff table, SDE-3 Q&A with probes and senior signals, and takeaways.
+
+### LLD foundations
+
+- **UML:** the six relationships as lifecycle and coupling promises, plus a classify-the-sentence drill.
+- **SOLID:** each principle with a before/after diagram, smells, Java idiom, when it is overkill, a sorting drill and a quiz.
+- **Design patterns (15):** grouped by family and taught by their interview cue. Each covers structure, use/avoid, the patterns it is confused with, and a "which pattern?" discrimination drill.
+- **Concurrency and state:** a step-through race/deadlock lab (check-then-act vs `synchronized` vs CAS; lock ordering vs `tryLock`), playable state machines that reject illegal events, and the Java concurrency concepts interviews probe.
+- **Review:** a spaced-repetition queue interleaving problem, SOLID and pattern questions, with the source hidden so you must recognise which idea applies.
+
+### Principles applied in LLD
+
+Worked example → faded guidance → independent build (Sweller, Renkl). Predict-before-reveal (generation effect). Immediate, specific feedback on wrong choices (Hattie and Timperley). Contrasting cases and discrimination drills: Strategy vs State, composition vs aggregation (Schwartz, Bransford). Dual coding with diagrams and animations (Paivio, Mayer). Interleaved spaced retrieval (Roediger, Rohrer). Making the invisible visible: races as two thread lanes, lifecycles as state graphs.
+
 ## The loop for each pattern
 
 | Stage | Route | What you do | Why |
@@ -91,4 +114,5 @@ Why this design:
 - `internals/` holds the per-component internals content (`data/*.ts`, typed by `internals/types.ts`), the views (`Anatomy`, `Assemble`, `InternalsView`) and the labs. `internals/deep/` holds the SDE-3 guides (`data/<kind>.ts`, one lazy chunk per component) and their UI (`Guide`, `Diagram`, `DeepInterview`).
 - `senior/` holds each pattern's SDE-3 layer (`data/<patternId>.ts`, typed by `senior/types.ts`, one lazy chunk per pattern) and `SeniorView`.
 - `judgment/` holds review, incident and ADR cases (`data/*.ts`) and the drill pages are in `pages/{Practice,DesignReview,Incident,Adr}.tsx`.
+- `lld/` is the LLD track: `types.ts` (schema), `data/problems/*` (one file per problem, auto-registered), `data/{solid,uml,patterns,concurrency}.ts`, `pages/*`, `labs/{RaceLab,StateMachinePlayer}.tsx`, `ui/Uml.tsx` (React Flow UML canvas) and `store.ts` (`lp:sd:lld`).
 - `store.ts` handles progress (including internals seen, assembled and lab, drill best scores and ADR drafts), saved canvases and spaced-repetition cards, persisted in localStorage under `lp:sd:progress`.
