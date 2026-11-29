@@ -251,3 +251,108 @@ export interface StateMachine {
   rejects?: { state: string; event: string; why: string }[];
   insight: string;
 }
+
+/* ---------- code-first layer: read real Java, watch it run, practise ---------- */
+
+/** A note pinned to a 1-based line of a code block. */
+export interface CodeNote {
+  line: number;
+  text: string;
+}
+
+/** One message in an animated sequence diagram. */
+export interface SeqStep {
+  /** Participant ids from `SeqDiagram.actors`. from === to is a self-call. */
+  from: string;
+  to: string;
+  /** Java-style call or return value, e.g. `notifyAll(event)` or `Ticket`. */
+  call: string;
+  /** True for a return message (dashed, right to left). */
+  ret?: boolean;
+  /** Plain-English narration: one short sentence, no jargon. */
+  say: string;
+  /** Code line (1-based) highlighted while this step plays. Patterns: a line of `after.code`. Problems: a line of the code block of `codeOf`. */
+  line?: number;
+  /** Problems only: class id whose code block `line` refers to. */
+  codeOf?: string;
+}
+
+export interface SeqDiagram {
+  title: string;
+  /** Lifelines, left to right (2–6). Label like `:OrderService` or `client`. */
+  actors: { id: string; label: string }[];
+  /** 4–10 steps. */
+  steps: SeqStep[];
+}
+
+/** An MCQ that may show a code snippet (≤ 16 lines) above the question. */
+export interface CodeMcq extends McqQ {
+  code?: string;
+}
+
+export interface InterviewQA {
+  q: string;
+  a: string;
+  followUps: string[];
+  seniorSignal: string;
+}
+
+/** Plain-language + code + practice layer for one design pattern. File: data/pattern-labs/<patternId>.ts */
+export interface PatternLab {
+  /** = DesignPattern id. */
+  id: string;
+  /** The problem in plain English: 2–3 short sentences, no jargon. */
+  plain: string;
+  /** Everyday analogy that makes the structure easy to picture. */
+  analogy: { title: string; text: string };
+  /** 2–4 words the learner must know, each defined in one plain sentence. */
+  terms: { term: string; means: string }[];
+  /** Realistic Java that has the problem (10–28 lines). `smells` point at the bad lines (2–4). */
+  before: { title: string; code: string; smells: CodeNote[] };
+  /** The same feature refactored with the pattern (15–45 lines). `added` = new/changed lines to highlight; `notes` explain key lines (2–5). */
+  after: { title: string; code: string; added: number[]; notes: CodeNote[] };
+  /** What changed and why it matters, 2–4 short sentences. */
+  changes: string[];
+  /** Runtime interaction of `after.code`; step lines point into `after.code`. */
+  seq: SeqDiagram;
+  /** Complete the class diagram: ids of `DesignPattern.structure` classes to hide (2–3); `decoys` are wrong names offered too (2–3). */
+  complete: { prompt: string; hide: string[]; decoys: string[]; why: string };
+  /** Spot the misuse / bug (2, usually with code). Ids `dpl-<id>-m1`, `-m2`. */
+  misuse: CodeMcq[];
+  /** Pick between look-alike patterns (2). Ids `dpl-<id>-l1`, `-l2`. */
+  lookalike: McqQ[];
+  /** Implementation mistakes seen in interviews (2–4). */
+  mistakes: string[];
+  /** SDE-2/SDE-3 interview Q&A (3–4). */
+  interview: InterviewQA[];
+}
+
+/** Code + interview-framework + practice layer for one LLD problem. File: data/extras/<problemId>.ts */
+export interface ProblemExtra {
+  /** = LldProblem id. */
+  id: string;
+  /** The final design in plain English: 3–4 short sentences. */
+  plain: string;
+  /** 2–5 words used in this problem, each defined in one plain sentence. */
+  terms: { term: string; means: string }[];
+  /** The standard LLD interview framework: requirements → entities → relationships → patterns → concurrency → API. */
+  framework: {
+    functional: string[];
+    nonFunctional: string[];
+    outOfScope: string[];
+    /** Noun extraction from the brief (8–14): what each noun becomes. classId required when becomes is class or enum. */
+    nouns: { noun: string; becomes: 'class' | 'enum' | 'field' | 'skip'; classId?: string; why: string }[];
+    /** Patterns used (2–4); classIds must be problem class ids. */
+    patterns: { pattern: string; classIds: string[]; why: string }[];
+    /** Public API of the entry class (3–6). */
+    api: { sig: string; does: string }[];
+  };
+  /** Java for 5–8 core classes (≤ 32 lines each). classId must be a problem class. notes 1–4. */
+  code: { classId: string; code: string; notes: CodeNote[] }[];
+  /** 1–2 sequence diagrams; actor ids are problem class ids or `client`. */
+  seq: SeqDiagram[];
+  /** Responsibility → class sorting drill; bucket ids are problem class ids (3–5 buckets, 6–10 items). */
+  responsibilities: SortExercise;
+  /** Code review MCQs (2–3), ids `<problem initials>-cr-<slug>`. */
+  codeReview: CodeMcq[];
+}

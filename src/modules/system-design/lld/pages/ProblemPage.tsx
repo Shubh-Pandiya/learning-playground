@@ -1,16 +1,20 @@
 import { useEffect } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { BookOpen, ChevronLeft, ChevronRight, Hammer, Microscope } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Code2, Hammer, ListChecks, Microscope } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { LLD_PROBLEMS, lldProblem } from '../data/problems';
 import { useLld } from '../store';
 import { LldLearn } from './LldLearn';
 import { LldBuild } from './LldBuild';
 import { LldDeep } from './LldDeep';
+import { LldApproach } from './LldApproach';
+import { LldCode } from './LldCode';
 
 const MODES = [
   { id: 'learn', label: 'Learn', icon: BookOpen, title: 'Guided build with predictions' },
+  { id: 'approach', label: 'Approach', icon: ListChecks, title: 'The interview framework: requirements → classes → relationships → patterns → concurrency → API' },
   { id: 'build', label: 'Build', icon: Hammer, title: 'Assemble the class diagram yourself' },
+  { id: 'code', label: 'Code', icon: Code2, title: 'Java for each class, animated call flows, code review' },
   { id: 'deep', label: 'Deep dive', icon: Microscope, title: 'Extensions, concurrency, tradeoffs, interview' },
 ] as const;
 
@@ -18,6 +22,7 @@ export function ProblemPage() {
   const { id, mode = 'learn' } = useParams();
   const p = lldProblem(id ?? '');
   const prog = useLld((s) => (p ? s.problems[p.id] : undefined));
+  const done = useLld((s) => s.done);
   const setLast = useLld((s) => s.setLast);
   const m = MODES.find((x) => x.id === mode) ?? MODES[0];
   useEffect(() => {
@@ -27,7 +32,7 @@ export function ProblemPage() {
   const idx = LLD_PROBLEMS.indexOf(p);
   const prev = LLD_PROBLEMS[idx - 1];
   const next = LLD_PROBLEMS[idx + 1];
-  const doneOf = { learn: prog?.guidedDone, build: prog?.buildSolved, deep: prog?.deepDone };
+  const doneOf = { learn: prog?.guidedDone, approach: done[`approach:${p.id}`], build: prog?.buildSolved, code: done[`code:${p.id}`], deep: prog?.deepDone };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -69,7 +74,9 @@ export function ProblemPage() {
       </div>
       <div className="min-h-0 flex-1">
         {m.id === 'learn' && <LldLearn key={p.id} p={p} />}
+        {m.id === 'approach' && <LldApproach key={p.id} p={p} />}
         {m.id === 'build' && <LldBuild key={p.id} p={p} />}
+        {m.id === 'code' && <LldCode key={p.id} p={p} />}
         {m.id === 'deep' && <LldDeep key={p.id} p={p} />}
       </div>
     </div>

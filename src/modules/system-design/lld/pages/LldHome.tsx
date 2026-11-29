@@ -20,7 +20,7 @@ function Pip({ on, label, title }: { on: boolean; label: string; title: string }
 
 const nextMode = (pr?: LldProblemProgress) => (!pr?.guidedDone ? 'learn' : !pr.buildSolved ? 'build' : 'deep');
 
-function ProblemCard({ p, pr }: { p: LldProblem; pr?: LldProblemProgress }) {
+function ProblemCard({ p, pr, done }: { p: LldProblem; pr?: LldProblemProgress; done: Record<string, boolean> }) {
   const mastered = !!pr?.guidedDone && !!pr.buildSolved && !!pr.deepDone;
   return (
     <Link
@@ -36,7 +36,9 @@ function ProblemCard({ p, pr }: { p: LldProblem; pr?: LldProblemProgress }) {
       <div className="mt-auto flex items-center justify-between pt-3">
         <div className="flex gap-1">
           <Pip on={!!pr?.guidedDone} label="L" title="Learn: guided class design" />
+          <Pip on={!!done[`approach:${p.id}`]} label="A" title="Approach: the interview framework, step by step" />
           <Pip on={!!pr?.buildSolved} label="B" title="Build: assembled the diagram yourself" />
+          <Pip on={!!done[`code:${p.id}`]} label="C" title="Code: Java, call flows and code review" />
           <Pip on={!!pr?.deepDone} label="D" title="Deep dive: extensions, concurrency, interview" />
         </div>
         {mastered ? (
@@ -160,7 +162,7 @@ export function LldHome() {
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {LLD_PROBLEMS.map((p) => (
-          <ProblemCard key={p.id} p={p} pr={problems[p.id]} />
+          <ProblemCard key={p.id} p={p} pr={problems[p.id]} done={done} />
         ))}
       </div>
     </LldPage>

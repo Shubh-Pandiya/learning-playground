@@ -9,4 +9,9 @@ export const LLD_CATALOG: { id: string; title: string }[] = [
   { id: 'splitwise', title: 'Splitwise' },
   { id: 'logger', title: 'Logging Framework' },
   { id: 'cab-booking', title: 'Cab Booking' },
+  { id: 'library-management', title: 'Library Management' },
+  { id: 'tic-tac-toe', title: 'Tic-Tac-Toe' },
+  { id: 'snake-ladder', title: 'Snake and Ladder' },
+  { id: 'atm', title: 'ATM' },
+  { id: 'food-delivery', title: 'Food Delivery' },
 ];

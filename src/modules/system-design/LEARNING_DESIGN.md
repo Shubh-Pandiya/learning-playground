@@ -7,25 +7,46 @@ Every mechanic below comes from learning research. The same list is shown in the
 ## Two tracks: HLD and LLD
 
 The module is split by a track switch at the top. **HLD** (`/system-design`) asks which boxes run on which machines: patterns, component internals and judgment drills.
-**LLD** (`/system-design/lld`) asks what the classes are and why each arrow exists: the machine-coding / object-design round. In neither track do you write code.
+**LLD** (`/system-design/lld`) asks what the classes are and why each arrow exists: the machine-coding / object-design round. In neither track do you write code, but LLD shows real Java for every pattern and problem so you learn to *read* and *judge* it.
 
-### LLD loop for each problem (9: parking lot, LRU cache, rate limiter, elevator, movie booking, vending machine, Splitwise, logger, cab booking)
+### LLD loop for each problem (14: parking lot, LRU cache, rate limiter, elevator, movie booking, vending machine, Splitwise, logger, cab booking, library management, tic-tac-toe, snake & ladder, ATM, food delivery)
 
 1. **Learn (worked example).** The reference class diagram assembles step by step. Before each reveal you predict a decision (e.g. "ParkingLot → ParkingFloor: composition or aggregation?"). Animated call flows show a request moving through the objects.
 2. **Build (faded guidance).** Drag classes (reference ones and plausible traps such as a god-class `ParkingManager` or a `switch`-based `FeeCalculator`) onto a UML canvas and connect them, choosing the relationship kind. Every class or arrow says what it solves and costs. Wrong choices turn red with why and what to use instead. Quality meters (cohesion, OCP, DIP, thread safety, testability), a closeness score, a requirements checklist and a "What changed" feed with metric deltas update live.
-3. **Deep dive (interview depth).** Clarifying questions, traps, extension questions ("add EV charging spots"), concurrency hot spots, a tradeoff table, SDE-3 Q&A with probes and senior signals, and takeaways.
+3. **Approach (the interview framework as a faded worked example).** Seven stages in the order interviewers expect: requirements (functional, non-functional, out of scope) → pick the nouns (classify each as class, enum, field or skip, with feedback) → relationships (choose the arrow) → patterns (each one lights up its classes on the diagram) → responsibilities (sort methods onto classes) → concurrency hot spots → API. Practising the *procedure*, not just one answer, is what transfers to unseen problems.
+4. **Code (code reading with dual coding).** Key Java classes beside the UML: click a box to read its code, hover a note to find its line, and play animated sequence diagrams whose current arrow highlights the exact line executing in the right class. Code-review questions show buggy snippets (a race, a leaked abstraction, a god method) to diagnose.
+5. **Deep dive (interview depth).** Clarifying questions, traps, extension questions ("add EV charging spots"), concurrency hot spots, a tradeoff table, SDE-3 Q&A with probes and senior signals, and takeaways.
 
 ### LLD foundations
 
 - **UML:** the six relationships as lifecycle and coupling promises, plus a classify-the-sentence drill.
 - **SOLID:** each principle with a before/after diagram, smells, Java idiom, when it is overkill, a sorting drill and a quiz.
-- **Design patterns (15):** grouped by family and taught by their interview cue. Each covers structure, use/avoid, the patterns it is confused with, and a "which pattern?" discrimination drill.
+- **Design patterns (15):** grouped by family and taught by their interview cue, in five tabs:
+  1. *Understand*: plain-English problem, an everyday analogy, jargon defined first, cues, structure, use/avoid.
+  2. *Code*: a "before" Java smell beside the "after" pattern, smelly and changed lines highlighted, plus a "what changed" list.
+  3. *See it run*: an animated sequence diagram synced to the code line by line, next to the class diagram.
+  4. *Practice*: identify the pattern from a scenario, complete the class diagram (drag chips into hidden slots, with decoys), spot the misuse in code, pick between look-alikes.
+  5. *Interview*: common mistakes and SDE-3 Q&A with follow-up probes and senior signals.
 - **Concurrency and state:** a step-through race/deadlock lab (check-then-act vs `synchronized` vs CAS; lock ordering vs `tryLock`), playable state machines that reject illegal events, and the Java concurrency concepts interviews probe.
-- **Review:** a spaced-repetition queue interleaving problem, SOLID and pattern questions, with the source hidden so you must recognise which idea applies.
+- **Review:** a spaced-repetition queue interleaving problem, SOLID, pattern and code questions (misuse, look-alike and code-review snippets), with the source hidden so you must recognise which idea applies.
 
 ### Principles applied in LLD
 
 Worked example → faded guidance → independent build (Sweller, Renkl). Predict-before-reveal (generation effect). Immediate, specific feedback on wrong choices (Hattie and Timperley). Contrasting cases and discrimination drills: Strategy vs State, composition vs aggregation (Schwartz, Bransford). Dual coding with diagrams and animations (Paivio, Mayer). Interleaved spaced retrieval (Roediger, Rohrer). Making the invisible visible: races as two thread lanes, lifecycles as state graphs.
+
+### Study method per topic (why each page looks the way it does)
+
+| Topic | What works best (evidence) | How the page applies it |
+|---|---|---|
+| Design patterns | Contrasting cases before abstraction (Schwartz & Bransford); concrete analogy then the formal idea, "concreteness fading" (Fyfe et al.); worked examples (Sweller) | Analogy → before/after code → structure; look-alike drills (Strategy vs State, Decorator vs Proxy) |
+| Pattern mechanics | Dual coding: words plus picture at the same time, not one after the other (Mayer's temporal contiguity) | Sequence diagram and code highlight move together, one call per step |
+| Pattern recall | Retrieval practice beats rereading (Roediger & Karpicke); generation effect | Complete-the-diagram with decoys; identify-from-scenario before the name is shown |
+| Pattern judgment | Error detection builds discrimination (Ohlsson; "erroneous examples", Große & Renkl) | Spot-the-misuse code and the "when not to use" list |
+| LLD problems | Faded worked examples (Renkl); explicit strategy instruction for ill-defined problems | Learn → Approach (framework) → Build → Code → Deep dive |
+| LLD code | Self-explanation while reading code (Chi); program comprehension through tracing | Notes tied to lines, call flows through the classes, code-review bugs |
+| Long-term memory | Spacing and interleaving (Cepeda; Rohrer & Taylor) | One review queue mixing patterns, SOLID, problems and code |
+
+**Plain language.** The pages use short sentences, one idea each, and define every term (for example "OCP", "composition" or "double dispatch") in a "terms" strip before it is used. This lowers extraneous cognitive load (Sweller), which matters most for dense theory.
 
 ## The loop for each pattern
 
