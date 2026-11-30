@@ -1,5 +1,5 @@
 import { createPersistedStore, newCard, review, isDue, type RecallGrade, type ReviewCard } from '@/shared/progress';
-import type { PatternId } from './engine/types';
+import type { Lang, PatternId } from './engine/types';
 
 export type BuildMode = 'worked' | 'faded' | 'scratch';
 
@@ -11,6 +11,8 @@ export interface ProblemProgress {
   /** builder attempts / best mode completed */
   attempts?: number;
   built?: Partial<Record<BuildMode, boolean>>;
+  /** languages whose solution passed our in-site judge (Code tab) */
+  judged?: Partial<Record<Lang, boolean>>;
   hintsUsed?: number;
   predictRight?: number;
   predictTotal?: number;

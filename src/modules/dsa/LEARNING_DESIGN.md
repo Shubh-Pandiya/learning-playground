@@ -4,13 +4,15 @@ The goal is not to memorise 150 solutions. It is to recognise and adapt about 27
 
 ## The per-problem loop
 
-`pages/Playground.tsx` runs every problem through five steps:
+`pages/Playground.tsx` runs every problem through five steps, plus an optional Code tab:
 
 1. **Recognise.** `components/ProblemStatement.tsx` shows the full problem as an interviewer would give it: statement, input/output format, 2–3 worked examples, constraints and edge cases. The constraints that should steer the approach (input size → allowed complexity, sorted input, required O(1) space) are flagged without naming the pattern. Then `RecognitionGate` asks you to pick the pattern before any help appears. This is retrieval practice, and it trains classification by deep structure.
 2. **Watch & predict.** `components/Visualizer.tsx` steps through a real execution of the solution on input you can edit. The engine (`engine/tracer.ts`) runs a JS port of the Python code and records frames.
 3. **Rebuild.** `components/Builder.tsx` has three levels: worked example, faded, and from scratch with trap blocks.
 4. **Explain.** The Reflect tab asks for a self-explanation, a backend connection of your own, and a recall grade.
 5. **Space it.** The grade feeds an SM-2 card through the shared `review()` helper, and `pages/Review.tsx` brings the problem back when it falls due.
+
+**Code (write it for real).** `judge/ui/CodeTab.tsx` is an editor for Python, Java and C++. It always shows "Open on LeetCode" and "Open on NeetCode" (`components/SolveLinks.tsx`, slugs in `problems/neetcode.ts`) for the official submission. An in-site verdict is shown only for problems listed in `judge/ready.ts`. A problem gets there when its own test suite (statement examples, hand-written bug-targeting cases, seeded random inputs checked against a reference, max-size inputs with a relative time limit; specs in `judge/specs/*.ts`, contract in `judge/specs/AUTHORING.md`) rejects every typical wrong solution written for it (mutation testing via `node src/modules/dsa/judge/runner.ts`) and accepts the reference in all three languages. Python runs in the browser (Pyodide in a worker, cached for offline use). Java and C++ run on the free public Judge0 CE service, only after the learner agrees to send code there. Failures show the smallest failing input, so the feedback is immediate and targeted. Other problems keep the editor as a scratchpad and point to LeetCode/NeetCode. These tests are close to LeetCode's but not identical.
 
 ## Principles and where they live
 
@@ -38,4 +40,4 @@ The goal is not to memorise 150 solutions. It is to recognise and adapt about 27
 
 ## Persistence
 
-All progress lives in `localStorage` at `lp:dsa:progress` (the chosen code language is stored at `lp:dsa:lang`) (zustand persist via `createPersistedStore('dsa', 'progress', …)`). It can be exported or reset from the app's Settings page.
+All progress lives in `localStorage` at `lp:dsa:progress` (the chosen code language is stored at `lp:dsa:lang`; Code-tab drafts, last verdicts and the Judge0 consent at `lp:dsa:code`) (zustand persist via `createPersistedStore('dsa', 'progress', …)`). It can be exported or reset from the app's Settings page.

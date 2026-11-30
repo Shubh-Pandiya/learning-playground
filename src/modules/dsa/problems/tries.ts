@@ -225,6 +225,11 @@ const wordDictionary: Problem<{ ops: DictOp[] }> = {
   },
   complexity: { time: 'O(L) without dots, up to O(26^d · L) with d dots', space: 'O(total characters) + O(L) recursion' },
   code: `
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.endOfWord = False
+
 class WordDictionary:
     def __init__(self):
         self.root = TrieNode()                          @init
@@ -440,6 +445,18 @@ const wordSearchII: Problem<{ board: string[][]; words: string[] }> = {
   },
   complexity: { time: 'O(R·C · 4·3^(L−1)) worst case, L = longest word', space: 'O(total word chars)' },
   code: `
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.isWord = False
+    def addWord(self, word):
+        cur = self
+        for c in word:
+            if c not in cur.children:
+                cur.children[c] = TrieNode()
+            cur = cur.children[c]
+        cur.isWord = True
+
 def findWords(board, words):
     root = TrieNode()                                   @init
     for w in words:                                     @build

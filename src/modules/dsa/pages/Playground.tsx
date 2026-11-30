@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -7,8 +7,8 @@ import {
   Blocks,
   Brain,
   CheckCircle2,
+  Code2,
   Eye,
-  ExternalLink,
   Lightbulb,
   NotebookPen,
   Play,
@@ -27,17 +27,21 @@ import { useDsa, MASTERY_LABELS, mastery } from '../store';
 import { Visualizer } from '../components/Visualizer';
 import { Builder } from '../components/Builder';
 import { ProblemStatement } from '../components/ProblemStatement';
+import { SolveLinks } from '../components/SolveLinks';
 import { GotchaList, LangSwitch } from '../components/LangSwitch';
 import { LANG_META, gotchas, problemCode } from '../lang/code';
 import { useLang } from '../lang/store';
 import { DifficultyTag, MasteryDots, PatternTag, shuffle } from '../components/common';
 import type { RecallGrade } from '@/shared/progress';
 
-type TabId = 'understand' | 'visualize' | 'build' | 'reflect';
+const CodeTab = lazy(() => import('../judge/ui/CodeTab'));
+
+type TabId = 'understand' | 'visualize' | 'build' | 'code' | 'reflect';
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'understand', label: 'Understand', icon: <Lightbulb className="h-4 w-4" /> },
   { id: 'visualize', label: 'Visualize', icon: <Eye className="h-4 w-4" /> },
   { id: 'build', label: 'Build', icon: <Blocks className="h-4 w-4" /> },
+  { id: 'code', label: 'Code', icon: <Code2 className="h-4 w-4" /> },
   { id: 'reflect', label: 'Reflect & review', icon: <NotebookPen className="h-4 w-4" /> },
 ];
 
@@ -106,14 +110,7 @@ function ProblemPage({ problem }: { problem: Problem }) {
             <span className="text-[11px] text-faint">{MASTERY_LABELS[mastery(progress)]}</span>
           </div>
         </div>
-        <a
-          href={`https://leetcode.com/problems/${problem.id}/`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 rounded-md border border-line px-2.5 py-1 text-xs text-muted hover:border-ink/30 hover:text-ink"
-        >
-          LeetCode <ExternalLink className="h-3 w-3" />
-        </a>
+        <SolveLinks problem={problem} />
       </header>
 
       <ProblemStatement problem={problem} collapsible={revealed} />
@@ -144,12 +141,18 @@ function ProblemPage({ problem }: { problem: Problem }) {
                 {t.label}
                 {t.id === 'visualize' && progress?.visualized && <CheckCircle2 className="h-3.5 w-3.5 text-ok" />}
                 {t.id === 'build' && (progress?.built?.scratch || progress?.built?.faded) && <CheckCircle2 className="h-3.5 w-3.5 text-ok" />}
+                {t.id === 'code' && progress?.judged && Object.values(progress.judged).some(Boolean) && <CheckCircle2 className="h-3.5 w-3.5 text-ok" />}
               </button>
             ))}
           </nav>
           {tab === 'understand' && <Understand problem={problem} onGo={setTab} />}
           {tab === 'visualize' && <VisualizeTab problem={problem} />}
           {tab === 'build' && <BuildTab problem={problem} onRun={() => setTab('visualize')} />}
+          {tab === 'code' && (
+            <Suspense fallback={<div className="text-sm text-muted">Loading editor…</div>}>
+              <CodeTab problem={problem} />
+            </Suspense>
+          )}
           {tab === 'reflect' && <Reflect problem={problem} />}
         </>
       )}

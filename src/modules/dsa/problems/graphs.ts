@@ -857,6 +857,7 @@ const rottingOranges: Problem<{ grid: number[][] }> = {
   complexity: { time: 'O(rows · cols)', space: 'O(rows · cols)' },
   code: `
 def orangesRotting(grid):
+    ROWS, COLS = len(grid), len(grid[0])
     q, fresh, time = deque(), 0, 0                         @init
     for r in range(ROWS):
         for c in range(COLS):
