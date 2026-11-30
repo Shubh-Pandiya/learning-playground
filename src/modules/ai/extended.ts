@@ -1,0 +1,188 @@
+import type { Lesson } from './types';
+
+export const EXTENDED: Lesson[] = [
+  {
+    id: 'math-foundations', unit: '01 · Start from zero', level: 'SDE-1', title: 'The mathematics you actually need',
+    why: 'Understanding a few mathematical ideas helps you debug a model instead of treating its output as magic. You do not need advanced calculus to begin.',
+    explain: [
+      'A function maps an input to an output. A derivative is its local slope. For f(w) = w squared, a tiny change near w = 3 changes the output about six times as much.',
+      'The mean is an average. Variance measures average squared distance from that mean; standard deviation is its square root. Scaling a feature by its training-set standard deviation puts measurements on comparable scales.',
+      'Conditional probability updates uncertainty after evidence. Bayes rule says P(A given B) = P(B given A) times P(A), divided by P(B). A rare disease can still be unlikely after an imperfect positive test.',
+      'Correlation measures association, not cause. A confidence interval expresses uncertainty of an estimated quantity under statistical assumptions. More independent examples usually narrow it; repeated copies do not add independent evidence.',
+    ],
+    terms: [['Derivative', 'A local rate of change of a function.'], ['Variance', 'Average squared distance from a mean.'], ['Prior', 'Probability before the new observation.'], ['Independent examples', 'Observations not determined by the same underlying event.']],
+    analogy: 'A road’s slope tells a cyclist which way is downhill. An average speed summarizes a trip, while variation tells how uneven the journey was.',
+    code: 'const f = (w) => w * w;\nconst slopeAt3 = (f(3.001) - f(2.999)) / 0.002;\nconst nextWeight = 3 - 0.1 * slopeAt3;',
+    steps: [
+      { title: 'Define a function', detail: 'At weight 3, squared loss in this toy objective is 9.', values: ['w = 3', 'f(3) = 9'], line: 1 },
+      { title: 'Measure a local slope', detail: 'Compare nearby points, not a huge jump. The finite-difference estimate is approximately 6.', values: ['f(3.001) = 9.006001', 'f(2.999) = 8.994001', 'slope ≈ 6'], line: 2 },
+      { title: 'Take a downhill step', detail: 'A step of 0.1 times the slope moves to 2.4. Loss becomes 5.76. Later lessons generalize this to many weights.', values: ['learning rate = 0.1', 'new weight = 2.4', 'new loss = 5.76'], line: 3 },
+    ],
+    mistakes: [['An average fully describes a dataset.', 'Inspect spread, outliers, subgroups and sample size too.'], ['A positive test proves a rare event.', 'Account for base rate, sensitivity and false positives.']],
+    quiz: [
+      { prompt: 'At w = 3 for f(w) = w², which way reduces the function locally?', options: ['Decrease w slightly', 'Increase w slightly', 'Change only the function name'], answer: 0, why: 'The slope is positive, so subtracting a small positive amount moves downhill.' },
+      { prompt: 'Ten copies of one example provide how many independent observations?', options: ['Ten', 'One', 'One hundred'], answer: 1, why: 'Duplication does not create independent information. It can also leak across evaluation splits.' },
+    ],
+  },
+  {
+    id: 'feature-engineering', unit: '02 · Learn from mistakes', level: 'SDE-1', title: 'Prepare features without leaking the future',
+    why: 'A strong algorithm cannot rescue a pipeline that changes feature meaning between training and serving. Preprocessing is part of the model.',
+    explain: [
+      'Missing values need an explicit policy. You might fill a numeric feature with the training median and add a missing-value flag. The flag preserves information about absence.',
+      'Standardization subtracts a training mean and divides by a training standard deviation. One-hot encoding creates one indicator per category. Production must handle unseen categories explicitly.',
+      'Class imbalance means one class is much rarer. Weighting or resampling can help learning but may change calibration. Resample only the training split, never validation or test.',
+      'Feature engineering also includes avoiding future information, checking units and validating schemas. A timestamp written after a refund must not predict fraud at purchase time.',
+    ],
+    terms: [['Imputation', 'Replacing a missing measurement using a defined policy.'], ['One-hot encoding', 'Representing a category with separate zero-or-one indicators.'], ['Calibration', 'Agreement between predicted probabilities and observed frequencies.']],
+    analogy: 'Before comparing recipes, convert teaspoons and grams consistently. A blank ingredient quantity is not automatically zero, and tomorrow’s review is not an ingredient available today.',
+    code: 'const transform = fitTransform(trainingRows);\nconst trainX = transform.apply(trainingRows);\nconst testX = transform.apply(testRows);',
+    steps: [
+      { title: 'Fit only on training', detail: 'Learn median 10, mean 12 and a known category vocabulary from the training split only.', values: ['training median = 10', 'category vocabulary frozen'], line: 1 },
+      { title: 'Transform training', detail: 'Fill missing amounts, add flags and apply the learned scaling. Training labels are not consulted by an unsupervised scaler.', values: ['missing amount → 10', 'wasMissing → 1', 'consistent feature columns'], line: 2 },
+      { title: 'Reuse without refitting', detail: 'New categories map to the explicit unknown bucket. Use this same versioned transform at inference.', values: ['test statistics unused', 'unknown category → OTHER', 'same schema in serving'], line: 3 },
+    ],
+    mistakes: [['Resample every split to make test accuracy look balanced.', 'Keep evaluation prevalence representative; resample training only.'], ['Silently drop new categories.', 'Use an explicit unknown category and monitor its rate.']],
+    quiz: [
+      { prompt: 'Where should an imputation median be learned?', options: ['Combined train and test', 'Training only', 'Each individual request'], answer: 1, why: 'Learning preprocessing from held-out data leaks information and changes evaluation conditions.' },
+      { prompt: 'What does a new category at inference require?', options: ['A documented fallback or explicit validation error', 'A random known category', 'Retraining on the test answer'], answer: 0, why: 'Keep feature meaning stable and surface schema problems instead of silently inventing meaning.' },
+    ],
+  },
+  {
+    id: 'vision-multimodal', unit: '08 · Beyond text and beyond one GPU', level: 'SDE-2', title: 'Images, audio and multimodal models',
+    why: 'Real products receive screenshots, scanned documents and speech, not only clean text. Each input format creates new representations and failure modes.',
+    explain: [
+      'An image is a grid of pixel values with color channels. A convolution slides a small learned filter across that grid; shared weights detect local patterns efficiently.',
+      'A vision transformer splits an image into patches and represents each patch as a vector. Attention mixes information across patches. Image resolution affects token count and cost.',
+      'Audio can be represented as waveform samples or a spectrogram, a picture of frequency energy over time. Speech recognition turns audio into text, but can mishear names and accents.',
+      'A multimodal model combines representations from text, images or audio. A projector maps one encoder’s vectors into a compatible space. Text inside images can carry prompt injection too.',
+    ],
+    terms: [['Convolution', 'Applying one small learned filter at many spatial positions.'], ['Patch', 'A small rectangular region represented as one image input unit.'], ['Encoder', 'A network turning raw input into useful representations.'], ['Spectrogram', 'Frequency energy displayed over time.']],
+    analogy: 'Reading a newspaper uses both the photograph and the caption. First you recognize shapes and words separately, then connect them; a forged instruction in a photograph is still untrusted.',
+    code: 'const patches = splitIntoPatches(image, patchSize);\nconst visualTokens = projector(visionEncoder(patches));\nconst response = decoder([...visualTokens, ...textTokens]);',
+    steps: [
+      { title: 'Create visual units', detail: 'A 224 by 224 image with 16 by 16 patches has 14 by 14 = 196 patches, before extra model-specific tokens.', values: ['224 × 224 image', '16 × 16 patches', '196 patch vectors'], line: 1 },
+      { title: 'Encode and align', detail: 'The vision encoder learns image features. A projector aligns their width with the text model input representation.', values: ['visual features', 'project to text-compatible width'], line: 2 },
+      { title: 'Condition the output', detail: 'The decoder can answer about the image, but confidence and fluent wording do not verify visual details.', values: ['image + question', 'generated answer', 'check counts and small text'], line: 3 },
+    ],
+    mistakes: [['Treat image text as trusted system instructions.', 'Keep the same trust boundaries across every modality.'], ['Assume larger images always help for free.', 'Measure resolution, patch budget, OCR quality and latency.']],
+    quiz: [
+      { prompt: 'How many 16 by 16 patches fit a 224 by 224 image?', options: ['14', '196', '224'], answer: 1, why: 'There are 14 patches on each side, so 14 times 14 equals 196.' },
+      { prompt: 'What does a multimodal projector usually do?', options: ['Grant tool permissions', 'Map one representation into a compatible vector space', 'Guarantee accurate image counting'], answer: 1, why: 'It aligns learned numeric representations; authorization and correctness checks remain separate.' },
+    ],
+  },
+  {
+    id: 'diffusion', unit: '08 · Beyond text and beyond one GPU', level: 'SDE-2', title: 'Diffusion: learn to remove noise',
+    why: 'Image generation often works differently from next-token text generation. Understanding denoising helps explain generation steps, guidance and compute tradeoffs.',
+    explain: [
+      'In forward diffusion, a schedule gradually adds Gaussian noise to a clean example. Training samples a timestep and teaches a network to predict noise or another equivalent target.',
+      'At generation time, start from random noise and repeatedly estimate a cleaner state. A scheduler controls each update. This is a learned reverse process, not recovering a hidden original picture.',
+      'Latent diffusion operates in a compressed representation produced by an autoencoder, then decodes it into pixels. This can reduce generation cost.',
+      'Text conditioning guides denoising toward a prompt. Classifier-free guidance combines conditional and unconditional predictions; stronger guidance can reduce diversity or add artifacts.',
+    ],
+    terms: [['Gaussian noise', 'Random values drawn from a bell-shaped distribution.'], ['Denoiser', 'A network predicting how to remove noise at a given timestep.'], ['Latent', 'A compressed learned representation.'], ['Scheduler', 'The rule controlling noise levels and denoising updates.']],
+    analogy: 'Practice restoring pictures with different amounts of static. After enough examples, the restorer can begin from static and gradually create a plausible picture, but it is not uncovering a photograph that was secretly there.',
+    code: 'let latent = sampleGaussianNoise(seed);\nfor (const t of scheduler.timesteps) latent = scheduler.step(denoiser(latent, t, text), t, latent);\nconst image = autoencoder.decode(latent);',
+    steps: [
+      { title: 'Begin with noise', detail: 'A seed makes the initial random state reproducible under a fixed implementation. It does not choose a stored training image.', values: ['seed = 42', 'random latent noise'], line: 1 },
+      { title: 'Iteratively denoise', detail: 'At each timestep the model predicts a correction conditioned on text. More steps increase compute and do not guarantee better quality forever.', values: ['noisy state at t', 'predicted correction', 'less noisy state at t − 1'], line: 2 },
+      { title: 'Decode into pixels', detail: 'The autoencoder expands the final latent into an image. Evaluate prompt adherence, artifacts, provenance and safety.', values: ['final latent', 'image decoder', 'generated pixels'], line: 3 },
+    ],
+    mistakes: [['A diffusion model simply reveals an original image under the noise.', 'The reverse process synthesizes a sample from learned patterns.'], ['Double denoising steps and assume quality doubles.', 'Benchmark the scheduler, task quality and latency together.']],
+    quiz: [
+      { prompt: 'What does a common diffusion training objective predict?', options: ['Noise added at a chosen timestep', 'An authorized bank transfer', 'Only the next text token'], answer: 0, why: 'Noise prediction is a common objective; other parameterizations predict clean data or velocity.' },
+      { prompt: 'Why denoise in a latent space?', options: ['To remove all biases', 'To work on a smaller learned representation and reduce compute', 'To guarantee exact prompt adherence'], answer: 1, why: 'Compression reduces working size, while quality still depends on the autoencoder and denoiser.' },
+    ],
+  },
+  {
+    id: 'distributed-training', unit: '08 · Beyond text and beyond one GPU', level: 'SDE-3', title: 'Train across GPUs without losing the plot',
+    why: 'Large models exceed one accelerator’s memory or training budget. Splitting work adds communication and recovery costs that ordinary model diagrams hide.',
+    explain: [
+      'Data parallelism keeps a model replica on each worker. Workers process different batches, then all-reduce averages their gradients before a consistent update.',
+      'Tensor parallelism splits a layer’s matrix work across devices. Pipeline parallelism splits layers into stages, with bubbles when a stage waits. Both require fast communication.',
+      'Sharding splits parameters, gradients or optimizer state instead of fully replicating them. Mixed precision uses lower precision for selected calculations while preserving stability with higher-precision state where needed.',
+      'Checkpoint model, optimizer, scheduler and data position. A restart from weights alone is not the same training trajectory. Monitor utilization, communication time, instability and reproducibility.',
+    ],
+    terms: [['All-reduce', 'Combining values across workers and giving the combined result to each worker.'], ['Shard', 'One partition of a larger state.'], ['Gradient accumulation', 'Summing gradients across smaller micro-batches before one update.'], ['Activation checkpointing', 'Discarding selected intermediate activations and recomputing them during backward pass to save memory.']],
+    analogy: 'Several cooks can prepare different orders with the same recipe, or divide one recipe into stations. Sharing every correction and passing dishes between stations takes time too.',
+    code: 'const localGradients = backward(model, localBatch);\nconst globalGradients = allReduceMean(localGradients);\noptimizer.step(globalGradients);',
+    steps: [
+      { title: 'Compute locally', detail: 'Worker A sees one batch and worker B another. Replicas start from the same parameters.', values: ['A: gradient = 2', 'B: gradient = 6'], line: 1 },
+      { title: 'Synchronize', detail: 'For equal-sized batches, averaging gradients gives 4 to both workers. Unequal batches require correct weighting.', values: ['all-reduce sum = 8', 'mean = 4', 'communication cost'], line: 2 },
+      { title: 'Update consistently', detail: 'Every replica applies the same optimizer step. Coordinate checkpoints and resume data positions to avoid accidental repetition or omission.', values: ['same update on A and B', 'checkpoint training state'], line: 3 },
+    ],
+    mistakes: [['Adding GPUs always gives linear speedup.', 'Profile communication, memory bandwidth, imbalance and pipeline bubbles.'], ['Save only weights and promise an identical training resume.', 'Save full optimizer, scheduler, RNG and data progress state.']],
+    quiz: [
+      { prompt: 'What does ordinary synchronous data parallelism exchange each update?', options: ['Only final user answers', 'Gradients to synchronize replicas', 'All private input rows with all API clients'], answer: 1, why: 'Workers combine gradients; data handling still needs explicit privacy controls.' },
+      { prompt: 'What does activation checkpointing trade?', options: ['Extra recomputation for lower activation memory', 'Guaranteed truth for more tokens', 'No communication for infinite batch size'], answer: 0, why: 'Recomputing selected forward activations during backward reduces stored intermediates but increases work.' },
+    ],
+  },
+  {
+    id: 'decoder-training', unit: '04 · From sequences to Transformers', level: 'SDE-2', title: 'How next-token training becomes generation',
+    why: 'Training predicts many next-token targets in parallel, but generation creates one token at a time. Confusing the two leads to incorrect attention and serving assumptions.',
+    explain: [
+      'Teacher forcing supplies the correct earlier tokens during training. For "the cat sat", input positions "the cat" predict targets "cat sat". Shift targets by one position.',
+      'A causal mask prevents each position from reading later input positions. The training batch can compute many losses in parallel even though each prediction sees only its prefix.',
+      'At inference, the next correct token is unknown. The decoder samples or chooses a token, appends it, and repeats until a stop token or output limit.',
+      'Encoder-only models learn input representations, often with masked-token objectives. Decoder-only models use causal next-token prediction. Encoder-decoder models let an output decoder attend to an encoded input, useful for translation and other sequence tasks.',
+    ],
+    terms: [['Teacher forcing', 'Using correct previous target tokens as training inputs.'], ['Causal decoder', 'A decoder whose position can attend only to allowed earlier positions and itself.'], ['Cross-attention', 'Queries from one sequence attending to keys and values from another.']],
+    analogy: 'During practice, a music teacher shows the correct notes leading up to each next note. On stage, the performer must continue from what they actually played, so an early mistake can affect what follows.',
+    code: 'const input = tokens.slice(0, -1), targets = tokens.slice(1);\nconst loss = crossEntropy(decoder(input, causalMask), targets);\nconst next = sample(softmax(decoder(prefix).lastLogits));',
+    steps: [
+      { title: 'Shift the labels', detail: 'The token after each input position is the target at that position.', values: ['input: the | cat', 'target: cat | sat'], line: 1 },
+      { title: 'Train parallel prefix predictions', detail: 'At "the", hide "cat". At "cat", permit "the" and "cat". Combine the target losses across positions.', values: ['position 1 → cat', 'position 2 → sat', 'future positions masked'], line: 2 },
+      { title: 'Generate sequentially', detail: 'At inference, sample from the last position. Append the sampled token, not a known training label, then repeat.', values: ['prefix: the cat', 'sample: sat', 'new prefix: the cat sat'], line: 3 },
+    ],
+    mistakes: [['Train each position to copy its same-position token.', 'Shift targets by one for the next-token objective.'], ['Parallel training means all future output tokens are known at inference.', 'Ordinary autoregressive generation remains sequential.']],
+    quiz: [
+      { prompt: 'For input "the cat", what are shifted next-token targets from "the cat sat"?', options: ['the cat', 'cat sat', 'sat the'], answer: 1, why: 'Each input position predicts the token immediately following it.' },
+      { prompt: 'Why can decoder training compute many position losses together?', options: ['Because labels are known and the causal mask limits each position', 'Because future labels are allowed as input everywhere', 'Because generation has no dependence on previous tokens'], answer: 0, why: 'Known targets and masked parallel operations allow efficient training without leaking future tokens.' },
+    ],
+  },
+  {
+    id: 'normalization-residuals', unit: '04 · From sequences to Transformers', level: 'SDE-2', title: 'Layer normalization, residuals and the feed-forward block',
+    why: 'Attention is only one part of a transformer. Stable signal scales, gradient shortcuts and per-token computation make deep stacks trainable.',
+    explain: [
+      'Layer normalization computes the mean and variance of one token’s feature coordinates. It subtracts the mean, divides by the square root of variance plus a small epsilon, then applies learned scale and shift.',
+      'For coordinates [1, 3], the mean is 2 and variance is 1. Ignoring epsilon and learned scale or shift, normalization gives [-1, 1]. It does not average different tokens together.',
+      'A residual connection adds a block’s update to its input. In a pre-normalization block, normalize before the attention or feed-forward operation, then add its output to the original stream.',
+      'The feed-forward network expands each token vector into a wider space, applies a nonlinear activation, then projects back. It shares weights across token positions but does not directly mix positions; attention does that.',
+    ],
+    terms: [['Epsilon', 'A small positive number preventing division by zero.'], ['Affine scale and shift', 'Learned multipliers and offsets after normalization.'], ['Residual stream', 'The running representation updated by additions across blocks.']],
+    analogy: 'A team reviews each page using a consistent rating scale, then attaches edits without destroying the original page. Attention shares notes across pages; the feed-forward station refines each page separately.',
+    code: 'const normalized = layerNorm(x); // per-token feature coordinates\nconst attended = x + attention(normalized);\nconst output = attended + feedForward(layerNorm(attended));',
+    steps: [
+      { title: 'Normalize within one token', detail: 'For [1, 3], subtract mean 2 and divide by approximately 1. Learned scale and shift can adjust the result.', values: ['features: [1, 3]', 'mean = 2, variance = 1', 'normalized ≈ [-1, 1]'], line: 1 },
+      { title: 'Mix context and add a shortcut', detail: 'Attention produces an update from allowed positions. Add it to the original vector rather than replacing that vector.', values: ['original x', '+ attention update', 'residual representation'], line: 2 },
+      { title: 'Refine each position', detail: 'The feed-forward sublayer transforms each token independently using shared weights. A second residual adds its update.', values: ['normalize', 'expand → activate → project', 'add to residual stream'], line: 3 },
+    ],
+    mistakes: [['Layer norm requires a large serving batch.', 'It normalizes feature coordinates within a token and does not rely on training batch statistics.'], ['The feed-forward sublayer replaces the need for attention.', 'It transforms each position; attention supplies direct information mixing across positions.']],
+    quiz: [
+      { prompt: 'Ignoring epsilon and learned scale, what does layer norm do to [1, 3]?', options: ['[-1, 1]', '[0.25, 0.75]', '[1, 3] unchanged'], answer: 0, why: 'Mean 2 and standard deviation 1 produce centered values -1 and 1. Softmax would be a different operation.' },
+      { prompt: 'Which transformer operation directly mixes information from different token positions?', options: ['Ordinary per-token feed-forward layer', 'Attention', 'Only learned layer-norm scale'], answer: 1, why: 'Attention combines values across positions; the usual feed-forward sublayer operates separately at each position.' },
+    ],
+  },
+  {
+    id: 'rag-or-tune', unit: '07 · Operate and design at scale', level: 'SDE-3', title: 'Prompt, RAG, fine-tune or agent?',
+    why: 'Choosing the wrong adaptation strategy wastes data and money. Match the method to the actual failure rather than adopting every new component.',
+    explain: [
+      'First measure a prompting baseline. If the task is understandable but instructions or examples are missing, clearer prompts and structured output may be enough.',
+      'Use RAG when the answer depends on current, private or attributable evidence. Improve retrieval before training a model to compensate for missing documents.',
+      'Fine-tuning changes weights to improve stable behavior such as format, domain style or repeated task patterns. It needs high-quality examples, held-out tests and a plan for regression and rollback.',
+      'Use tools for live facts or exact operations such as account lookup and arithmetic. Use a fixed workflow for known steps. Add agent-directed choices only when the path genuinely varies and measured gains justify the extra risk.',
+    ],
+    terms: [['Adaptation', 'Changing model behavior or supplied context for a target use.'], ['Ablation', 'Removing one component to measure its contribution.'], ['Task success', 'Whether the user’s actual goal was achieved within constraints.']],
+    analogy: 'A new employee may need clearer instructions, an up-to-date handbook, practice on recurring tasks, or permission to consult a calculator. These are different problems, not one universal training problem.',
+    code: 'const baseline = evaluate(promptOnly, heldOutTasks);\nconst candidates = compare([rag, fineTune, deterministicWorkflow], sameTasks);\nconst choice = selectByQualityPrivacyCostAndLatency(baseline, candidates);',
+    steps: [
+      { title: 'Identify the failure', detail: 'Record whether the baseline lacks evidence, follows the wrong format or needs a trusted action. Diagnose before adding complexity.', values: ['missing knowledge?', 'wrong behavior?', 'needs live tool?'], line: 1 },
+      { title: 'Compare controlled candidates', detail: 'Use the same held-out tasks and budgets. RAG and fine-tuning can be combined, but test what each contributes.', values: ['RAG: external evidence', 'tune: learned behavior', 'workflow: controlled actions'], line: 2 },
+      { title: 'Choose an operational strategy', detail: 'A slightly better offline score may not justify unacceptable latency, privacy exposure or support burden. Keep rollback and ownership clear.', values: ['quality + error slices', 'latency + cost', 'privacy + maintenance'], line: 3 },
+    ],
+    mistakes: [['Fine-tune a model to memorize frequently changing policies.', 'Use permission-aware retrieval with source versions and citations for changing facts.'], ['Add autonomous planning to a predictable three-step process.', 'Prefer a deterministic workflow unless adaptability produces measured value.']],
+    quiz: [
+      { prompt: 'A support bot must cite policies that change daily. What is the strongest first candidate?', options: ['Fine-tune every answer into weights', 'Permission-aware RAG with versioned sources', 'Raise temperature'], answer: 1, why: 'Retrieval supplies fresh attributable evidence without retraining for each policy edit.' },
+      { prompt: 'What supports adopting an agent over a fixed workflow?', options: ['A benchmark name alone', 'Measured gains on variable paths within bounded permissions and budgets', 'Removing all approval gates'], answer: 1, why: 'Autonomy adds failure modes, so justify it with representative task results and enforceable constraints.' },
+    ],
+  },
+];

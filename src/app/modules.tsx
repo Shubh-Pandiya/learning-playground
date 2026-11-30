@@ -54,6 +54,7 @@ export const tracks: TrackDef[] = [
     title: 'Systems',
     tagline: 'Compose systems, then open each box to see how it is built inside.',
     modules: [
+      { id: 'ai', path: '/ai', namespace: 'ai', title: 'AI Engineering', short: 'AI', blurb: 'Open neural networks and transformers, train tiny models, build RAG and agent systems, and practice AI interviews from SDE-1 to SDE-3. Browser-only labs, visual code traces and spaced review.', icon: <Boxes size={20} />, unit: 'lessons', highlights: ['AI internals', '11 browser experiments', 'SDE-1 to SDE-3'], Component: lazy(() => import('@/modules/ai')) },
       {
         id: 'system-design',
         path: '/system-design',
