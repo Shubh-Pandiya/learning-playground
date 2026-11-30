@@ -1,4 +1,57 @@
-# Java and Spring Boot: mechanism -> retrieval -> transfer
+# Java and Spring Boot: teach first, then retrieve
+
+## Three tracks (current structure)
+
+User feedback: earlier versions assumed prior knowledge, used jargon and asked
+questions before teaching. They also lacked pictures of what happens inside the
+machine. The module is now organised into three tracks.
+
+1. **Basics** (`/java-spring/basics`): the primary track, for someone with about
+   one year of experience. It is a gap-free, ordered curriculum covering how Java
+   runs, memory, OOP, core contracts, exceptions, generics, collections internals,
+   lambdas/streams, I/O, GC, class loading, concurrency, Java 8-21 features, Spring
+   IoC/DI, beans, AOP/proxies, Boot auto-configuration, config/profiles, the web
+   request journey, validation, error handling, JPA/Hibernate, transactions,
+   security, testing, Actuator, caching, scheduling and async work.
+2. **SDE-2 / SDE-3 depth** (`/java-spring/depth`): the earlier mechanism,
+   worked-example and incident content, kept intact. Each depth page links back
+   to its Basics prerequisites (`deep` ids on lessons).
+3. **Interview questions by experience** (`/java-spring/interviews`): frequently
+   asked questions in 0-2, 2-5 and 5+ year bands. They were picked from widely
+   used public lists, which are linked on the page. Model answers are written in
+   our own words. Every question links to the lesson that teaches it.
+
+### Basics lesson format (enforced by `basics/basics.test.ts`)
+
+Every lesson follows the same fixed order. The quiz is locked until every
+visual step has been viewed.
+
+1. **Why this exists**: the problem, before the solution (motivation and
+   advance organiser).
+2. **Plain-English explanation**: short sentences, at most 32 words each.
+   Every term is defined the first time it appears, in a "new words" list.
+3. **Everyday analogy**: links new ideas to known ones.
+4. **Step-through visual**: memory boxes, reference arrows, threads, the
+   container, proxies and the request path. Each step is synced to a highlighted
+   code line. This is dual coding with a temporal-contiguity / signalling design.
+5. **Explain it back**: self-explanation prompt.
+6. **Common mistakes**: each mistake is shown next to its fix (contrasting
+   cases).
+7. **Check yourself**: 3+ questions with confidence ratings. They enter the
+   spaced (SM-2) Review queue and are interleaved with depth cards.
+
+The code is small. Java lessons are complete runnable `Main.java` files, and the
+validator runs each one and checks the shown output. Spring lessons are marked
+as excerpts. Teach-first ordering is also applied to the depth track: the
+worked-example trace and the "Go deeper" mechanism now come before their
+prediction checks.
+
+Progress for Basics lives in its own key, `lp:java:basics`, so existing
+`lp:java:progress` data is never migrated or lost.
+
+---
+
+## Earlier design notes (SDE-2/3 depth track)
 
 ## Audience and scope
 

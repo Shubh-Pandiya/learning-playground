@@ -51,31 +51,29 @@ export function WorkedLesson({ topic }: { topic: Topic }) {
   const example = WORKED_EXAMPLES[topic.id];
   const state = useJava();
   const [unlocked, setUnlocked] = useState(false);
-  const [visited, setVisited] = useState<Set<number>>(() => new Set());
+  const [visited, setVisited] = useState<Set<number>>(() => new Set([0]));
   const stepper = useStepper(example.steps.length, { intervalMs: 3000 });
   const step = example.steps[stepper.step];
   useEffect(() => {
-    if (unlocked) setVisited((current) => new Set([...current, stepper.step]));
-  }, [unlocked, stepper.step]);
+    setVisited((current) => new Set([...current, stepper.step]));
+  }, [stepper.step]);
+  const learned = visited.size === example.steps.length || !!state.studied[topic.id];
   return <section className="space-y-5" aria-label="Code-linked interview lesson">
     <Callout tone="tip" title="In plain English">
       <p className="text-sm font-semibold">{example.hook}</p>
       <p className="mt-2 text-sm">{example.analogy}</p>
       <p className="mt-2 text-xs text-muted">{example.terms}</p>
     </Callout>
-    <p className="text-sm"><strong>How to study this topic:</strong> {example.method} First read the example. Predict. Step through the state changes. Then solve the example with one step removed.</p>
+    <p className="text-sm"><strong>How to study this topic:</strong> {example.method} Teach first: read the code, step through every state change, then answer the check. After that, solve the example with one step removed.</p>
     <Card className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-mono font-semibold">1. Read the code; predict the behavior</h2>
+        <h2 className="font-mono font-semibold">1. Read the code and watch it run</h2>
         <Tag tone="info">Worked example</Tag>
       </div>
       <p className="text-xs leading-relaxed text-muted">{example.assumptions} This is a read-only teaching example, not a browser Java runtime.</p>
-      <CodeBlock language="java" code={example.code} highlightLines={unlocked ? [step.line] : []}
-        annotations={unlocked ? { [step.line]: step.title } : undefined} />
-      {!unlocked ? <Prediction question={example.prediction} onGraded={(grade, confident, correct) => {
-        state.grade(`${topic.id}:worked`, grade, confident, correct);
-        setUnlocked(true);
-      }} /> : <div className="space-y-4">
+      <CodeBlock language="java" code={example.code} highlightLines={[step.line]}
+        annotations={{ [step.line]: step.title }} />
+      <div className="space-y-4">
         <h3 className="font-mono text-sm">2. Follow the highlighted code line</h3>
         <p className="text-xs text-muted">Arrows connect related state in this explanatory model; they are not CPU timing or a live network. Use Previous/Next to inspect each change.</p>
         <StateDiagram step={step} />
@@ -87,7 +85,15 @@ export function WorkedLesson({ topic }: { topic: Topic }) {
         <StepControls stepper={stepper} caption={`Line ${step.line}: ${step.title}`} />
         <Button variant="primary" disabled={visited.size !== example.steps.length}
           onClick={() => state.study(topic.id)}>{state.studied[topic.id] ? 'Code mechanism explored' : 'Finish all steps and schedule review'}</Button>
-      </div>}
+      </div>
+      <div className="space-y-2 border-t border-line pt-4">
+        <p className="eyebrow">Check yourself (after the walk-through)</p>
+        {!learned ? <p className="text-sm text-muted">Step through every line above first. The check opens when you have seen them all.</p>
+          : <Prediction question={example.prediction} onGraded={(grade, confident, correct) => {
+            state.grade(`${topic.id}:worked`, grade, confident, correct);
+            setUnlocked(true);
+          }} />}
+      </div>
     </Card>
     {unlocked && <>
       <Card className="space-y-4">

@@ -13,27 +13,40 @@ import { SECURITY_PATH } from './security-topics';
 import { REQUEST_SCENARIOS, traceSecurityRequest } from './security-model';
 import { WorkedLesson } from './worked-lesson';
 import { WORKED_EXAMPLES } from './worked-examples';
+import { BASICS, basicById, basicsFor } from './basics';
+import { BasicLessonPage } from './basics/lesson';
+import { BasicsList, InterviewBankPage, TracksHome } from './basics/pages';
+import { dueBasics, useBasics } from './basics/store';
 
 const base = '/java-spring';
 const path = (topic: Topic) => `${base}/learn/${topic.id}`;
 
 function Reporter() {
   const state = useJava();
+  const basics = useBasics();
   const summary = useMemo(() => {
     const due = dueItems(state);
+    const dueB = dueBasics(basics);
+    const nextBasic = BASICS.find((lesson) => !basics.done[lesson.id]);
     const next = TOPICS.find((topic) => !mastered(topic, state));
+    const lastBasic = basics.last ? basicById(basics.last) : undefined;
     const last = state.last ? topicById(state.last) : undefined;
+    const resume = lastBasic && !basics.done[lastBasic.id] ? { label: lastBasic.title, path: `${base}/basics/${lastBasic.id}` }
+      : nextBasic ? { label: nextBasic.title, path: `${base}/basics/${nextBasic.id}` }
+        : { label: last?.title ?? TOPICS[0].title, path: path(last ?? TOPICS[0]) };
     return {
-      completed: TOPICS.filter((topic) => mastered(topic, state)).length,
-      total: TOPICS.length,
-      unit: 'concepts',
-      detail: `${Object.keys(state.studied).length} mechanisms explored · ${Object.keys(state.solved).length} incidents solved`,
-      dueForReview: due.length,
-      resume: { label: last?.title ?? TOPICS[0].title, path: path(last ?? TOPICS[0]) },
-      reviews: due.slice(0, 5).map((item) => ({ label: `${item.topic.domain}: ${item.topic.title}`, path: `${base}/review`, kind: 'review' as const, minutes: 3 })),
-      nextSteps: next ? [{ label: `Java / Spring: ${next.title}`, path: path(next), kind: 'learn' as const, minutes: 12, detail: next.tagline }] : [],
+      completed: BASICS.filter((lesson) => basics.done[lesson.id]).length + TOPICS.filter((topic) => mastered(topic, state)).length,
+      total: BASICS.length + TOPICS.length,
+      unit: 'lessons & concepts',
+      detail: `${BASICS.filter((lesson) => basics.done[lesson.id]).length}/${BASICS.length} basics · ${Object.keys(state.studied).length} depth mechanisms · ${Object.keys(state.solved).length} incidents`,
+      dueForReview: due.length + dueB.length,
+      resume,
+      reviews: [...dueB.slice(0, 3).map((item) => ({ label: `Basics: ${item.lesson.title}`, path: `${base}/review`, kind: 'review' as const, minutes: 2 })),
+        ...due.slice(0, 3).map((item) => ({ label: `${item.topic.domain}: ${item.topic.title}`, path: `${base}/review`, kind: 'review' as const, minutes: 3 }))].slice(0, 5),
+      nextSteps: nextBasic ? [{ label: `Basics: ${nextBasic.title}`, path: `${base}/basics/${nextBasic.id}`, kind: 'learn' as const, minutes: 15, detail: nextBasic.summary }]
+        : next ? [{ label: `Java / Spring: ${next.title}`, path: path(next), kind: 'learn' as const, minutes: 12, detail: next.tagline }] : [],
     };
-  }, [state]);
+  }, [state, basics]);
   useReportProgress('java-spring', summary);
   return null;
 }
@@ -44,8 +57,8 @@ function Home({ inside = false, drills = false, interviews = false }: { inside?:
   const due = dueItems(state);
   return <div className="space-y-6">
     <header className="space-y-3">
-      <p className="eyebrow">SDE-2 to senior · mechanism-first learning</p>
-      <h1 className="font-mono text-2xl font-semibold">{interviews ? 'Interview essentials: Java & Spring' : drills ? 'Incident & spot-the-bug drills' : inside ? 'Inside the mechanisms' : 'Java & Spring Boot'}</h1>
+      <p className="eyebrow">Track 2 · SDE-2 / SDE-3 depth · <Link to={`${base}/basics`} className="underline">new here? start with Basics</Link></p>
+      <h1 className="font-mono text-2xl font-semibold">{interviews ? 'Interview essentials: Java & Spring' : drills ? 'Incident & spot-the-bug drills' : inside ? 'Inside the mechanisms' : 'SDE-2 / SDE-3 depth'}</h1>
       <p className="max-w-3xl text-sm leading-relaxed text-muted">{drills
         ? 'Read evidence, predict the cause, and choose the smallest defensible fix. No code-writing exercises.'
         : 'Read a small Java example. Predict its behavior. Step through the highlighted code and changing diagram. Complete a missing step, spot a bug, then answer interview follow-ups from memory.'}</p>
@@ -59,7 +72,7 @@ function Home({ inside = false, drills = false, interviews = false }: { inside?:
       <p className="text-sm">5 min due recall → 8 min one prediction + mechanism → 5 min incident or assembly → 2 min explain the tradeoff aloud. Return on the scheduled date; delayed recall matters more than rereading.</p>
     </Callout>}
     {!drills && <div className="grid gap-3 sm:grid-cols-2">
-      <Link to={`${base}/interviews`}><Card interactive className="space-y-2"><p className="eyebrow">Interview essentials</p><p className="text-sm">Collections · HashMap · streams · ordering · interfaces · patterns · annotations · environment</p></Card></Link>
+      <Link to={`${base}/essentials`}><Card interactive className="space-y-2"><p className="eyebrow">Interview essentials</p><p className="text-sm">Collections · HashMap · streams · ordering · interfaces · patterns · annotations · environment</p></Card></Link>
       <Link to={`${base}/security`}><Card interactive className="space-y-2"><p className="eyebrow">API → Spring Security</p><p className="text-sm">7 concept stages + 13 request scenarios. Predict the boundary, then trace identity, authorization and cleanup.</p></Card></Link>
     </div>}
     <div className="flex gap-2" aria-label="Filter topics">{(['All', 'Java', 'Spring'] as const).map((domain) =>
@@ -91,11 +104,9 @@ function Trace({ topic, cardId }: { topic: Topic; cardId: string }) {
   const reducedMotion = useReducedMotion();
   const frame = topic.frames[stepper.step];
   return <Card className="space-y-5">
-    <div className="flex items-center gap-2"><FlaskConical size={18} className="text-accent" /><h2 className="font-mono font-semibold">Predict before opening the mechanism</h2></div>
-    {!unlocked ? <Prediction question={topic.prediction} onGraded={(grade, confident, correct) => {
-      state.grade(cardId, grade, confident, correct);
-      setUnlocked(true);
-    }} /> : <>
+    <div className="flex items-center gap-2"><FlaskConical size={18} className="text-accent" /><h2 className="font-mono font-semibold">Step through the mechanism, then check yourself</h2></div>
+    {basicsFor(topic.id).length > 0 && <p className="text-xs text-muted">New to this? Learn the basics first: {basicsFor(topic.id).map((l, i) => <span key={l.id}>{i ? ' · ' : ''}<Link className="text-accent underline" to={`${base}/basics/${l.id}`}>{l.title.split(':')[0]}</Link></span>)}</p>}
+    <>
       <div className="rounded-xl border border-line bg-sunken bg-grid p-4">
         <div className="mb-5 flex items-center justify-between gap-2"><h3 className="font-mono text-sm font-semibold">{frame.title}</h3><Tag>{stepper.step + 1}/{topic.frames.length}</Tag></div>
         {frame.flow && <ol className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Request flow">
@@ -121,8 +132,10 @@ function Trace({ topic, cardId }: { topic: Topic; cardId: string }) {
       </div>
       <StepControls stepper={stepper} caption={frame.title} />
       <p className="text-xs text-muted">A simplified explanatory model, not a live JVM or Spring runtime. Pause and explain why the next transition is legal.</p>
-      <Button variant="primary" disabled={!stepper.atEnd} onClick={() => state.study(topic.id)}>{state.studied[topic.id] ? 'Mechanism explored · replay anytime' : 'Finish mechanism and unlock spaced review'}</Button>
-    </>}
+      <Button variant="primary" disabled={!stepper.atEnd} onClick={() => { state.study(topic.id); setUnlocked(true); }}>{state.studied[topic.id] ? 'Mechanism explored · replay anytime' : 'Finish mechanism and unlock the check'}</Button>
+    </>
+    {(unlocked || state.studied[topic.id]) && <div className="space-y-2 border-t border-line pt-4"><p className="eyebrow">Check yourself (after learning)</p>
+      <Prediction question={topic.prediction} onGraded={(grade, confident, correct) => state.grade(cardId, grade, confident, correct)} /></div>}
   </Card>;
 }
 
@@ -148,6 +161,9 @@ function TopicContent({ topic, inside }: { topic: Topic; inside: boolean }) {
       <p className="eyebrow">{topic.domain} · {inside ? 'Inside' : 'Learn'} · senior interview depth</p>
       <h1 className="font-mono text-2xl font-semibold">{topic.title}</h1>
       <p className="text-sm text-muted">{WORKED_EXAMPLES[topic.id].hook}</p>
+      {basicsFor(topic.id).length > 0 && <Callout tone="info" title="Learn first (Basics)">
+        <p className="text-sm">This page is SDE-2/3 depth. If any word here is new, read these simple lessons first: {basicsFor(topic.id).map((l, i) => <span key={l.id}>{i ? ' · ' : ''}<Link className="text-accent underline" to={`${base}/basics/${l.id}`}>{l.title.split(':')[0]}</Link></span>)}</p>
+      </Callout>}
     </header>
     <WorkedLesson key={topic.id} topic={topic} />
     <details className="rounded-xl border border-line bg-surface p-4">
@@ -193,27 +209,38 @@ function DrillPage() {
   </div> : <NotFound />;
 }
 
+function interleave<A, B>(a: A[], b: B[]): (A | B)[] {
+  const out: (A | B)[] = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); }
+  return out;
+}
+
 function ReviewPage() {
   const state = useJava();
-  const [queue] = useState(() => dueItems(state).slice(0, 15));
+  const basics = useBasics();
+  const [queue] = useState(() => interleave(dueBasics(basics), dueItems(state)).slice(0, 15));
   const [index, setIndex] = useState(0);
   const [graded, setGraded] = useState(false);
-  const item = queue[index];
+  const entry = queue[index];
+  const item = entry && entry.kind !== 'basic' ? entry : undefined;
   const onGrade = (grade: Parameters<typeof state.grade>[1], confident: boolean, correct: boolean) => {
-    if (!item) return;
-    state.grade(item.id, grade, confident, correct);
-    if (item.kind === 'drill' && correct) state.solve(item.topic.id);
+    if (!entry) return;
+    if (entry.kind === 'basic') basics.grade(entry.id, grade, correct);
+    else {
+      state.grade(entry.id, grade, confident, correct);
+      if (entry.kind === 'drill' && correct) state.solve(entry.topic.id);
+    }
     setGraded(true);
   };
   return <div className="mx-auto max-w-2xl space-y-6">
     <header><p className="eyebrow">Interleaved retrieval · SM-2-style scheduling</p><h1 className="mt-2 font-mono text-2xl font-semibold">Review from memory</h1></header>
-    {!item ? <Callout tone="ok" title={queue.length ? 'Review session complete' : 'Nothing due yet'}>
-      <p className="text-sm">{queue.length ? 'Your ratings set the next review dates. If more cards remain due, start another short session after a break.' : 'Finish a mechanism to activate its prediction, senior explanation and incident cards. Scheduled cards reappear when due.'}</p>
-      <Link to={base} className="mt-3 inline-block text-sm underline">Back to roadmap</Link>
+    {!entry ? <Callout tone="ok" title={queue.length ? 'Review session complete' : 'Nothing due yet'}>
+      <p className="text-sm">{queue.length ? 'Your ratings set the next review dates. If more cards remain due, start another short session after a break.' : 'Finish a Basics lesson quiz or a depth mechanism to add cards here. Each card comes back when it is due.'}</p>
+      <Link to={base} className="mt-3 inline-block text-sm underline">Back to start</Link>
     </Callout> : <>
       <p className="text-xs text-muted">Card {index + 1}/{queue.length} · mixed Java/Spring concepts and request-boundary predictions · predict, explain, diagnose</p>
-      <Card key={item.id}>
-        {item.kind === 'recall' || item.kind === 'followup' ? <Recall topic={item.kind === 'followup'
+      <Card key={entry.id}>
+        {entry.kind === 'basic' ? <Prediction question={entry.question} onGraded={onGrade} /> : !item ? null : item.kind === 'recall' || item.kind === 'followup' ? <Recall topic={item.kind === 'followup'
           ? { ...item.topic, recall: WORKED_EXAMPLES[item.topic.id].followup } : item.topic} onGraded={onGrade} />
           : item.kind === 'drill' ? <Incident topic={item.topic} onGraded={onGrade} />
             : item.kind === 'worked' || item.kind === 'faded' ? <div className="space-y-4">
@@ -222,7 +249,7 @@ function ReviewPage() {
             </div> : <Prediction question={item.kind === 'request' ? item.question : item.kind === 'counterfactual'
               ? COUNTERFACTUALS[item.topic.id]!.prediction : item.topic.prediction} onGraded={onGrade} />}
       </Card>
-      {graded && <Link className="block text-xs text-accent underline" to={path(item.topic)}>Revisit: {item.topic.title}</Link>}
+      {graded && <Link className="block text-xs text-accent underline" to={entry.kind === 'basic' ? `${base}/basics/${entry.lesson.id}` : path(entry.topic)}>Revisit: {entry.kind === 'basic' ? entry.lesson.title : entry.topic.title}</Link>}
       <Button variant="primary" disabled={!graded} onClick={() => { setIndex(index + 1); setGraded(false); }}>Next card</Button>
     </>}
   </div>;
@@ -303,14 +330,18 @@ export default function JavaSpringModule() {
     <Reporter />
     <nav className="border-b border-line bg-surface" aria-label="Java and Spring sections">
       <div className="mx-auto flex max-w-5xl flex-wrap gap-1 px-4 py-3">{[
-        ['Roadmap', base], ['Interviews', `${base}/interviews`], ['Security', `${base}/security`], ['Inside', `${base}/inside`], ['Incidents', `${base}/drills`], ['Review', `${base}/review`], ['Method', `${base}/method`],
+        ['Start', base], ['Basics', `${base}/basics`], ['SDE-2/3', `${base}/depth`], ['Interviews', `${base}/interviews`], ['Essentials', `${base}/essentials`], ['Security', `${base}/security`], ['Inside', `${base}/inside`], ['Incidents', `${base}/drills`], ['Review', `${base}/review`], ['Method', `${base}/method`],
       ].map(([label, to]) => <NavLink key={to} to={to} end={to === base}
         className={({ isActive }) => `rounded px-3 py-2 font-mono text-xs ${isActive ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-ink/5'}`}>{label}</NavLink>)}</div>
     </nav>
     <main className="mx-auto max-w-5xl px-4 py-7 md:px-6">
       <Routes>
-        <Route index element={<Home />} />
-        <Route path="interviews" element={<Home interviews />} />
+        <Route index element={<TracksHome />} />
+        <Route path="basics" element={<BasicsList />} />
+        <Route path="basics/:id" element={<BasicLessonPage />} />
+        <Route path="depth" element={<Home />} />
+        <Route path="essentials" element={<Home interviews />} />
+        <Route path="interviews" element={<InterviewBankPage />} />
         <Route path="security" element={<SecurityPage />} />
         <Route path="learn/:id" element={<TopicPage />} />
         <Route path="inside" element={<Home inside />} />
