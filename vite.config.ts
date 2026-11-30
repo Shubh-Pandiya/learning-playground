@@ -15,6 +15,7 @@ export const PORT = 5199;
 // never hijack the dev server on localhost:5199.
 const BASE = process.env.LP_BASE || '/';
 const HOSTED = BASE !== '/';
+let outDir = path.resolve('dist');
 
 const MB = 1024 * 1024;
 
@@ -66,9 +67,12 @@ export default defineConfig({
       // GitHub Pages serves 404.html for unknown paths: make it the SPA so deep links work.
       name: 'lp:spa-404',
       apply: 'build',
+      configResolved(c) {
+        outDir = path.resolve(c.root, c.build.outDir);
+      },
       closeBundle() {
         if (!HOSTED) return;
-        const dist = path.resolve('dist');
+        const dist = outDir;
         if (fs.existsSync(path.join(dist, 'index.html')))
           fs.copyFileSync(path.join(dist, 'index.html'), path.join(dist, '404.html'));
       },

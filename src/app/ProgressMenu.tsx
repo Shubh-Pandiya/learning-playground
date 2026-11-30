@@ -64,7 +64,7 @@ export function ProgressMenu() {
         <div
           role="dialog"
           aria-label={`${mod.short} progress`}
-          className="absolute right-0 top-10 z-50 w-[300px] max-w-[calc(100vw-1.5rem)] rounded-lg border border-line bg-surface p-4 text-sm shadow-lift"
+          className="fixed inset-x-3 top-16 z-50 rounded-lg border border-line bg-surface p-4 text-sm shadow-lift sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:w-[300px]"
         >
           <p className="eyebrow">{mod.short} progress</p>
           <p className="mt-2 leading-relaxed text-muted">
