@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, closestCenter, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
-import { Button, Callout, CodeBlock } from '@/shared/ui';
+import { Button, Callout, CodeBlock, useDragSensors } from '@/shared/ui';
 import type { RecallGrade } from '@/shared/progress';
 import type { Question, Topic } from './data';
 import { useJava } from './store';
@@ -106,7 +106,7 @@ function SortableRow({ id, index, length, move }: { id: string; index: number; l
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={`flex items-center gap-2 rounded-lg border border-line bg-surface p-3 ${isDragging ? 'relative z-10 shadow-lift' : ''}`}>
-      <button type="button" {...attributes} {...listeners} aria-label={`Drag ${id}`} className="touch-none cursor-grab text-muted"><GripVertical size={18} /></button>
+      <button type="button" {...attributes} {...listeners} aria-label={`Drag ${id}`} className="cursor-grab text-muted"><GripVertical size={18} /></button>
       <span className="font-mono text-xs text-accent">{index + 1}</span>
       <span className="flex-1 text-sm">{id}</span>
       <Button size="xs" iconOnly icon={<ArrowUp size={14} />} aria-label={`Move ${id} up`} disabled={index === 0} onClick={() => move(index, index - 1)} />
@@ -119,7 +119,7 @@ export function Ordering({ topic }: { topic: Topic & { order: NonNullable<Topic[
   const [items, setItems] = useState(() => [...topic.order.items].reverse());
   const [checked, setChecked] = useState(false);
   const state = useJava();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useDragSensors();
   const correct = items.every((item, i) => item === topic.order.items[i]);
   const move = (from: number, to: number) => {
     setItems((current) => arrayMove(current, from, to));
@@ -131,7 +131,7 @@ export function Ordering({ topic }: { topic: Topic & { order: NonNullable<Topic[
   return (
     <div className="space-y-4">
       <h3 className="font-mono font-semibold">{topic.order.prompt}</h3>
-      <p className="text-xs text-muted">Drag the handles, use Space/arrow keys, or use the move buttons. Explain why each boundary precedes the next.</p>
+      <p className="text-xs text-muted">Drag the handles with a mouse, or press and hold on touch. Swipe to scroll. You can also use Space/arrow keys or the move buttons. Explain why each boundary precedes the next.</p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={items} strategy={verticalListSortingStrategy}>
           <ol className="space-y-2">{items.map((item, i) => <SortableRow key={item} id={item} index={i} length={items.length} move={move} />)}</ol>
