@@ -20,7 +20,7 @@ class Boundary extends Component<{ children: ReactNode }, { err?: Error }> {
       return (
         <div className="p-8 font-mono text-sm">
           <p className="text-bad">Something broke in the Kafka playground: {this.state.err.message}</p>
-          <a className="mt-2 inline-block underline" href="/kafka">
+          <a className="mt-2 inline-block underline" href={`${import.meta.env.BASE_URL}kafka`}>
             Back to Kafka
           </a>
         </div>
