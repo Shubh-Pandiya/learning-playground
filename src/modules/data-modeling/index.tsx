@@ -30,7 +30,7 @@ class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
 export default function DataModelingModule() {
   useDmReport();
   return (
-    <div className="h-[calc(100vh-var(--header-h))] min-h-[560px]">
+    <div className="app-fill">
       <Boundary>
         <Routes>
           <Route index element={<Home />} />

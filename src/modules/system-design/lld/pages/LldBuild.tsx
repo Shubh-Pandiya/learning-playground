@@ -167,7 +167,7 @@ export function LldBuild({ p }: { p: LldProblem }) {
   const selRel = sel?.t === 'rel' ? canvas.rels.find((r) => relKey(r.from, r.to) === sel.id) : undefined;
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       {/* palette */}
       <aside className="flex w-[210px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="border-b border-line px-3 py-2">
@@ -198,7 +198,7 @@ export function LldBuild({ p }: { p: LldProblem }) {
       </aside>
 
       {/* canvas */}
-      <div className="relative min-w-0 flex-1">
+      <div className="split-canvas relative min-w-0 flex-1">
         <UmlCanvas
           boxes={boxes}
           links={links}
@@ -224,7 +224,7 @@ export function LldBuild({ p }: { p: LldProblem }) {
           </div>
         )}
         {pending && (
-          <div className="absolute left-1/2 top-3 z-20 w-[420px] -translate-x-1/2 rounded-xl border border-accent/50 bg-surface p-3 shadow-lift">
+          <div className="absolute left-1/2 top-3 z-20 w-[min(420px,calc(100%-1.5rem))] -translate-x-1/2 rounded-xl border border-accent/50 bg-surface p-3 shadow-lift">
             <div className="flex items-center justify-between gap-2">
               <div className="font-mono text-[12px] font-semibold">
                 {name(pending.from)} <span className="text-faint">→</span> {name(pending.to)}

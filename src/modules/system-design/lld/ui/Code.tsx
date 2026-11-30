@@ -86,7 +86,7 @@ export function BeforeAfter({ lab }: { lab: PatternLab }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-lg border border-line bg-sunken/60 p-0.5">
+        <div className="flex max-w-full overflow-x-auto rounded-lg border border-line bg-sunken/60 p-0.5">
           {([
             ['split', 'Side by side', Columns2],
             ['before', 'Before', FileCode2],

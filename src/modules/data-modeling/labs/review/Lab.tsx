@@ -90,7 +90,7 @@ export default function ReviewLab({ topic }: { topic: LabTopic }) {
   };
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       {/* ── left: PR + tagging ── */}
       <aside className="flex w-[370px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="border-b border-line p-2">
@@ -423,7 +423,7 @@ function TableCard({
       layout
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cn('relative w-[400px] rounded-xl border bg-surface shadow-paper', sel === t.name ? 'border-accent ring-2 ring-accent/30' : 'border-line')}
+      className={cn('relative w-full max-w-[400px] rounded-xl border bg-surface shadow-paper', sel === t.name ? 'border-accent ring-2 ring-accent/30' : 'border-line')}
     >
       <Marker mark={tableMark} delay={0.1} className="-right-2 -top-2" />
       <button

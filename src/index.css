@@ -77,6 +77,79 @@
   }
 }
 
+/*
+ * Responsive app shell. On desktop (lg+) modules fill the viewport below the
+ * header and split into side panels + canvas. Below lg the panes stack and the
+ * document scrolls normally; canvases get a bounded height so a swipe outside
+ * them still scrolls the page.
+ *   .app-fill     module root that is viewport-height on desktop
+ *   .split-pane   row of <aside>/<main> panes
+ *   .split-canvas the pane that hosts a canvas/diagram needing a fixed height
+ */
+.app-fill {
+  height: calc(100vh - var(--header-h));
+  min-height: 560px;
+}
+@media (max-width: 1023.98px) {
+  .app-fill {
+    height: auto;
+    min-height: calc(100svh - var(--header-h));
+  }
+  .split-pane {
+    flex-direction: column;
+    height: auto;
+  }
+  .split-pane > * {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    flex: none;
+    overflow: visible;
+    border-left-width: 0;
+    border-right-width: 0;
+  }
+  .split-pane > main {
+    overflow-x: auto;
+    overflow-y: visible;
+  }
+  .split-pane > * + * {
+    border-top: 1px solid rgb(var(--c-line));
+  }
+  .split-pane > .split-canvas {
+    height: 62svh;
+    min-height: 340px;
+    max-height: 720px;
+    overflow: hidden;
+  }
+}
+
+/*
+ * Below xl most grids collapse to one implicit `auto` column, which grows to the
+ * min-content width of wide code/tables and pushes the page sideways. Letting
+ * grid items shrink keeps wide content scrolling inside its own block.
+ */
+@media (max-width: 1279.98px) {
+  .grid > * {
+    min-width: 0;
+  }
+}
+
+/* Phones/tablets: let long tokens (identifiers, URLs, inline code) wrap instead of widening the page. */
+@media (max-width: 1023.98px) {
+  body {
+    overflow-wrap: break-word;
+  }
+  p,
+  li,
+  :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -223,7 +223,7 @@ export function Workbench({ topic, mode }: { topic: CanvasTopic; mode: 'build' |
   const recent = log[0] && Date.now() - log[0].at < 120_000 ? log[0] : undefined;
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       <aside className="flex w-[268px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
         <div className="eyebrow">{mode === 'build' ? 'Scenario' : 'Transfer challenge · new domain'}</div>
         <h2 className="mt-1 font-mono text-[15px] font-semibold leading-snug">{sc.title}</h2>
@@ -246,7 +246,7 @@ export function Workbench({ topic, mode }: { topic: CanvasTopic; mode: 'build' |
         <Palette sc={sc} onCanvas={onCanvas} unplaced={ev.impact.unplaced} onAdd={(t) => addTpl(t)} />
       </aside>
 
-      <main className="relative min-w-0 flex-1">
+      <main className="split-canvas relative min-w-0 flex-1">
         <Canvas
           sc={sc}
           schema={schema}
@@ -326,7 +326,7 @@ export function Workbench({ topic, mode }: { topic: CanvasTopic; mode: 'build' |
               </div>
             )}
             <div className="min-h-0 flex-1">
-              <Inspector key={sel.id} sc={sc} table={sel} impact={ev.impact} verdict={ev.verdicts[sel.id]} editable onClose={() => setSelected(null)} onRemove={() => onDeleteTables([sel.id])} />
+              <Inspector key={sel.id} sc={sc} table={sel} impact={ev.impact} verdict={ev.verdicts[sel.id]} editable onClose={() => setSelected(null)} onRemove={() => onDeleteTables([sel.id])} tables={schema.tables} onAddColumn={onDropAttr} />
             </div>
           </div>
         ) : (

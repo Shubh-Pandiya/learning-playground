@@ -99,7 +99,7 @@ export default function DynamoTab({ topic, active }: { topic: LabTopic; active: 
   const locked = !revealed;
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       <Walkthrough steps={DYNAMO_STEPS} stepper={lab.stepper} answers={lab.answers} onAnswer={lab.answer} stepChange={lab.stepChange} active={active} notes={UNDER_HOOD.dynamo} />
 
       <main className="relative min-w-0 flex-1 overflow-y-auto bg-sunken/60 bg-grid">

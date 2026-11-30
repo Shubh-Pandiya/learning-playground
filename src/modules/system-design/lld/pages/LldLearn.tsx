@@ -88,8 +88,8 @@ export function LldLearn({ p }: { p: LldProblem }) {
   const predicts = p.guided.filter((g) => g.predict).length;
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="relative min-w-0 flex-1">
+    <div className="split-pane flex h-full min-h-0">
+      <div className="split-canvas relative min-w-0 flex-1">
         {flow ? (
           <FlowPlayer p={p} />
         ) : (

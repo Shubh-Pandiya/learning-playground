@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext,
-  KeyboardSensor,
-  PointerSensor,
   closestCorners,
   useDroppable,
-  useSensor,
-  useSensors,
   type DragEndEvent,
   type DragOverEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useDragSensors } from '@/shared/ui/useDragSensors';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, GripVertical, History, Lightbulb, Loader2, Lock, Play, RotateCcw, TriangleAlert, XCircle, Zap } from 'lucide-react';
 import { Button, Callout, CodeBlock, Tag } from '@/shared/ui';
@@ -43,7 +40,7 @@ const TRAY = 'tray';
 
 const MODES: { id: BuildMode; label: string; blurb: string }[] = [
   { id: 'worked', label: '1 · Worked example', blurb: 'The full query is assembled with the reason for every block. Drag a trap in (or a block out) to see what breaks.' },
-  { id: 'faded', label: '2 · Fill the gaps', blurb: 'Part of the query is locked in place — drag the missing blocks into the right clause.' },
+  { id: 'faded', label: '2 · Fill the gaps', blurb: 'Part of the query is locked in place — drag (or tap) the missing blocks into the right clause.' },
   { id: 'scratch', label: '3 · Build from scratch', blurb: 'Assemble the whole query. Some blocks are traps that look right but change the answer.' },
 ];
 
@@ -106,28 +103,68 @@ function misplaced(b: Block, key: string): { tone: 'bad' | 'warn'; text: string 
 
 /* ---------------------------------------------------------------- dnd bits */
 
-function BlockChip({ b, status, showWhy }: { b: Block; status?: 'ok' | 'bad' | 'warn' | 'trap'; showWhy?: boolean }) {
+interface MoveTarget {
+  key: string;
+  label: string;
+}
+
+/** Tap a chip to open its "move to" row: a touch/click alternative to dragging. */
+function BlockChip({
+  b,
+  status,
+  showWhy,
+  picked,
+  onPick,
+  targets,
+  onMoveTo,
+}: {
+  b: Block;
+  status?: 'ok' | 'bad' | 'warn' | 'trap';
+  showWhy?: boolean;
+  picked?: boolean;
+  onPick?: () => void;
+  targets?: MoveTarget[];
+  onMoveTo?: (key: string) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: b.id, disabled: b.locked });
   return (
-    <div
-      ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      {...attributes}
-      {...listeners}
-      className={cn(
-        'group flex items-start gap-1.5 rounded-md border bg-surface px-2 py-1.5 font-mono text-[12px] leading-snug shadow-sm',
-        b.locked ? 'cursor-default border-line bg-sunken/70 text-muted' : 'cursor-grab border-line hover:border-accent/50 active:cursor-grabbing',
-        status === 'ok' && 'border-ok/60 bg-ok/[0.06]',
-        (status === 'bad' || status === 'trap') && 'border-bad/70 bg-bad/[0.06]',
-        status === 'warn' && 'border-warn/70 bg-warn/[0.06]',
-        isDragging && 'z-10 opacity-60 shadow-lift',
-      )}
-    >
-      {b.locked ? <Lock className="mt-0.5 h-3 w-3 shrink-0 text-faint" /> : <GripVertical className="mt-0.5 h-3.5 w-3.5 shrink-0 text-faint group-hover:text-muted" />}
-      <div className="min-w-0">
-        <div className="whitespace-pre-wrap break-words text-ink">{b.sql}</div>
-        {showWhy && <div className="mt-0.5 font-sans text-[11px] leading-snug text-muted">{b.why}</div>}
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn(isDragging && 'relative z-10')}>
+      <div
+        onClick={b.locked ? undefined : onPick}
+        aria-expanded={b.locked ? undefined : !!picked}
+        {...attributes}
+        {...listeners}
+        className={cn(
+          'group flex items-start gap-1.5 rounded-md border bg-surface px-2 py-1.5 font-mono text-[12px] leading-snug shadow-sm',
+          b.locked ? 'cursor-default border-line bg-sunken/70 text-muted' : 'cursor-grab border-line hover:border-accent/50 active:cursor-grabbing',
+          status === 'ok' && 'border-ok/60 bg-ok/[0.06]',
+          (status === 'bad' || status === 'trap') && 'border-bad/70 bg-bad/[0.06]',
+          status === 'warn' && 'border-warn/70 bg-warn/[0.06]',
+          picked && 'ring-2 ring-accent/60',
+          isDragging && 'opacity-60 shadow-lift',
+        )}
+      >
+        {b.locked ? <Lock className="mt-0.5 h-3 w-3 shrink-0 text-faint" /> : <GripVertical className="mt-0.5 h-3.5 w-3.5 shrink-0 text-faint group-hover:text-muted" />}
+        <div className="min-w-0">
+          <div className="whitespace-pre-wrap break-words text-ink">{b.sql}</div>
+          {showWhy && <div className="mt-0.5 font-sans text-[11px] leading-snug text-muted">{b.why}</div>}
+        </div>
       </div>
+      {picked && targets && onMoveTo && (
+        <div className="mt-1 flex flex-wrap items-center gap-1 rounded-md bg-sunken/70 p-1.5" role="group" aria-label={`Move ${b.sql} to`}>
+          <span className="font-mono text-[10px] text-faint">move to</span>
+          {targets.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => onMoveTo(t.key)}
+              className="min-h-8 rounded border border-line bg-surface px-2 font-mono text-[11px] text-ink hover:border-accent/60"
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -255,7 +292,8 @@ export function QueryBuilder({ concept }: { concept: Concept }) {
   }, [sql]);
 
   /* ---- dnd */
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useDragSensors();
+  const [picked, setPicked] = useState<string | null>(null);
   const find = (id: string): string | null => {
     if (id in c) return id;
     return Object.keys(c).find((k) => c[k].includes(id)) ?? null;
@@ -281,7 +319,29 @@ export function QueryBuilder({ concept }: { concept: Concept }) {
     if (m) return setFeedback({ tone: m.tone, title: m.tone === 'bad' ? 'Not in this clause' : 'Works, but costs more', text: m.text });
     setFeedback(mode === 'scratch' ? null : { tone: 'ok', title: 'Fits here', text: b.why });
   };
+  const slotLabel = (k: string) => (k === TRAY ? 'tray' : `${k.startsWith(MAIN) ? '' : `${k.split(':')[0]} · `}${SLOT_LABEL[k.split(':')[1] as SlotId]}`);
+  const targetsFor = (id: string): MoveTarget[] => {
+    const from = find(id);
+    return Object.keys(c)
+      .filter((k) => k !== from && k !== TRAY)
+      .map((k) => ({ key: k, label: slotLabel(k) }))
+      .concat(from === TRAY ? [] : [{ key: TRAY, label: '↩ tray' }]);
+  };
+  const moveTo = (id: string, to: string) => {
+    const from = find(id);
+    setPicked(null);
+    if (!from || from === to) return;
+    setC((p) => ({ ...p, [from]: p[from].filter((x) => x !== id), [to]: [...(p[to] ?? []), id] }));
+    afterDrop(id, from, to);
+  };
+  const chipProps = (id: string) => ({
+    picked: picked === id,
+    onPick: () => setPicked((cur) => (cur === id ? null : id)),
+    targets: picked === id ? targetsFor(id) : undefined,
+    onMoveTo: (to: string) => moveTo(id, to),
+  });
   const onDragStart = ({ active }: DragStartEvent) => {
+    setPicked(null);
     dragFrom.current = find(String(active.id));
     setDragging(true);
   };
@@ -401,7 +461,7 @@ export function QueryBuilder({ concept }: { concept: Concept }) {
                         <SortableContext id={key} items={ids} strategy={verticalListSortingStrategy}>
                           <Drop id={key} className="min-h-[36px] space-y-1 rounded-md border border-dashed border-line p-1 transition-colors">
                             {ids.map((id) => (
-                              <BlockChip key={id} b={blocks[id]} status={marks(id, key)} showWhy={mode === 'worked' && !blocks[id].trap} />
+                              <BlockChip key={id} b={blocks[id]} status={marks(id, key)} showWhy={mode === 'worked' && !blocks[id].trap} {...chipProps(id)} />
                             ))}
                             {ids.length === 0 && <div className="px-2 py-1 text-[11px] italic text-faint">drop here</div>}
                           </Drop>
@@ -422,7 +482,7 @@ export function QueryBuilder({ concept }: { concept: Concept }) {
               <SortableContext id={TRAY} items={c[TRAY]} strategy={verticalListSortingStrategy}>
                 <Drop id={TRAY} className="min-h-[60px] space-y-1 rounded-md border border-dashed border-transparent p-0.5">
                   {c[TRAY].map((id) => (
-                    <BlockChip key={id} b={blocks[id]} />
+                    <BlockChip key={id} b={blocks[id]} {...chipProps(id)} />
                   ))}
                   {c[TRAY].length === 0 && <div className="py-3 text-center text-[11px] italic text-faint">tray empty</div>}
                 </Drop>

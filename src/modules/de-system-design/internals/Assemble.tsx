@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { closestCenter, DndContext, type DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Check, GripVertical, Shuffle, X } from 'lucide-react';
+import { useDragSensors } from '@/shared/ui/useDragSensors';
+import { Check, ChevronDown, ChevronUp, GripVertical, Shuffle, X } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button } from '@/shared/ui';
 import { Rich } from '../ui/Rich';
@@ -21,7 +22,7 @@ function shuffle(ids: string[], seed: number): string[] {
   return a;
 }
 
-function Item({ part, state, index }: { part: InternalPart; state?: 'right' | 'wrong'; index: number }) {
+function Item({ part, state, index, count, onMove }: { part: InternalPart; state?: 'right' | 'wrong'; index: number; count: number; onMove: (to: number) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: part.id });
   return (
     <li
@@ -32,7 +33,7 @@ function Item({ part, state, index }: { part: InternalPart; state?: 'right' | 'w
         isDragging ? 'z-10 border-accent shadow-lift' : state === 'right' ? 'border-ok/60 bg-ok/[0.06]' : state === 'wrong' ? 'border-bad/60 bg-bad/[0.06]' : 'border-line',
       )}
     >
-      <button {...attributes} {...listeners} className="cursor-grab touch-none text-faint hover:text-ink active:cursor-grabbing" aria-label={`Drag ${part.name}`}>
+      <button {...attributes} {...listeners} className="-m-1 cursor-grab touch-none p-1.5 text-faint hover:text-ink active:cursor-grabbing" aria-label={`Drag ${part.name}`}>
         <GripVertical size={15} />
       </button>
       <span className="w-5 font-mono text-[10.5px] text-faint">{index + 1}.</span>
@@ -42,6 +43,14 @@ function Item({ part, state, index }: { part: InternalPart; state?: 'right' | 'w
       </div>
       {state === 'right' && <Check size={15} className="text-ok" />}
       {state === 'wrong' && <X size={15} className="text-bad" />}
+      <div className="flex shrink-0 flex-col">
+        <button type="button" onClick={() => onMove(index - 1)} disabled={index === 0} className="rounded p-1.5 text-faint hover:bg-ink/5 hover:text-ink disabled:opacity-30" aria-label={`Move ${part.name} up`}>
+          <ChevronUp size={14} />
+        </button>
+        <button type="button" onClick={() => onMove(index + 1)} disabled={index === count - 1} className="rounded p-1.5 text-faint hover:bg-ink/5 hover:text-ink disabled:opacity-30" aria-label={`Move ${part.name} down`}>
+          <ChevronDown size={14} />
+        </button>
+      </div>
     </li>
   );
 }
@@ -53,7 +62,7 @@ export function Assemble({ data, onSolved }: { data: Internals; onSolved?: () =>
   const [order, setOrder] = useState(() => shuffle(ids, 0));
   const [checked, setChecked] = useState(false);
   const [tries, setTries] = useState(0);
-  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useDragSensors();
   const byId = new Map(data.parts.map((p) => [p.id, p]));
   const right = order.filter((id, i) => id === ids[i]).length;
   const solved = checked && right === ids.length;
@@ -67,13 +76,23 @@ export function Assemble({ data, onSolved }: { data: Internals; onSolved?: () =>
   return (
     <div className="space-y-3">
       <p className="text-[12.5px] text-muted">
-        Rebuild it from memory: drag the parts into the order a record (or a query) passes through them. Generating the structure yourself sticks far better than re-reading it.
+        Rebuild it from memory: drag the parts (or use the arrows) into the order a record (or a query) passes through them. Generating the structure yourself sticks far better than re-reading it.
       </p>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={order} strategy={verticalListSortingStrategy}>
           <ol className="space-y-1.5">
             {order.map((id, i) => (
-              <Item key={id} part={byId.get(id)!} index={i} state={checked ? (id === ids[i] ? 'right' : 'wrong') : undefined} />
+              <Item
+                key={id}
+                part={byId.get(id)!}
+                index={i}
+                count={order.length}
+                onMove={(to) => {
+                  setOrder((o) => arrayMove(o, i, to));
+                  setChecked(false);
+                }}
+                state={checked ? (id === ids[i] ? 'right' : 'wrong') : undefined}
+              />
             ))}
           </ol>
         </SortableContext>

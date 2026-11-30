@@ -182,7 +182,7 @@ export function LldApproach({ p }: { p: LldProblem }) {
   const stage = STAGES[st];
   const f = x.framework;
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       <nav className="hidden w-[210px] shrink-0 overflow-y-auto border-r border-line bg-paper p-2 md:block">
         <p className="eyebrow mb-2 px-1">Interview framework</p>
         {STAGES.map((s, i) => (

@@ -24,9 +24,12 @@ export interface InspectorProps {
   editable: boolean;
   onClose: () => void;
   onRemove: () => void;
+  /** Other tables + the drop handler, for a tap/select alternative to dragging columns. */
+  tables?: DTable[];
+  onAddColumn?: (to: string, attr: string, from: string | undefined, copy: boolean) => void;
 }
 
-export function Inspector({ sc, table, impact, verdict, editable, onClose, onRemove }: InspectorProps) {
+export function Inspector({ sc, table, impact, verdict, editable, onClose, onRemove, tables, onAddColumn }: InspectorProps) {
   const info = impact.tables[table.id];
   const note = sc.notes[table.tpl];
   const name = (a: string) => sc.attrs.find((x) => x.id === a)?.name ?? a;
@@ -72,6 +75,8 @@ export function Inspector({ sc, table, impact, verdict, editable, onClose, onRem
             )}
           </Callout>
         )}
+
+        {editable && tables && onAddColumn && <AddColumn sc={sc} table={table} tables={tables} onAdd={onAddColumn} />}
 
         {info && (
           <div className="grid grid-cols-3 gap-1.5">
@@ -177,4 +182,68 @@ export function Inspector({ sc, table, impact, verdict, editable, onClose, onRem
 function modelGrain(sc: Scenario, pk: string[]): string {
   const label = modelOf(sc).grainLabel(pk);
   return label ? `${label.replace(/(ie)?s$/, (_, ie) => (ie ? 'y' : ''))}` : pk.map((a) => sc.attrs.find((x) => x.id === a)?.name ?? a).join(' + ');
+}
+
+/** Touch-friendly way to do what dragging attributes/columns onto a table does. */
+function AddColumn({ sc, table, tables, onAdd }: { sc: Scenario; table: DTable; tables: DTable[]; onAdd: NonNullable<InspectorProps['onAddColumn']> }) {
+  const has = new Set(table.columns.map((c) => c.attr));
+  const label = (a: string) => sc.attrs.find((x) => x.id === a)?.name ?? a;
+  const placed = new Set(tables.flatMap((t) => t.columns.map((c) => c.attr)));
+  const fresh = sc.attrs.filter((a) => !has.has(a.id) && !placed.has(a.id));
+  const others = tables.filter((t) => t.id !== table.id);
+  const pick = (v: string) => {
+    if (!v) return;
+    const [kind, attr, from] = v.split('|');
+    onAdd(table.id, attr, from || undefined, kind === 'copy');
+  };
+  if (!fresh.length && !others.some((t) => t.columns.some((c) => !has.has(c.attr)))) return null;
+  return (
+    <section>
+      <label className="eyebrow mb-1 block" htmlFor={`add-col-${table.id}`}>
+        Add a column
+      </label>
+      <select
+        id={`add-col-${table.id}`}
+        value=""
+        onChange={(e) => pick(e.target.value)}
+        className="h-10 w-full rounded-lg border border-line bg-surface px-2 font-mono text-[12px] text-ink focus:border-accent focus:outline-none"
+      >
+        <option value="">Choose an attribute or column…</option>
+        {fresh.length > 0 && (
+          <optgroup label="Unplaced attributes">
+            {fresh.map((a) => (
+              <option key={a.id} value={`add|${a.id}|`}>
+                {label(a.id)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {others.map((t) => {
+          const cols = t.columns.filter((c) => !has.has(c.attr));
+          if (!cols.length) return null;
+          return (
+            <optgroup key={t.id} label={`From ${t.name}`}>
+              {cols.flatMap((c) =>
+                c.pk
+                  ? [
+                      <option key={`k${c.attr}`} value={`copy|${c.attr}|${t.id}`}>
+                        {label(c.attr)} (copy key → foreign key)
+                      </option>,
+                    ]
+                  : [
+                      <option key={`m${c.attr}`} value={`move|${c.attr}|${t.id}`}>
+                        {label(c.attr)} (move here)
+                      </option>,
+                      <option key={`c${c.attr}`} value={`copy|${c.attr}|${t.id}`}>
+                        {label(c.attr)} (copy here)
+                      </option>,
+                    ],
+              )}
+            </optgroup>
+          );
+        })}
+      </select>
+      <p className="mt-1 text-[11px] leading-snug text-faint">Same as dragging onto the table: handy on touch screens.</p>
+    </section>
+  );
 }

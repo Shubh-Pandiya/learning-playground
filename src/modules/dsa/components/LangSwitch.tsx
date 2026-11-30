@@ -49,7 +49,7 @@ export function LangPicker() {
         aria-labelledby="lang-picker-title"
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-3xl rounded-2xl border border-line bg-paper p-6 shadow-paper"
+        className="max-h-[calc(100svh-2rem)] w-full max-w-3xl overflow-y-auto rounded-2xl border border-line bg-paper p-4 shadow-paper sm:p-6"
       >
         <div className="eyebrow flex items-center gap-2">
           <Code2 className="h-3.5 w-3.5" /> one-time setup

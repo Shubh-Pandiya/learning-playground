@@ -37,7 +37,7 @@ function Reporter() {
 export default function KafkaModule() {
   const loc = useLocation();
   return (
-    <div className="h-[calc(100vh-var(--header-h))] min-h-[560px]">
+    <div className="app-fill">
       <Reporter />
       <Boundary key={loc.pathname}>
         <Routes>

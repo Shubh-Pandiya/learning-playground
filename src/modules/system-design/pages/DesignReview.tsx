@@ -99,7 +99,7 @@ function ReviewDrill({ c }: { c: ReviewCase }) {
   };
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       <aside className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
         <BackToPractice />
         <div className="eyebrow mt-3">Design review · {c.level}</div>
@@ -166,7 +166,7 @@ function ReviewDrill({ c }: { c: ReviewCase }) {
         </div>
       </aside>
 
-      <main className="relative min-w-0 flex-1">
+      <main className="split-canvas relative min-w-0 flex-1">
         <Canvas
           graph={graph}
           sim={sim}

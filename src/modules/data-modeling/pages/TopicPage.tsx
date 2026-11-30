@@ -33,7 +33,7 @@ function Header({ t, mode, children }: { t: Topic; mode: Mode; children: React.R
   const next = TOPICS[idx + 1];
   const go = (x: Topic) => topicPath(x, x.kind === 'lab' ? 'lab' : mode === 'lab' ? 'learn' : mode);
   return (
-    <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-paper px-3">
+    <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-paper px-3 py-1.5 lg:h-12 lg:flex-nowrap lg:py-0">
       <Link to="/data-modeling" className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-faint hover:text-ink">
         <ArrowLeft size={13} /> Topics
       </Link>
@@ -53,12 +53,12 @@ function Header({ t, mode, children }: { t: Topic; mode: Mode; children: React.R
           </Link>
         )}
       </div>
-      <nav className="ml-auto flex rounded-lg border border-line bg-surface p-0.5">{children}</nav>
+      <nav className="ml-auto flex max-w-full overflow-x-auto rounded-lg border border-line bg-surface p-0.5">{children}</nav>
     </div>
   );
 }
 
-const tabCls = (on: boolean) => cn('flex items-center gap-1.5 rounded-md px-3 py-1 font-mono text-[12px] transition', on ? 'bg-ink text-paper' : 'text-muted hover:text-ink');
+const tabCls = (on: boolean) => cn('flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 font-mono text-[12px] transition lg:py-1', on ? 'bg-ink text-paper' : 'text-muted hover:text-ink');
 
 function LabPage({ t }: { t: LabTopic }) {
   const [view, setView] = useState<'lab' | 'brief'>('lab');

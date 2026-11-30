@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DndContext, KeyboardSensor, PointerSensor, closestCorners, useDroppable, useSensor, useSensors, type DragEndEvent, type DragOverEvent } from '@dnd-kit/core';
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { DndContext, closestCorners, useDroppable, type DragEndEvent, type DragOverEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useDragSensors } from '@/shared/ui/useDragSensors';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Ban, ChevronDown, ChevronUp, GripVertical, Lightbulb, ListOrdered, Play, RotateCcw, Trash2, Undo2 } from 'lucide-react';
 import { cn } from '@/shared/cn';
@@ -87,7 +88,7 @@ export function MigrationPart({
     onChange(describeSim(scn, sim, null));
   };
 
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useDragSensors();
   const find = (id: string): Box | null => {
     if (id === 'pool' || id === 'plan' || id === 'bin') return id;
     return (['pool', 'plan', 'bin'] as Box[]).find((b) => board[b].includes(id)) ?? null;

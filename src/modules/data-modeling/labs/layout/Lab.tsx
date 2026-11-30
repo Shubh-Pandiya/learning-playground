@@ -162,7 +162,7 @@ export default function LayoutLab({ topic }: { topic: LabTopic }) {
   const done = topic.exercises.filter((e) => exercises?.[e.id]).length;
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       {/* ───────── left: walkthrough / notes ───────── */}
       <aside className="flex w-[400px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="flex border-b border-line">
@@ -573,7 +573,7 @@ function JoinViz({ bucketed, shuffleGB }: { bucketed: boolean; shuffleGB: number
         <span className="font-mono text-[12px] font-semibold text-ink">{bucketed ? 'Bucket join: bucket i ⋈ bucket i, no exchange' : `Shuffle join: ${fmtSize(shuffleGB)} re-partitioned by user_id over the network`}</span>
       </div>
       <div className="flex items-center gap-3">
-        <svg viewBox={`0 0 ${W} ${H}`} className="h-[120px] w-[520px] shrink-0">
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto max-h-[120px] w-full max-w-[520px] shrink">
           {lines.map(([a, b], k) => (
             <motion.line
               key={`${bucketed}-${k}`}

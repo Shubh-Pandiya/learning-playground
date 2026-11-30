@@ -74,7 +74,7 @@ export function ChaosBar({ graph, wl, onResult, onHighlight }: ChaosBarProps) {
         Chaos
       </Button>
       {open && (
-        <div className="absolute bottom-9 left-0 z-20 w-[340px] rounded-xl border border-line bg-surface p-3 shadow-paper">
+        <div className="absolute bottom-9 left-0 z-20 w-[min(340px,calc(100vw-1.5rem))] rounded-xl border border-line bg-surface p-3 shadow-paper">
           <div className="mb-2 flex items-center justify-between">
             <span className="eyebrow">Data chaos · predict first</span>
             <button aria-label="Close chaos" onClick={close} className="text-faint hover:text-ink">

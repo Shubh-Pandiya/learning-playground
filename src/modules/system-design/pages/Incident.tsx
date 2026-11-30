@@ -61,7 +61,7 @@ function IncidentDrill({ c }: { c: IncidentCase }) {
   };
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       <aside className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
         <BackToPractice />
         <div className={cn('mt-3 rounded-xl border p-3', c.severity === 'SEV1' ? 'border-bad/50 bg-bad/[0.07]' : 'border-warn/50 bg-warn/[0.07]')}>
@@ -105,7 +105,7 @@ function IncidentDrill({ c }: { c: IncidentCase }) {
         </div>
       </aside>
 
-      <main className="relative min-w-0 flex-1">
+      <main className="split-canvas relative min-w-0 flex-1">
         <Canvas
           graph={graph}
           sim={sim}

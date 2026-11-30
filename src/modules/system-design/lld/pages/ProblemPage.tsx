@@ -57,7 +57,7 @@ export function ProblemPage() {
             </Link>
           )}
         </div>
-        <div className="flex rounded-lg border border-line bg-sunken/60 p-0.5">
+        <div className="flex max-w-full overflow-x-auto rounded-lg border border-line bg-sunken/60 p-0.5">
           {MODES.map(({ id: mid, label, icon: Icon, title }) => (
             <Link
               key={mid}

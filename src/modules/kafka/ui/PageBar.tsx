@@ -4,7 +4,7 @@ import { ArrowLeft } from 'lucide-react';
 
 export function PageBar({ back = '/kafka', backLabel = 'Kafka', eyebrow, title, children }: { back?: string; backLabel?: string; eyebrow?: string; title: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-paper px-4">
+    <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-paper px-3 py-1.5 sm:px-4 lg:h-12 lg:flex-nowrap lg:py-0">
       <Link to={back} className="flex items-center gap-1 text-[12px] text-muted hover:text-ink">
         <ArrowLeft size={14} /> {backLabel}
       </Link>
@@ -13,7 +13,7 @@ export function PageBar({ back = '/kafka', backLabel = 'Kafka', eyebrow, title, 
         {eyebrow && <div className="eyebrow leading-none">{eyebrow}</div>}
         <div className="truncate font-mono text-[13.5px] font-semibold leading-tight">{title}</div>
       </div>
-      <div className="ml-auto flex items-center gap-2">{children}</div>
+      <div className="ml-auto flex max-w-full flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }

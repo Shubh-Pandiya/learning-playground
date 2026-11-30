@@ -24,7 +24,7 @@ export function SolidPage() {
       title={`${p.letter}: ${p.name}`}
       intro={<Rich text={p.oneLiner} />}
       right={
-        <div className="flex rounded-lg border border-line bg-sunken/60 p-0.5">
+        <div className="flex max-w-full overflow-x-auto rounded-lg border border-line bg-sunken/60 p-0.5">
           {SOLID.map((s) => (
             <Link key={s.id} to={`/system-design/lld/solid/${s.id}`} title={s.name} className={cn('relative grid h-8 w-9 place-items-center rounded-md font-mono text-[14px] font-semibold transition', s.id === p.id ? 'bg-surface text-accent shadow-sm' : 'text-muted hover:text-ink')}>
               {s.letter}

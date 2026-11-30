@@ -12,7 +12,7 @@ import { analyzeNF, laneKind, lanesFor, NF_LABEL, showVal, type FD, type NF, typ
 
 export function Shell({ header, footer, left, center }: { header: ReactNode; footer: ReactNode; left: ReactNode; center: ReactNode }) {
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       <aside className="flex w-[390px] shrink-0 flex-col border-r border-line bg-paper">
         {header}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">{left}</div>

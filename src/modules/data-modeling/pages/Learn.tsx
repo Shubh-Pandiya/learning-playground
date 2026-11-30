@@ -108,7 +108,7 @@ export function Learn({ topic }: { topic: CanvasTopic }) {
   const predTotal = Object.keys(predictions).length;
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       <aside className="flex w-[400px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="flex border-b border-line">
           {(
@@ -214,7 +214,7 @@ export function Learn({ topic }: { topic: CanvasTopic }) {
         )}
       </aside>
 
-      <main className="relative min-w-0 flex-1">
+      <main className="split-canvas relative min-w-0 flex-1">
         <Canvas
           sc={sc}
           schema={schema}

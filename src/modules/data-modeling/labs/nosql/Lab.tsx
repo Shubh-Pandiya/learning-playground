@@ -22,12 +22,12 @@ export default function NosqlLab({ topic }: { topic: LabTopic }) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 items-center gap-1 border-b border-line bg-paper px-3 py-1.5">
+      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-paper px-3 py-1.5">
         {TABS.map((t, i) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
-            className={cn('flex items-center gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors', tab === t.id ? 'border-accent/50 bg-accent/[0.08]' : 'border-transparent hover:bg-surface')}
+            className={cn('flex shrink-0 items-center gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors', tab === t.id ? 'border-accent/50 bg-accent/[0.08]' : 'border-transparent hover:bg-surface')}
           >
             <span className={cn('font-mono text-[11px]', tab === t.id ? 'text-accent' : 'text-faint')}>{i + 1}</span>
             <span>
@@ -39,7 +39,7 @@ export default function NosqlLab({ topic }: { topic: LabTopic }) {
             </span>
           </button>
         ))}
-        <div className="ml-auto flex items-center gap-2 font-mono text-[11px] text-muted">
+        <div className="ml-auto flex shrink-0 items-center gap-2 pl-2 font-mono text-[11px] text-muted">
           <span className="hidden lg:inline">access patterns first → keys second</span>
           <span className={cn('rounded-md border px-2 py-0.5', n === total ? 'border-ok/50 bg-ok/10 text-ok' : 'border-line bg-surface')}>
             {n}/{total} exercises

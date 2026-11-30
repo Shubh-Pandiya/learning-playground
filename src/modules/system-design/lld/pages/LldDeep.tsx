@@ -28,7 +28,7 @@ export function LldDeep({ p }: { p: LldProblem }) {
   const go = (id: string) => document.getElementById(`lld-deep-${id}`)?.scrollIntoView({ behavior: 'smooth' });
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       <UmlMarkers />
       <aside className="hidden w-[210px] shrink-0 border-r border-line bg-paper p-3 md:block">
         <div className="eyebrow mb-1.5">On this page</div>

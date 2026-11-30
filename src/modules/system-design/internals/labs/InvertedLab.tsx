@@ -202,7 +202,7 @@ export default function InvertedLab() {
           <div className="space-y-1">
             {DOCS.map((text, i) =>
               idx.some((d) => d.doc === i) ? null : (
-                <div key={i} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(i))} onDoubleClick={() => add(i)} title="Drag (or double-click) to index" className="flex cursor-grab items-center gap-1.5 rounded-md border border-line bg-paper px-1.5 py-1 text-[12px] active:cursor-grabbing">
+                <div key={i} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(i))} onClick={() => add(i)} title="Drag (or tap) to index" className="flex cursor-grab items-center gap-1.5 rounded-md border border-line bg-paper px-1.5 py-1 text-[12px] active:cursor-grabbing">
                   <GripVertical size={12} className="text-faint" />
                   <span className="font-mono text-[10.5px] text-accent">d{i + 1}</span>
                   {text}

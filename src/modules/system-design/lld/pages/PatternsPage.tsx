@@ -109,7 +109,7 @@ export function PatternDetail() {
       right={<Link to="/system-design/lld/patterns" className="flex items-center gap-1 font-mono text-[12px] text-faint hover:text-ink"><ArrowLeft size={13} /> all patterns</Link>}
     >
       <div id="lld-pattern-top" className="sticky top-0 z-10 -mx-2 mb-4 flex flex-wrap items-center gap-2 bg-paper/95 px-2 py-1.5 backdrop-blur">
-        <div className="flex rounded-lg border border-line bg-sunken/60 p-0.5">
+        <div className="flex max-w-full overflow-x-auto rounded-lg border border-line bg-sunken/60 p-0.5">
           {tabs.map(({ id: tid, label, icon: Icon }, k) => (
             <button key={tid} onClick={() => go(tid)} className={cn('flex items-center gap-1 rounded-md px-2.5 py-1 font-mono text-[11.5px] transition', tid === tab ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>
               <span className="text-[10px] text-faint">{k + 1}</span> <Icon size={12} /> {label}

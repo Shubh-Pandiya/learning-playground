@@ -34,7 +34,7 @@ export function PatternPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-paper px-3">
+      <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-paper px-3 py-1.5 lg:h-12 lg:flex-nowrap lg:py-0">
         <Link to="/de-system-design" className="flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-faint hover:text-ink">
           <ArrowLeft size={13} /> Patterns
         </Link>
@@ -54,14 +54,14 @@ export function PatternPage() {
             </Link>
           )}
         </div>
-        <nav className="ml-auto flex rounded-lg border border-line bg-surface p-0.5">
+        <nav className="ml-auto flex max-w-full overflow-x-auto rounded-lg border border-line bg-surface p-0.5">
           {MODES.map(({ m, label, icon: Icon, hint }) => (
             <NavLink
               key={m}
               to={`/de-system-design/p/${p.id}/${m}`}
               title={hint}
               className={cn(
-                'flex items-center gap-1.5 rounded-md px-3 py-1 font-mono text-[12px] transition',
+                'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 font-mono text-[12px] transition lg:py-1',
                 mode === m ? 'bg-ink text-paper' : 'text-muted hover:text-ink',
               )}
             >

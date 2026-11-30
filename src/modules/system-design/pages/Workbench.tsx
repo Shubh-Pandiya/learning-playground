@@ -164,7 +164,7 @@ export function Workbench({ pattern, mode }: { pattern: Pattern; mode: 'build' |
   const wl = s.workload;
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       {/* left: scenario + palette */}
       <aside className="flex w-[268px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
         <div className="eyebrow">{mode === 'build' ? 'Scenario' : 'Transfer challenge · new domain'}</div>
@@ -190,7 +190,7 @@ export function Workbench({ pattern, mode }: { pattern: Pattern; mode: 'build' |
       </aside>
 
       {/* center: canvas */}
-      <main className="relative min-w-0 flex-1">
+      <main className="split-canvas relative min-w-0 flex-1">
         <Canvas
           graph={graph}
           sim={ev.sim}

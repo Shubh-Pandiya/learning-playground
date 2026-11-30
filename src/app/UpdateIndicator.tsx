@@ -43,7 +43,7 @@ function UpdateIndicatorInner() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             role="status"
-            className="fixed bottom-5 right-5 z-50 w-[340px] rounded-lg border border-line bg-surface p-4 shadow-lift"
+            className="fixed bottom-3 left-3 right-3 z-50 sm:bottom-5 sm:left-auto sm:right-5 sm:w-[340px] rounded-lg border border-line bg-surface p-4 shadow-lift"
           >
             <div className="flex items-start gap-3">
               <ArrowDownCircle size={18} className="mt-0.5 shrink-0 text-ok" />

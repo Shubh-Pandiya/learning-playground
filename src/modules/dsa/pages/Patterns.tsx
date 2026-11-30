@@ -216,8 +216,8 @@ export function PatternDetail() {
           <h2 className="mb-2 text-lg font-semibold text-ink">Unseen variants (transfer practice)</h2>
           <div className="flex flex-wrap gap-2">
             {vs.map((v) => (
-              <Link key={v.id} to={`/dsa/transfer?variant=${v.id}`}>
-                <Tag tone="violet" variant="outline" className="hover:opacity-80">
+              <Link key={v.id} to={`/dsa/transfer?variant=${v.id}`} className="max-w-full">
+                <Tag tone="violet" variant="outline" className="!h-auto min-h-5 max-w-full !whitespace-normal py-0.5 hover:opacity-80">
                   {v.title}
                 </Tag>
               </Link>

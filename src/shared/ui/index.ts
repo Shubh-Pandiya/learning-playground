@@ -11,3 +11,4 @@ export { SidePanel, type SidePanelProps } from './SidePanel';
 export { Callout, type CalloutProps, type CalloutTone } from './Callout';
 export { CodeBlock, type CodeBlockProps } from './CodeBlock';
 export { ThemeToggle } from './ThemeToggle';
+export { useDragSensors } from './useDragSensors';

@@ -215,7 +215,7 @@ export default function TenancyLab({ topic }: { topic: LabTopic }) {
   const sIdx = Math.max(0, shareOpts.findIndex((x) => x >= inputs.share - 1e-9));
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       {/* ───────── left ───────── */}
       <aside className="flex w-[400px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="flex border-b border-line">

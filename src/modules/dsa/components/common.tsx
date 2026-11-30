@@ -89,7 +89,7 @@ export function PageHeader({ eyebrow, title, children, actions }: { eyebrow?: st
         <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
         {children && <div className="mt-2 text-sm leading-relaxed text-muted">{children}</div>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

@@ -1,14 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import { closestCenter, DndContext, type DragEndEvent } from '@dnd-kit/core';
+import { arrayMove, rectSortingStrategy, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { AlertTriangle, CheckCircle2, GripVertical, Plus, ShieldAlert, X } from 'lucide-react';
+import { useDragSensors } from '@/shared/ui/useDragSensors';
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, GripVertical, Plus, ShieldAlert, X } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button } from '@/shared/ui';
 import { act, advance, CLASSES, DEFAULT_RATES, evaluate, FILTERS, REFERENCE, type C, type CacheScope, type F, type Outcome, type Proven } from './gatewayModel';
 import { LabFrame, rng, Seg, Slider, Stat, useTicker } from './kit';
 
-function Chip({ f, onRemove, rejected }: { f: F; onRemove: () => void; rejected?: number }) {
+function Chip({ f, onRemove, onMove, rejected }: { f: F; onRemove: () => void; onMove?: (dir: -1 | 1) => void; rejected?: number }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: f });
   return (
     <div
@@ -17,11 +18,21 @@ function Chip({ f, onRemove, rejected }: { f: F; onRemove: () => void; rejected?
       className={cn('flex items-center gap-1 rounded-md border bg-surface px-1.5 py-1', isDragging ? 'z-10 border-accent shadow-lift' : 'border-line', f === 'router' && 'border-accent/50')}
       title={FILTERS[f].what}
     >
-      <button {...attributes} {...listeners} className="cursor-grab text-faint active:cursor-grabbing" aria-label={`drag ${FILTERS[f].name}`}>
+      <button {...attributes} {...listeners} className="-m-1 cursor-grab touch-none p-1 text-faint active:cursor-grabbing" aria-label={`drag ${FILTERS[f].name}`}>
         <GripVertical size={12} />
       </button>
       <span className="font-mono text-[11px] font-semibold">{FILTERS[f].name}</span>
       {rejected ? <span className="rounded bg-bad/10 px-1 font-mono text-[9.5px] text-bad">−{fmtRate(rejected)}</span> : null}
+      {onMove && (
+        <button onClick={() => onMove(-1)} className="-my-1 rounded p-1 text-faint hover:text-ink" aria-label={`move ${FILTERS[f].name} earlier`}>
+          <ChevronLeft size={12} />
+        </button>
+      )}
+      {onMove && (
+        <button onClick={() => onMove(1)} className="-my-1 rounded p-1 text-faint hover:text-ink" aria-label={`move ${FILTERS[f].name} later`}>
+          <ChevronRight size={12} />
+        </button>
+      )}
       <button onClick={onRemove} className="text-faint hover:text-bad" aria-label={`remove ${FILTERS[f].name}`}>
         <X size={11} />
       </button>
@@ -49,7 +60,7 @@ export default function GatewayLab() {
   const dots = useRef<Dot[]>([]);
   const seq = useRef(0);
   const rand = useRef(rng(7));
-  const sensors = useSensors(useSensor(PointerSensor), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useDragSensors();
   const ev = useMemo(() => evaluate(chain, rates, scope), [chain, rates, scope]);
   const palette = (Object.keys(FILTERS) as F[]).filter((f) => !chain.includes(f));
   const routerAt = chain.indexOf('router');
@@ -108,13 +119,25 @@ export default function GatewayLab() {
       controls={
         <>
           <div className="space-y-2 sm:col-span-2">
-            <div className="eyebrow">Filter chain · request flows left → right (drag to reorder)</div>
+            <div className="eyebrow">Filter chain · request flows left → right (drag or use the arrows to reorder)</div>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={chain} strategy={rectSortingStrategy}>
                 <div className="flex min-h-[34px] flex-wrap items-center gap-1.5 rounded-lg border border-dashed border-line p-1.5">
                   <span className="font-mono text-[10px] text-faint">client →</span>
                   {chain.map((f) => (
-                    <Chip key={f} f={f} rejected={ev.rejectedAt[f]} onRemove={() => setChain((c) => c.filter((x) => x !== f))} />
+                    <Chip
+                      key={f}
+                      f={f}
+                      rejected={ev.rejectedAt[f]}
+                      onRemove={() => setChain((c) => c.filter((x) => x !== f))}
+                      onMove={(d) =>
+                        setChain((c) => {
+                          const i = c.indexOf(f);
+                          const j = i + d;
+                          return j < 0 || j >= c.length ? c : arrayMove(c, i, j);
+                        })
+                      }
+                    />
                   ))}
                   <span className="font-mono text-[10px] text-faint">→ services</span>
                 </div>

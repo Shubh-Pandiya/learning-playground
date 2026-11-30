@@ -61,7 +61,7 @@ export function Palette({ sc, onCanvas, unplaced, onAdd }: PaletteProps) {
             {all ? 'unplaced only' : 'show all'}
           </button>
         </div>
-        <p className="mb-2 text-[11.5px] leading-snug text-muted">Drag an attribute onto a table to add it as a column. Drag a column between tables to move it (hold Alt to copy).</p>
+        <p className="mb-2 text-[11.5px] leading-snug text-muted">Drag an attribute onto a table to add it as a column. Drag a column between tables to move it (hold Alt to copy). On touch, select a table and use “Add a column”.</p>
         {attrs.length === 0 && <p className="rounded-lg border border-dashed border-line px-2 py-2 text-center text-[11.5px] text-faint">Every attribute is stored somewhere.</p>}
         <div className="flex flex-wrap gap-1">
           {attrs.map((a) => (

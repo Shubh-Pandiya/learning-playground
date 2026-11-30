@@ -111,7 +111,7 @@ function Detail({ kind }: { kind: ComponentKind }) {
   const inside = useSd((s) => s.inside);
   const tab = q.get('tab');
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       <aside className="hidden w-[230px] shrink-0 overflow-y-auto border-r border-line bg-paper p-3 md:block">
         <Link to="/system-design/inside" className="mb-2 inline-flex items-center gap-1 font-mono text-[12px] text-faint hover:text-ink">
           <ArrowLeft size={13} /> All components
@@ -137,7 +137,10 @@ function Detail({ kind }: { kind: ComponentKind }) {
         ))}
       </aside>
       <main className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl px-6 py-6">
+        <div className="mx-auto max-w-4xl px-4 py-5 sm:px-6 sm:py-6">
+          <Link to="/system-design/inside" className="mb-3 inline-flex min-h-9 items-center gap-1 font-mono text-[12px] text-faint hover:text-ink md:hidden">
+            <ArrowLeft size={13} /> All components
+          </Link>
           <InternalsView key={`${kind}:${tab}`} kind={kind} initialTab={tab === 'lab' ? 'lab' : undefined} />
         </div>
       </main>

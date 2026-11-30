@@ -87,7 +87,7 @@ export default function EvolutionLab({ topic }: { topic: LabTopic }) {
   const solve = useCallback((exId: string) => markExercise(topic.id, exId), [markExercise, topic.id]);
 
   return (
-    <div className="flex h-full min-h-0">
+    <div className="split-pane flex h-full min-h-0">
       {/* left: narration */}
       <aside className="flex w-[360px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="flex border-b border-line">

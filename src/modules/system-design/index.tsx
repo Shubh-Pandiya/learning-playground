@@ -88,7 +88,7 @@ class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
 export default function SystemDesignModule() {
   useSdReport();
   return (
-    <div className="flex h-[calc(100vh-var(--header-h))] min-h-[560px] flex-col">
+    <div className="flex app-fill flex-col">
       <TrackBar />
       <div className="min-h-0 flex-1">
       <Boundary>

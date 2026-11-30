@@ -104,8 +104,8 @@ function LessonContent({ lesson }: { lesson: BasicLesson }) {
     </Section>
     <Section n={6} title="Common mistakes">
       <div className="grid gap-3">{lesson.mistakes.map(([wrong, right]) => <Card key={wrong} className="grid gap-3 sm:grid-cols-2">
-        <p className="flex gap-2 text-sm"><XCircle size={16} className="mt-0.5 shrink-0 text-bad" />{wrong}</p>
-        <p className="flex gap-2 text-sm"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-ok" />{right}</p>
+        <p className="flex gap-2 text-sm"><XCircle size={16} className="mt-0.5 shrink-0 text-bad" /><span className="min-w-0 [overflow-wrap:anywhere]">{wrong}</span></p>
+        <p className="flex gap-2 text-sm"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-ok" /><span className="min-w-0 [overflow-wrap:anywhere]">{right}</span></p>
       </Card>)}</div>
     </Section>
     <Section n={7} title="Check yourself">
@@ -120,9 +120,9 @@ function LessonContent({ lesson }: { lesson: BasicLesson }) {
         return topic && <Link key={id} to={`${base}/learn/${id}`} className="text-sm text-accent underline">{topic.title}</Link>;
       })}</div>
     </Card> : null}
-    <nav className="flex justify-between gap-3" aria-label="Lesson navigation">
-      {prev ? <Link to={basicPath(prev)}><Button icon={<ArrowLeft size={14} />}>{prev.title.split(':')[0]}</Button></Link> : <span />}
-      {next && <Link to={basicPath(next)}><Button variant="primary" icon={<ArrowRight size={14} />}>Next: {next.title.split(':')[0]}</Button></Link>}
+    <nav className="flex flex-wrap justify-between gap-3" aria-label="Lesson navigation">
+      {prev ? <Link to={basicPath(prev)} className="max-w-full"><Button className="!h-auto min-h-9 max-w-full py-1.5 text-left" icon={<ArrowLeft size={14} className="shrink-0" />}>{prev.title.split(':')[0]}</Button></Link> : <span />}
+      {next && <Link to={basicPath(next)} className="ml-auto max-w-full"><Button variant="primary" className="!h-auto min-h-9 max-w-full py-1.5 text-left" icon={<ArrowRight size={14} className="shrink-0" />}>Next: {next.title.split(':')[0]}</Button></Link>}
     </nav>
   </article>;
 }
