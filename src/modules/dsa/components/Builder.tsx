@@ -1,14 +1,23 @@
-import { useMemo, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext,
+  DragOverlay,
   KeyboardSensor,
-  PointerSensor,
-  closestCorners,
+  MeasuringStrategy,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  getFirstCollision,
+  pointerWithin,
+  rectIntersection,
   useDroppable,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
+  type DragStartEvent,
+  type UniqueIdentifier,
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -19,7 +28,7 @@ import { cn } from '@/shared/cn';
 import type { Lang, Problem } from '../engine/types';
 import { parseCode } from '../engine/tracer';
 import { patternById } from '../data/patterns';
-import { useDsa, type BuildMode } from '../store';
+import { useBuildDrafts, useDsa, type BuildMode } from '../store';
 import { shuffle } from './common';
 import { isClosingLine, patternDistractors, problemCode, problemDistractors } from '../lang/code';
 
@@ -89,13 +98,30 @@ export function Builder({ problem, onRun, lang = 'python' }: { problem: Problem;
   const recordBuild = useDsa((s) => s.recordBuild);
   const recordHint = useDsa((s) => s.recordHint);
   const suggested: BuildMode = progress?.built?.faded ? 'scratch' : progress?.built?.worked ? 'faded' : 'worked';
-  const [mode, setMode] = useState<BuildMode>(suggested);
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e6));
+  const draftKey = `${problem.id}:${lang}`;
+  const saveDraft = useBuildDrafts((s) => s.saveDraft);
+  // Resume the learner's last arrangement (it survives tab switches and reloads).
+  const [init] = useState(() => {
+    const d = useBuildDrafts.getState().drafts[draftKey];
+    if (d && d.mode !== 'worked') {
+      const all = Object.keys(setup(problem, d.mode, d.seed, lang).blocks).sort().join();
+      if ([...d.solution, ...d.tray].sort().join() === all) return { mode: d.mode, seed: d.seed, c: { solution: d.solution, tray: d.tray } };
+    }
+    const seed = Math.floor(Math.random() * 1e6);
+    return { mode: suggested, seed, c: setup(problem, suggested, seed, lang).containers };
+  });
+  const [mode, setMode] = useState<BuildMode>(init.mode);
+  const [seed, setSeed] = useState(init.seed);
   const { blocks, correct } = useMemo(() => setup(problem, mode, seed, lang), [problem, mode, seed, lang]);
-  const [c, setC] = useState<Containers>(() => setup(problem, mode, seed, lang).containers);
+  const [c, setC] = useState<Containers>(init.c);
   const [marks, setMarks] = useState<Record<string, Mark>>({});
   const [fb, setFb] = useState<Feedback | null>(null);
   const [hints, setHints] = useState(0);
+  const readOnly = mode === 'worked';
+
+  useEffect(() => {
+    if (mode !== 'worked') saveDraft(draftKey, { mode, seed, solution: c.solution, tray: c.tray });
+  }, [c, mode, seed, draftKey, saveDraft]);
 
   const restart = (m: BuildMode = mode) => {
     const s = Math.floor(Math.random() * 1e6);
@@ -107,54 +133,117 @@ export function Builder({ problem, onRun, lang = 'python' }: { problem: Problem;
   };
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    // long-press to pick up on touch, so a normal swipe still scrolls the page
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const find = (id: string): keyof Containers | null => {
+  // Handlers read the latest arrangement through a ref: dnd-kit may call them between renders.
+  const cRef = useRef(c);
+  cRef.current = c;
+  const snapshot = useRef<Containers | null>(null);
+  const lastOverId = useRef<UniqueIdentifier | null>(null);
+  const movedToNewContainer = useRef(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => (movedToNewContainer.current = false));
+    return () => cancelAnimationFrame(raf);
+  }, [c]);
+
+  const findIn = (cs: Containers, id: UniqueIdentifier): keyof Containers | null => {
     if (id === 'solution' || id === 'tray') return id;
-    if (c.solution.includes(id)) return 'solution';
-    if (c.tray.includes(id)) return 'tray';
+    if (cs.solution.includes(String(id))) return 'solution';
+    if (cs.tray.includes(String(id))) return 'tray';
     return null;
+  };
+
+  /**
+   * Whatever is under the pointer wins (the two columns have different widths, so corner/centre
+   * distances pick the wrong column). Over a column, snap to its closest block.
+   */
+  const collision: CollisionDetection = useCallback((args) => {
+    const underPointer = pointerWithin(args);
+    const hits = underPointer.length ? underPointer : rectIntersection(args);
+    let overId = getFirstCollision(hits, 'id');
+    if (overId != null) {
+      if (overId === 'solution' || overId === 'tray') {
+        const items = cRef.current[overId];
+        if (items.length) {
+          const inner = closestCenter({
+            ...args,
+            droppableContainers: args.droppableContainers.filter((d) => items.includes(String(d.id))),
+          });
+          overId = inner[0]?.id ?? overId;
+        }
+      }
+      lastOverId.current = overId;
+      return [{ id: overId }];
+    }
+    // the list just changed under the pointer: keep the previous target until layout settles
+    if (movedToNewContainer.current && lastOverId.current != null) return [{ id: lastOverId.current }];
+    return [];
+  }, []);
+
+  const onDragStart = ({ active }: DragStartEvent) => {
+    snapshot.current = cRef.current;
+    lastOverId.current = null;
+    setActiveId(String(active.id));
   };
 
   const onDragOver = ({ active, over }: DragOverEvent) => {
     if (!over) return;
-    const from = find(String(active.id));
-    const to = find(String(over.id));
+    const id = String(active.id);
+    const from = findIn(cRef.current, id);
+    const to = findIn(cRef.current, over.id);
     if (!from || !to || from === to) return;
-    setC((prev) => {
-      const src = prev[from].filter((x) => x !== active.id);
-      const dst = [...prev[to]];
-      const overIdx = dst.indexOf(String(over.id));
-      dst.splice(overIdx >= 0 ? overIdx : dst.length, 0, String(active.id));
-      return { ...prev, [from]: src, [to]: dst } as Containers;
-    });
+    const dst = cRef.current[to];
+    let at = dst.length;
+    if (over.id !== to) {
+      const overIndex = dst.indexOf(String(over.id));
+      const r = active.rect.current.translated;
+      const below = r ? r.top + r.height / 2 > over.rect.top + over.rect.height / 2 : false;
+      if (overIndex >= 0) at = overIndex + (below ? 1 : 0);
+    }
+    movedToNewContainer.current = true;
+    const next = { ...cRef.current, [from]: cRef.current[from].filter((x) => x !== id), [to]: [...dst.slice(0, at), id, ...dst.slice(at)] } as Containers;
+    cRef.current = next;
+    setC(next);
     setMarks({});
   };
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over) return;
-    const from = find(String(active.id));
-    const to = find(String(over.id));
-    if (!from || from !== to) return;
-    const list = c[from];
-    const a = list.indexOf(String(active.id));
-    const b = list.indexOf(String(over.id));
-    if (a >= 0 && b >= 0 && a !== b) {
-      // locked (given) lines keep their place relative to each other
-      const next = arrayMove(list, a, b);
-      const lockedOrder = next.filter((id) => blocks[id].locked);
-      const expected = list.filter((id) => blocks[id].locked);
-      if (lockedOrder.join() !== expected.join()) return;
-      setC({ ...c, [from]: next });
-      setMarks({});
+    setActiveId(null);
+    const before = snapshot.current;
+    snapshot.current = null;
+    if (!over) {
+      // dropped outside both columns: undo whatever the hover did
+      if (before) setC(before);
+      return;
     }
+    const cur = cRef.current;
+    const from = findIn(cur, active.id);
+    const to = findIn(cur, over.id);
+    if (from && from === to) {
+      const list = cur[from];
+      const a = list.indexOf(String(active.id));
+      // dropping on the column's empty space means "put it last"
+      const b = over.id === from ? list.length - 1 : list.indexOf(String(over.id));
+      if (a >= 0 && b >= 0 && a !== b) setC({ ...cur, [from]: arrayMove(list, a, b) });
+    }
+    setMarks({});
+  };
+
+  const onDragCancel = () => {
+    setActiveId(null);
+    if (snapshot.current) setC(snapshot.current);
+    snapshot.current = null;
   };
 
   const move = (id: string) => {
-    if (mode === 'worked' || blocks[id].locked) return;
-    const from = find(id);
+    if (readOnly || blocks[id].locked) return;
+    const from = findIn(c, id);
     if (!from) return;
     const to = from === 'solution' ? 'tray' : 'solution';
     setC({ ...c, [from]: c[from].filter((x) => x !== id), [to]: [...c[to], id] } as Containers);
@@ -254,7 +343,15 @@ export function Builder({ problem, onRun, lang = 'python' }: { problem: Problem;
         <span className="ml-auto text-xs text-muted">{modeInfo.blurb}</span>
       </div>
 
-      <DndContext sensors={sensors} collisionDetection={closestCorners} onDragOver={onDragOver} onDragEnd={onDragEnd}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collision}
+        measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+        onDragStart={onDragStart}
+        onDragOver={onDragOver}
+        onDragEnd={onDragEnd}
+        onDragCancel={onDragCancel}
+      >
         <div className={cn('grid gap-4', mode !== 'worked' && 'lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
           <Column
             id="solution"
@@ -265,6 +362,7 @@ export function Builder({ problem, onRun, lang = 'python' }: { problem: Problem;
             marks={marks}
             onClick={move}
             explain={mode === 'worked' ? problem.explain : undefined}
+            readOnly={readOnly}
             numbered
           />
           {mode !== 'worked' && (
@@ -280,6 +378,9 @@ export function Builder({ problem, onRun, lang = 'python' }: { problem: Problem;
             />
           )}
         </div>
+        <DragOverlay dropAnimation={{ duration: 160, easing: 'ease-out' }}>
+          {activeId && blocks[activeId] ? <BlockView block={blocks[activeId]} overlay /> : null}
+        </DragOverlay>
       </DndContext>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -370,6 +471,7 @@ function Column({
   explain,
   numbered,
   sunken,
+  readOnly,
 }: {
   id: string;
   title: string;
@@ -381,14 +483,16 @@ function Column({
   explain?: Record<string, string>;
   numbered?: boolean;
   sunken?: boolean;
+  readOnly?: boolean;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+  const { setNodeRef, isOver } = useDroppable({ id, disabled: readOnly });
   return (
     <div className="min-w-0">
       <div className="eyebrow mb-1.5">{title}</div>
       <SortableContext id={id} items={ids} strategy={verticalListSortingStrategy}>
         <div
           ref={setNodeRef}
+          data-column={id}
           className={cn(
             'min-h-[8rem] space-y-1 rounded-xl border-2 border-dashed p-2 transition-colors',
             sunken ? 'bg-sunken/40' : 'bg-surface/50',
@@ -404,6 +508,7 @@ function Column({
               n={numbered ? i + 1 : undefined}
               onClick={() => onClick(bid)}
               note={explain && blocks[bid].key ? explain[blocks[bid].key!] : undefined}
+              readOnly={readOnly}
             />
           ))}
         </div>
@@ -412,29 +517,84 @@ function Column({
   );
 }
 
-function SortableBlock({ block, mark, n, onClick, note }: { block: Block; mark?: Mark; n?: number; onClick: () => void; note?: string }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: block.id, disabled: block.locked });
-  const indent = block.text.length - block.text.trimStart().length;
+function SortableBlock({
+  block,
+  mark,
+  n,
+  onClick,
+  note,
+  readOnly,
+}: {
+  block: Block;
+  mark?: Mark;
+  n?: number;
+  onClick: () => void;
+  note?: string;
+  readOnly?: boolean;
+}) {
+  // Given (locked) lines can't be picked up but still accept drops, so blocks can go between them.
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: block.id,
+    disabled: readOnly ? true : { draggable: !!block.locked, droppable: false },
+  });
   return (
-    <div
+    <BlockView
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={cn(
-        'group relative flex items-start gap-2 rounded-lg border px-2 py-1.5 font-mono text-[12.5px] transition-colors',
-        block.locked ? 'cursor-default border-line/50 bg-sunken/40 text-muted' : 'cursor-grab border-line bg-surface hover:border-ink/30 active:cursor-grabbing',
-        mark === 'ok' && 'border-ok/60 bg-ok/10',
-        mark === 'bad' && 'border-bad bg-bad/10',
-        mark === 'move' && 'border-warn bg-warn/10',
-        isDragging && 'z-10 shadow-lift ring-2 ring-accent/50',
-      )}
+      block={block}
+      mark={mark}
+      n={n}
+      note={note}
+      static={readOnly}
+      ghost={isDragging}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       onClick={onClick}
       {...attributes}
       {...listeners}
+    />
+  );
+}
+
+type BlockViewProps = {
+  block: Block;
+  mark?: Mark;
+  n?: number;
+  note?: string;
+  /** read-only (worked example) */
+  static?: boolean;
+  /** the placeholder left behind while dragging */
+  ghost?: boolean;
+  /** the copy that follows the pointer */
+  overlay?: boolean;
+} & React.HTMLAttributes<HTMLDivElement>;
+
+const BlockView = forwardRef<HTMLDivElement, BlockViewProps>(function BlockView(
+  { block, mark, n, note, static: isStatic, ghost, overlay, className, ...rest },
+  ref,
+) {
+  const indent = block.text.length - block.text.trimStart().length;
+  const fixed = block.locked || isStatic;
+  return (
+    <div
+      ref={ref}
+      data-block={block.id}
+      className={cn(
+        'group relative flex items-start gap-2 rounded-lg border px-2 py-1.5 font-mono text-[12.5px] transition-colors',
+        fixed
+          ? cn('cursor-default border-line/50 text-muted', block.locked ? 'bg-sunken/40' : 'bg-surface text-ink')
+          : 'cursor-grab select-none border-line bg-surface hover:border-ink/30 active:cursor-grabbing [-webkit-touch-callout:none]',
+        mark === 'ok' && 'border-ok/60 bg-ok/10',
+        mark === 'bad' && 'border-bad bg-bad/10',
+        mark === 'move' && 'border-warn bg-warn/10',
+        ghost && 'opacity-40',
+        overlay && 'cursor-grabbing border-accent/60 shadow-lift ring-2 ring-accent/50',
+        className,
+      )}
+      {...rest}
     >
       {n !== undefined && <span className="w-5 shrink-0 select-none text-right text-[10px] leading-5 text-faint">{n}</span>}
       {block.locked ? (
         <Lock className="mt-1 h-3 w-3 shrink-0 text-faint" />
-      ) : (
+      ) : isStatic ? null : (
         <GripVertical className="mt-0.5 h-4 w-4 shrink-0 text-faint group-hover:text-muted" />
       )}
       <div className="min-w-0 flex-1">
@@ -446,4 +606,4 @@ function SortableBlock({ block, mark, n, onClick, note }: { block: Block; mark?:
       {mark === 'bad' && <Tag tone="bad">trap</Tag>}
     </div>
   );
-}
+});

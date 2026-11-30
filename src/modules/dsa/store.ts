@@ -171,3 +171,37 @@ export function streak(activity: string[]): number {
   }
   return n;
 }
+
+// ---------------------------------------------------------------------------
+// Builder drafts — the in-progress block arrangement, so leaving the Build tab
+// (e.g. "Watch it run") or reloading doesn't throw the learner's work away.
+// ---------------------------------------------------------------------------
+
+export interface BuildDraft {
+  mode: BuildMode;
+  seed: number;
+  solution: string[];
+  tray: string[];
+  at: number;
+}
+
+interface BuildDraftState {
+  drafts: Record<string, BuildDraft>;
+  saveDraft: (key: string, d: Omit<BuildDraft, 'at'>) => void;
+}
+
+const MAX_DRAFTS = 60;
+
+/** Persisted at `lp:dsa:build-drafts`, keyed `<problemId>:<lang>`. */
+export const useBuildDrafts = createPersistedStore<BuildDraftState>('dsa', 'build-drafts', (set) => ({
+  drafts: {},
+  saveDraft: (key, d) =>
+    set((s) => {
+      const drafts = { ...s.drafts, [key]: { ...d, at: Date.now() } };
+      const keys = Object.keys(drafts);
+      if (keys.length > MAX_DRAFTS) {
+        keys.sort((a, b) => drafts[a].at - drafts[b].at).slice(0, keys.length - MAX_DRAFTS).forEach((k) => delete drafts[k]);
+      }
+      return { drafts };
+    }),
+}));
