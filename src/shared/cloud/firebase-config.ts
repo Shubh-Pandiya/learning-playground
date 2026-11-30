@@ -30,10 +30,10 @@ export const firebaseConfig = useEmulator
   : projectConfig;
 
 /**
- * Google account emails that may open /admin (comma-separated `VITE_LP_ADMIN_EMAILS`).
+ * Google account emails that may open /admin (comma-separated `VITE_ADMIN_EMAILS`).
  * This only shows the admin link; the list in `firestore.rules` is what enforces access.
  */
-export const adminEmails: string[] = str(env.VITE_LP_ADMIN_EMAILS)
+export const adminEmails: string[] = str(env.VITE_ADMIN_EMAILS)
   .split(',')
   .map((e) => e.trim())
   .filter(Boolean);

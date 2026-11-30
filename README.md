@@ -90,7 +90,8 @@ be stored on a development machine.** Use a personal laptop if you prefer.
 5. **Create the database.** Build → **Firestore Database** → Create database → pick a region
    near you → **Start in production mode**.
 6. **Publish the rules.** Firestore → **Rules**. Paste the contents of
-   [`firestore.rules`](firestore.rules) and replace `admin@example.com` with **your Google email**.
+   [`firestore.rules`](firestore.rules) and replace `replace-with-your-email@example.com` (the line marked
+   **EDIT THIS**) with **your Google email** in lowercase.
    Then click **Publish**. (The placeholder stays in the repo. Your email only lives in Firebase.)
 7. **Give the values to the build.** On GitHub, open the repo → **Settings → Secrets and
    variables → Actions → Variables tab → New repository variable**, and add:
@@ -100,7 +101,7 @@ be stored on a development machine.** Use a personal laptop if you prefer.
    | `VITE_FIREBASE_API_KEY` | `apiKey` from step 2 |
    | `VITE_FIREBASE_PROJECT_ID` | `projectId` |
    | `VITE_FIREBASE_APP_ID` | `appId` |
-   | `VITE_LP_ADMIN_EMAILS` | your Google email (shows the Admin link; the rules enforce it) |
+   | `VITE_ADMIN_EMAILS` | your Google email (shows the Admin link; the rules enforce it) |
    | `VITE_FIREBASE_AUTH_DOMAIN` | optional; defaults to `<projectId>.firebaseapp.com` |
 
 8. **Redeploy.** Actions → **Deploy to GitHub Pages** → Run workflow (or push any commit).
@@ -115,7 +116,7 @@ everyone's local progress is kept.
 **Testing without any Firebase account:** use the emulators (needs Java 21+):
 ```sh
 npx firebase-tools emulators:start --only auth,firestore --project demo-learning-playground
-VITE_LP_FIREBASE_EMULATOR=1 VITE_LP_ADMIN_EMAILS=admin@example.com npm start
+VITE_LP_FIREBASE_EMULATOR=1 VITE_ADMIN_EMAILS=replace-with-your-email@example.com npm start
 ```
 In emulator mode, `window.__lpCloudStart()` and then `__lpCloudTest.signInAs('you@example.com')`
 sign in without a popup.
