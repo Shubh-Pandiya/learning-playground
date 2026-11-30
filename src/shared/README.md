@@ -49,6 +49,7 @@ view can use `h-[calc(100vh-var(--header-h))]`. Modules own their page width.
 | `Callout` | feedback box `tone`: info · ok · warn · bad · tip, `title`, children — use for "✓ solves X", "⚠ tradeoff", "✗ why this is wrong" |
 | `CodeBlock` | prism highlighting, `language`, `highlightLines` (active line while tracing), `annotations` ({line: 'i=3'}) |
 | `ThemeToggle` | already in the header |
+| `ResetProgressButton` | two-click reset (`namespace?`, `moduleId?` also drops the home summary, `label`, `size`, `onReset`); reloads afterwards. Omit `namespace` to clear all `lp:*` |
 
 Also `cn(...)` from `@/shared/cn` (clsx).
 
@@ -125,7 +126,15 @@ store `ReviewCard`s in your own store.
 Export / Import / Reset of every `lp:*` key is handled by the Settings page
 (`exportProgress`, `importProgress`, `resetProgress(namespace?)`, `listStorageKeys`).
 Keep all module state JSON-serialisable so it round-trips. The Settings reset buttons
-are generated from the registry in `src/app/modules.tsx`.
+and the header **Progress** menu (shown on every module page: storage size, Export, Reset
+<module>) are generated from the registry in `src/app/modules.tsx`, so modules need no
+reset UI of their own.
+
+Storage safety (`safety.ts`): `downloadProgressBackup()` (export + remember the date),
+`resetModuleProgress(ns, moduleId?)`, `useBackup` (`lp:app:backup`: `lastExportAt`,
+`snoozeUntil`; drives the dismissible 14-day backup reminder), `requestPersistentStorage()` /
+`checkPersistentStorage()` + `useStoragePersistence` (`navigator.storage.persist()`; the
+layout requests it once there is saved progress), `storageSize(ns?)`, `hasLearningProgress()`.
 
 ## Real SQL in the browser — PGlite
 

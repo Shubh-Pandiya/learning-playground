@@ -328,7 +328,14 @@ export function HomePage() {
         <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted">
           One place to build real engineering judgment across algorithms, systems and data. Step through loops, assemble
           architectures, run real SQL, and break things on purpose. Every change tells you what it did and why it
-          matters. Progress is saved locally.
+          matters.
+        </p>
+        <p className="mt-3 max-w-2xl text-xs leading-relaxed text-faint">
+          Your progress is saved only in this browser on this device. Clearing the cache keeps it; clearing cookies and
+          site data, using incognito, or uninstalling the app erases it.{' '}
+          <Link to="/settings#storage" className="text-muted underline hover:text-ink">
+            Export a backup or reset progress →
+          </Link>
         </p>
       </motion.header>
 

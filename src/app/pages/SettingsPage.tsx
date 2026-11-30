@@ -1,21 +1,16 @@
 import { useRef, useState } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
-import {
-  exportProgress,
-  importProgress,
-  listStorageKeys,
-  resetProgress,
-  type ProgressNamespace,
-} from '@/shared/progress';
-import { Button, Callout, Card, CardHeader, Tag, type Tone } from '@/shared/ui';
+import { Download, Upload } from 'lucide-react';
+import { downloadProgressBackup, importProgress, listStorageKeys, type ModuleId, type ProgressNamespace } from '@/shared/progress';
+import { Button, Callout, Card, CardHeader, ResetProgressButton, Tag, type Tone } from '@/shared/ui';
 import { allModules } from '../modules';
+import { StorageCard } from './StorageCard';
 import { UpdatesCard } from './UpdatesCard';
 
 type Status = { tone: 'ok' | 'bad'; text: string } | null;
 
-const resetTargets: { ns?: ProgressNamespace; label: string; hint: string }[] = [
-  ...allModules.map((m) => ({ ns: m.namespace, label: `Reset ${m.short}`, hint: `lp:${m.namespace}:*` })),
-  { ns: undefined, label: 'Reset everything', hint: 'lp:* (incl. theme, streak & home summaries)' },
+const resetTargets: { ns?: ProgressNamespace; id?: ModuleId; label: string }[] = [
+  ...allModules.map((m) => ({ ns: m.namespace, id: m.id, label: `Reset ${m.short}` })),
+  { label: 'Reset everything' },
 ];
 
 const nsTone: Partial<Record<string, Tone>> = { dsa: 'info', sd: 'violet', kafka: 'warn', sql: 'ok', dm: 'accent' };
@@ -31,19 +26,10 @@ function reloadSoon() {
 export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<Status>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
   const keys = listStorageKeys();
 
   const onExport = () => {
-    const payload = exportProgress();
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `learning-playground-progress-${payload.exportedAt.slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    setStatus({ tone: 'ok', text: `Exported ${Object.keys(payload.data).length} keys.` });
+    setStatus({ tone: 'ok', text: `Exported ${downloadProgressBackup()} keys.` });
   };
 
   const onImportFile = async (file: File) => {
@@ -56,25 +42,14 @@ export default function SettingsPage() {
     }
   };
 
-  const onReset = (ns: ProgressNamespace | undefined, label: string) => {
-    if (confirming !== label) {
-      setConfirming(label);
-      return;
-    }
-    const n = resetProgress(ns);
-    setConfirming(null);
-    setStatus({ tone: 'ok', text: `Removed ${n} keys. Reloading…` });
-    reloadSoon();
-  };
-
   return (
     <div className="mx-auto max-w-3xl px-6 py-12">
       <p className="eyebrow">Settings</p>
       <h1 className="mt-2 text-2xl font-semibold">Your progress</h1>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
         Progress is saved automatically in this browser's localStorage for{' '}
-        <code className="font-mono text-ink">{window.location.origin}</code>. Export a backup to move it to
-        another browser or keep it safe.
+        <code className="font-mono text-ink">{window.location.origin}</code>, on this device only. Clearing just the
+        cache keeps it; clearing site data or cookies erases it. Export a backup to keep it safe or move it.
       </p>
 
       {status && (
@@ -113,22 +88,25 @@ export default function SettingsPage() {
         </Card>
       </div>
 
+      <StorageCard />
+
       <UpdatesCard />
 
       <Card className="mt-4" tone="bad">
-        <CardHeader eyebrow="Danger zone" title="Reset" description="Click once, then click again to confirm." />
+        <CardHeader
+          eyebrow="Danger zone"
+          title="Reset progress"
+          description="Click once, then click again to confirm. Each module's Progress menu (top bar) has the same reset. Export first if you might want it back."
+        />
         <div className="mt-4 flex flex-wrap gap-2">
           {resetTargets.map((t) => (
-            <Button
+            <ResetProgressButton
               key={t.label}
-              variant="danger"
-              size="sm"
-              icon={<RotateCcw size={13} />}
-              onClick={() => onReset(t.ns, t.label)}
-              title={t.hint}
-            >
-              {confirming === t.label ? 'Click again to confirm' : t.label}
-            </Button>
+              namespace={t.ns}
+              moduleId={t.id}
+              label={t.label}
+              onReset={(n) => setStatus({ tone: 'ok', text: `Removed ${n} keys. Reloading…` })}
+            />
           ))}
         </div>
       </Card>

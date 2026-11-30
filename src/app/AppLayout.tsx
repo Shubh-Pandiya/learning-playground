@@ -3,6 +3,9 @@ import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
 import { Menu, Settings, X } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { ThemeToggle } from '@/shared/ui';
+import { checkPersistentStorage, hasLearningProgress, requestPersistentStorage } from '@/shared/progress';
+import { BackupReminder } from './BackupReminder';
+import { ProgressMenu } from './ProgressMenu';
 import { tracks } from './modules';
 import { useActivity } from './today';
 import { UpdateIndicator } from './UpdateIndicator';
@@ -19,6 +22,10 @@ export function AppLayout() {
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [touch]);
+  useEffect(() => {
+    // Ask the browser not to evict saved progress (only once there is some, so first visits never see a prompt).
+    void (hasLearningProgress() ? requestPersistentStorage() : checkPersistentStorage());
+  }, []);
 
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -70,6 +77,7 @@ export function AppLayout() {
             ))}
           </nav>
           <div className="ml-auto flex shrink-0 items-center gap-1">
+            <ProgressMenu />
             <UpdateIndicator />
             <NavLink
               to="/settings"
@@ -131,6 +139,7 @@ export function AppLayout() {
       <main className="flex-1">
         <Outlet />
       </main>
+      <BackupReminder />
     </div>
   );
 }

@@ -38,7 +38,12 @@ It then opens in its own window from the Dock / Start menu / Launchpad, like any
 Progress is stored in the browser's localStorage, which is **per site (origin)**:
 - The hosted app, the installed app (same origin) and `localhost:5199` each keep their own progress.
 - To move it, use **Settings → Export progress** (JSON) on one and **Import progress** on the other.
-- Clearing site data for the hosted URL deletes its progress, so export a backup now and then.
+- Clearing only **cached images and files** keeps progress, and app updates never touch it.
+- Clearing **cookies and other site data** (or all browsing data), private/incognito windows, and
+  uninstalling the installed app erase it. Export a backup now and then; the app reminds you
+  every 14 days and asks the browser to mark its storage persistent.
+- **Reset:** the **Progress** menu in the top bar (on any module page) resets that module with a
+  two-click confirm; **Settings → Reset progress** resets any module or everything.
 
 ## Run it locally (optional)
 
