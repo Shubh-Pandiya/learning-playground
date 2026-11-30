@@ -11,7 +11,36 @@ A local, one-stop mastery hub of interactive, drag-and-drop playgrounds, organis
 The home page shows progress per module, due spaced reviews, and a **Today** plan that
 interleaves due reviews and next steps from every module.
 
-## Start
+## Use it online — no install, no Node
+
+**https://shubh-pandiya.github.io/learning-playground/**
+
+Hosted free on GitHub Pages. Every push to `main` deploys automatically
+(`.github/workflows/pages.yml`). It's an installable app (PWA): after the first visit it
+works offline, including real Postgres in the SQL module once you've opened it once.
+Installed copies update themselves: a new deploy downloads in the background and the app
+reloads into it. Open apps also check every hour.
+
+### Install it as an app (desktop / dock icon)
+
+| browser | how |
+| --- | --- |
+| **Chrome** (Mac/Windows/Linux/ChromeOS) | Open the site → install icon at the right of the address bar (⊕ / monitor with arrow) → **Install**. Or **⋮ → Cast, save and share → Install page as app…** |
+| **Edge** | Open the site → **⋯ → Apps → Install this site as an app** (or the app icon in the address bar) |
+| **Safari** (macOS Sonoma+) | Open the site → **File → Add to Dock…** (or Share → Add to Dock) |
+| **Safari** (iPhone/iPad) | Share → **Add to Home Screen** |
+| Firefox | No PWA install; use it as a normal tab or bookmark |
+
+It then opens in its own window from the Dock / Start menu / Launchpad, like any app.
+
+### Your progress
+
+Progress is stored in the browser's localStorage, which is **per site (origin)**:
+- The hosted app, the installed app (same origin) and `localhost:5199` each keep their own progress.
+- To move it, use **Settings → Export progress** (JSON) on one and **Import progress** on the other.
+- Clearing site data for the hosted URL deletes its progress, so export a backup now and then.
+
+## Run it locally (optional)
 
 On a fresh laptop (needs **Node.js 20.19+ or 22.12+** and git; macOS: `brew install node`,
 otherwise https://nodejs.org):
@@ -49,7 +78,7 @@ playground
 
 Stop the server with `Ctrl+C`.
 
-## Automatic updates from GitHub
+## Automatic updates from GitHub (local install)
 
 While the app is running (`./start.sh` / `npm start`), it keeps itself up to date with
 `origin/main` (https://github.com/Shubh-Pandiya/learning-playground). This works on any
@@ -98,12 +127,15 @@ If you see `Cannot find module …/node_modules/vite/bin/vite.js`, you are on an
 | `npm run build` | typecheck + production build to `dist/` |
 | `npm run typecheck` | TypeScript only |
 | `npm run preview` | serve the production build on :5199 |
+| `LP_BASE=/learning-playground/ npm run build` | GitHub Pages build: subpath base, PWA/service worker, `404.html` SPA fallback (what CI runs) |
 
 ## Structure
 
 ```
 src/
-  app/                    shell: router, header, home, settings, update toast/status (app/updates.ts)
+  app/                    shell: router, header, home, settings, update toast/status (app/updates.ts, dev only)
+public/                   PWA icons (icon.svg source + generated PNGs)
+.github/workflows/pages.yml  build + deploy to GitHub Pages on push to main
 scripts/
   start.mjs               `npm start` supervisor (relaunches Vite after config/dep updates)
   auto-update.ts          GitHub auto-update Vite plugin (/__updates)

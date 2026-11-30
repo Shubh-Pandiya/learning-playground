@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { Button, Card, CardHeader, Tag, type Tone } from '@/shared/ui';
-import { shortSha, startUpdatePolling, useUpdates, type UpdateStatus } from '../updates';
+import { shortSha, startUpdatePolling, UPDATES_SUPPORTED, useUpdates, type UpdateStatus } from '../updates';
 
 const stateTone: Record<UpdateStatus['state'], Tone> = {
   disabled: 'neutral',
@@ -33,6 +33,12 @@ function Row({ k, v }: { k: string; v: ReactNode }) {
 
 /** Settings card: auto-update status from the dev server + "Check now". */
 export function UpdatesCard() {
+  // Hosted/static builds update via the service worker instead; nothing to show.
+  if (!UPDATES_SUPPORTED) return null;
+  return <UpdatesCardInner />;
+}
+
+function UpdatesCardInner() {
   const { available, status: s, checking, checkNow } = useUpdates();
   useEffect(startUpdatePolling, []);
   useEffect(() => {

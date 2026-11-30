@@ -4,10 +4,14 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDownCircle, ChevronDown, X } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Tooltip } from '@/shared/ui';
-import { shortSha, startUpdatePolling, useUpdates, useUpdatesSeen } from './updates';
+import { shortSha, startUpdatePolling, UPDATES_SUPPORTED, useUpdates, useUpdatesSeen } from './updates';
 
-/** Header badge (only when an update is blocked) + one-time "updated" toast. */
+/** Header badge (only when an update is blocked) + one-time "updated" toast. Dev server only. */
 export function UpdateIndicator() {
+  return UPDATES_SUPPORTED ? <UpdateIndicatorInner /> : null;
+}
+
+function UpdateIndicatorInner() {
   const status = useUpdates((s) => s.status);
   const seenSha = useUpdatesSeen((s) => s.seenSha);
   const markSeen = useUpdatesSeen((s) => s.markSeen);

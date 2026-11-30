@@ -19,8 +19,11 @@ async function getJson(input: string, init?: RequestInit): Promise<UpdateStatus 
   return (await res.json()) as UpdateStatus;
 }
 
+/** The GitHub auto-updater only exists on the local dev server (npm start), never in a static/hosted build. */
+export const UPDATES_SUPPORTED = import.meta.env.DEV;
+
 export const useUpdates = create<UpdatesState>()((set) => ({
-  available: null,
+  available: UPDATES_SUPPORTED ? null : false,
   status: null,
   checking: false,
   refresh: async () => {
@@ -47,7 +50,7 @@ export const useUpdates = create<UpdatesState>()((set) => ({
 let started = false;
 /** Start polling once per page (cheap: the server only reads cached state). */
 export function startUpdatePolling() {
-  if (started) return;
+  if (started || !UPDATES_SUPPORTED) return;
   started = true;
   const { refresh } = useUpdates.getState();
   void refresh();
