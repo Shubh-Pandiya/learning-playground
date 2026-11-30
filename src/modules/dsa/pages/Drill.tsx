@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CheckCircle2, RotateCcw, Shuffle, Timer, XCircle } from 'lucide-react';
+import { CheckCircle2, Flag, RotateCcw, Shuffle, Timer, XCircle } from 'lucide-react';
 import { Button, ProgressBar } from '@/shared/ui';
 import { cn } from '@/shared/cn';
 import type { PatternId } from '../engine/types';
@@ -10,6 +10,7 @@ import { categoryById } from '../data/categories';
 import { problems, problemById, variants } from '../problems';
 import { useDsa } from '../store';
 import { PageHeader, PatternTag, shuffle } from '../components/common';
+import { Rich } from '../components/ProblemStatement';
 
 interface Item {
   key: string;
@@ -19,6 +20,8 @@ interface Item {
   signals: string[];
   link: string;
   source: string;
+  /** The pattern-steering constraints (problems only). */
+  keyConstraints?: { text: string; note?: string }[];
 }
 
 /** Patterns that are easy to confuse with each other — used as the hardest distractors. */
@@ -66,6 +69,7 @@ function buildDeck(focus: PatternId | null, n = 10): Item[] {
     signals: p.signals,
     link: `/dsa/problem/${p.id}`,
     source: categoryById[p.category]?.name ?? '',
+    keyConstraints: p.details?.constraints.filter((c) => c.key),
   }));
   const varItems: Item[] = variants.map((v) => ({
     key: `v:${v.id}`,
@@ -207,6 +211,26 @@ export default function Drill() {
               </span>
             </div>
             <p className="text-[15px] leading-relaxed text-ink">{item.statement}</p>
+            {!!item.keyConstraints?.length && (
+              <ul className="mt-3 space-y-1 border-t border-line pt-3 text-sm">
+                {item.keyConstraints.map((c) => (
+                  <li key={c.text} className="flex items-start gap-2">
+                    <Flag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" />
+                    <span>
+                      <span className="font-mono text-[13px] text-ink">
+                        <Rich text={c.text} />
+                      </span>
+                      {c.note && (
+                        <span className="text-xs text-muted">
+                          {' '}
+                          — <Rich text={c.note} />
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {pick && (
               <div className="mt-3 text-xs text-muted">
                 {item.title} · {item.source}

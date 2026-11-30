@@ -292,6 +292,8 @@ export interface Problem<I = any> {
   trace: (t: import('./tracer.ts').Tracer, input: I) => unknown;
   /** Java / C++ versions (from `problems/lang/<category>.ts`, attached by problems/index.ts). */
   langs?: LangPack;
+  /** Full statement, formats, constraints, examples (from `problems/details/<category>.ts`). */
+  details?: ProblemDetails;
 }
 
 // ---------------------------------------------------------------------------
@@ -313,6 +315,48 @@ export interface LangPack {
   distractors: { java: string; cpp: string }[];
   /** Language-specific traps for this problem / pattern (e.g. "heapq is a min-heap — push -x"). */
   gotchas?: Partial<Record<Lang, string[]>>;
+}
+
+/**
+ * The full problem as you'd see it in an interview, shown BEFORE the pattern guess
+ * (from `problems/details/<category>.ts`, attached by problems/index.ts). Own wording, LeetCode-accurate.
+ * Text fields may use `backticks` for inline code.
+ */
+export interface ProblemDetails {
+  /** Complete statement; paragraphs separated by a blank line. Must not name the pattern. */
+  description: string;
+  /** Input format: each argument, its type and meaning. */
+  input: string;
+  /** Output format: what to return, ordering rules, ties. */
+  output: string;
+  /**
+   * Constraints. `key: true` marks the lines that should steer your choice (size → allowed complexity,
+   * sorted, duplicates, value range, required time/space). `note` says what the constraint implies
+   * (e.g. "n² ≈ 10¹⁰ — too slow") WITHOUT naming the pattern.
+   */
+  constraints: { text: string; key?: boolean; note?: string }[];
+  /** 2–3 worked examples. */
+  examples: ProblemExample[];
+  /** Edge cases worth testing (empty, single element, all equal, negatives, overflow, …). */
+  edgeCases: string[];
+  /** Optional follow-up (e.g. "Solve it in O(n) time and O(1) extra space."). */
+  followUp?: string;
+}
+
+export interface ProblemExample {
+  /** As displayed, e.g. "nums = [2,7,11,15], target = 9" */
+  input: string;
+  /** As displayed, e.g. "[0,1]" */
+  output: string;
+  /** Why that is the answer. */
+  explanation: string;
+  /**
+   * The same input in the problem's `input` shape. When present, the validator runs the real trace
+   * on it and compares the result with `output`.
+   */
+  args?: unknown;
+  /** Compare ignoring the order of array elements (at every nesting level). */
+  unordered?: boolean;
 }
 
 export interface Variant {

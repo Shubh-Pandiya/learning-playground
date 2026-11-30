@@ -4,10 +4,10 @@
 //   /opt/homebrew/bin/node src/modules/dsa/engine/check.ts                 # all problem files
 //   /opt/homebrew/bin/node src/modules/dsa/engine/check.ts trees backtracking  # selected files
 
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import type { LangPack, Pattern, Problem, Variant } from './types.ts';
+import type { LangPack, Pattern, Problem, ProblemDetails, Variant } from './types.ts';
 import { parseCode, runTrace } from './tracer.ts';
 
 const PATTERNS = new Set([
@@ -43,6 +43,90 @@ for (const f of readdirSync(langDir).filter((f) => f.endsWith('.ts'))) {
     if (langPacks[k]) err(k, `lang pack defined twice (lang/${f})`);
     langPacks[k] = v;
   }
+}
+
+// Full statements: problems/details/<category>.ts → `details: Record<problemId, ProblemDetails>`
+const detailDir = join(dir, 'details');
+const detailPacks: Record<string, ProblemDetails> = {};
+for (const f of existsSync(detailDir) ? readdirSync(detailDir).filter((f) => f.endsWith('.ts')) : []) {
+  const mod = (await import(pathToFileURL(join(detailDir, f)).href)) as { details?: Record<string, ProblemDetails> };
+  for (const [k, v] of Object.entries(mod.details ?? {})) {
+    if (detailPacks[k]) err(k, `details defined twice (details/${f})`);
+    detailPacks[k] = v;
+  }
+}
+
+// Words that would give the pattern away before the recognition question.
+const GIVEAWAYS: RegExp[] = [
+  /sliding[- ]window/i, /two[- ]pointers?/i, /binary search(?! tree)/i, /backtrack/i, /dynamic programming|\bDP\b|memoi[sz]/i,
+  /greedy/i, /union[- ]find|disjoint[- ]set/i, /topolog/i, /dijkstra|bellman|kruskal|\bprim'?s\b/i, /monotonic/i,
+  /prefix[- ]sums?/i, /hash ?(map|set|table)|dictionary/i, /priority queue|min[- ]heap|max[- ]heap|\bheapq?\b/i,
+  /\bBFS\b|\bDFS\b|breadth[- ]first|depth[- ]first/i, /\btrie\b/i, /fast (and|&) slow|floyd|tortoise/i, /recursion tree|decision tree/i,
+];
+
+/** Lenient parse of a displayed value: Python/JSON literals → JS value, or null when not parseable. */
+function parseShown(s: string): { ok: boolean; v?: unknown } {
+  const t = s
+    .trim()
+    .replace(/'/g, '"')
+    .replace(/\bTrue\b/g, 'true')
+    .replace(/\bFalse\b/g, 'false')
+    .replace(/\b(None|nullptr)\b/g, 'null');
+  try {
+    return { ok: true, v: JSON.parse(t) };
+  } catch {
+    return { ok: false };
+  }
+}
+function canon(v: unknown, unordered: boolean): string {
+  if (Array.isArray(v)) {
+    const items = v.map((x) => canon(x, unordered));
+    if (unordered) items.sort();
+    return `[${items.join(',')}]`;
+  }
+  if (typeof v === 'number') return String(Math.round(v * 1e5) / 1e5);
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${k}:${canon((v as Record<string, unknown>)[k], unordered)}`).join(',')}}`;
+  // Some op-list traces return displayed values as strings ('null', 'True') — compare them as literals.
+  if (typeof v === 'string' && /^(null|None|true|True|false|False)$/.test(v)) return v === 'None' ? 'null' : v.toLowerCase();
+  return JSON.stringify(v);
+}
+function sameAnswer(shown: string, got: string, unordered: boolean): boolean {
+  const a = parseShown(shown);
+  const b = parseShown(got);
+  if (a.ok && b.ok) return canon(a.v, unordered) === canon(b.v, unordered);
+  const squash = (s: string) => s.replace(/["'\s]/g, '').replace(/\bTrue\b/g, 'true').replace(/\bFalse\b/g, 'false').replace(/\bNone\b/g, 'null');
+  return squash(shown) === squash(got);
+}
+
+function checkDetails(p: Problem, d: ProblemDetails | undefined) {
+  const id = p.id;
+  if (!d) return err(id, 'missing details (problems/details/<category>.ts)');
+  for (const k of ['description', 'input', 'output'] as const) if (!d[k] || typeof d[k] !== 'string' || !d[k].trim()) err(id, `details.${k}: missing`);
+  if ((d.description ?? '').length < 120) err(id, 'details.description: too short (≥120 chars — the full problem, not a one-liner)');
+  if (!Array.isArray(d.constraints) || d.constraints.length < 3) err(id, 'details.constraints: need ≥3');
+  else {
+    if (!d.constraints.some((c) => c.key)) err(id, 'details.constraints: mark the pattern-steering ones with key: true');
+    for (const c of d.constraints) if (!c.text?.trim()) err(id, 'details.constraints: empty text');
+  }
+  if (!Array.isArray(d.examples) || d.examples.length < 2 || d.examples.length > 3) err(id, 'details.examples: need 2–3');
+  if (!Array.isArray(d.edgeCases) || d.edgeCases.length < 2) err(id, 'details.edgeCases: need ≥2');
+  // Must not name the pattern (unless the problem title itself does, e.g. "Implement Trie").
+  const text = [d.description, d.input, d.output, d.followUp ?? '', ...(d.constraints ?? []).flatMap((c) => [c.text, c.note ?? '']), ...(d.edgeCases ?? []),
+    ...(d.examples ?? []).map((e) => e.explanation)].join('\n');
+  for (const re of GIVEAWAYS) {
+    const m = text.match(re);
+    if (m && !re.test(p.title)) err(id, `details: "${m[0]}" gives the pattern away before the guess`);
+  }
+  (d.examples ?? []).forEach((e, i) => {
+    const label = `details.examples[${i}]`;
+    if (!e.input?.trim() || !e.output?.trim() || !e.explanation?.trim()) err(id, `${label}: needs input, output and explanation`);
+    if (e.args === undefined) return warn(id, `${label}: no args — output not verified against the solution`);
+    const r = runTrace(p, e.args);
+    if (r.error) return err(id, `${label}: trace failed on args: ${r.error}`);
+    if (r.truncated) return warn(id, `${label}: trace truncated — output not verified`);
+    if (r.result === null) return warn(id, `${label}: trace returned nothing — output not verified`);
+    if (!sameAnswer(e.output, r.result, !!e.unordered)) err(id, `${label}: shows ${e.output} but the solution returns ${r.result}`);
+  });
 }
 
 /** Shared checks for a Java/C++ pack. `keys` = Python's @key set (problems) or null (pattern templates). */
@@ -148,6 +232,7 @@ for (const f of files) {
     }
     if (!predictions) err(id, 'no t.predict(...) questions in any trace');
     checkPack(id, langPacks[id], keys, p.distractors?.length ?? 0);
+    checkDetails(p, detailPacks[id]);
   }
 }
 
@@ -158,6 +243,7 @@ for (const v of allVariants) {
 }
 
 for (const k of Object.keys(langPacks)) if (!wanted.length && !ids.has(k)) err(k, 'lang pack for an unknown problem id');
+for (const k of Object.keys(detailPacks)) if (!wanted.length && !ids.has(k)) err(k, 'details for an unknown problem id');
 
 // Pattern templates (only when checking everything, or when asked for with "patterns")
 if (!wanted.length || wanted.includes('patterns')) {

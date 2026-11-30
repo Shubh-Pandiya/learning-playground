@@ -118,3 +118,19 @@ Run:
 
     /opt/homebrew/bin/node src/modules/dsa/engine/check.ts <category>          # keys, distractors, shape
     /opt/homebrew/bin/node src/modules/dsa/engine/compile-check.ts <category>  # javac + clang++
+
+## Full problem details (shown before the pattern guess)
+
+Every problem needs an entry in `problems/details/<category>.ts` (`details: Record<problemId, ProblemDetails>`,
+type in `engine/types.ts`). It is what the learner reads before `RecognitionGate`, so write it like the
+original problem, in your own words:
+
+- `description` (paragraphs separated by a blank line), `input`, `output`.
+- `constraints` (≥3, matching the original). Mark the ones that should steer the approach with `key: true` and
+  add a `note` on what they imply ("n² ≈ 10¹⁰ — too slow"). **Never name the technique**: `check.ts` rejects
+  giveaway words (hash map, sliding window, heap, DP, BFS/DFS, …) unless the title contains them.
+- `examples` (2–3), each with `input` / `output` as displayed, an `explanation`, and `args` in the problem's
+  `input` shape. `check.ts` runs the real trace on `args` and fails if it doesn't return `output`. Use
+  `unordered: true` when any order is accepted.
+- `edgeCases` (≥2), optional `followUp`.
+

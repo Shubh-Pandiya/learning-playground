@@ -6,7 +6,7 @@ The goal is not to memorise 150 solutions. It is to recognise and adapt about 27
 
 `pages/Playground.tsx` runs every problem through five steps:
 
-1. **Recognise.** `RecognitionGate` asks you to pick the pattern from the statement before any help appears. This is retrieval practice, and it trains classification by deep structure.
+1. **Recognise.** `components/ProblemStatement.tsx` shows the full problem as an interviewer would give it: statement, input/output format, 2–3 worked examples, constraints and edge cases. The constraints that should steer the approach (input size → allowed complexity, sorted input, required O(1) space) are flagged without naming the pattern. Then `RecognitionGate` asks you to pick the pattern before any help appears. This is retrieval practice, and it trains classification by deep structure.
 2. **Watch & predict.** `components/Visualizer.tsx` steps through a real execution of the solution on input you can edit. The engine (`engine/tracer.ts`) runs a JS port of the Python code and records frames.
 3. **Rebuild.** `components/Builder.tsx` has three levels: worked example, faded, and from scratch with trap blocks.
 4. **Explain.** The Reflect tab asks for a self-explanation, a backend connection of your own, and a recall grade.
@@ -17,6 +17,7 @@ The goal is not to memorise 150 solutions. It is to recognise and adapt about 27
 | Principle | Research | Where in the code |
 |---|---|---|
 | Schema building / patterns over problems | Chi, Feltovich & Glaser 1981 (experts sort by deep structure) | `data/patterns.ts` (intuition, signals, template, invariants, mistakes, backend uses), `pages/Patterns.tsx`, each problem's `pattern` and `signals` |
+| Cue-based recognition (reading constraints like an interviewer) | Chi, Feltovich & Glaser 1981; transfer-appropriate processing | `problems/details/*.ts` — the full statement, examples and constraints with the pattern-steering ones flagged (`key`, plus a `note` on what they rule out). Shown before the recognition gate; the drill shows the flagged ones |
 | Retrieval practice (testing effect) | Roediger & Karpicke 2006 | Recognition gate, `pages/Drill.tsx`, hidden "key insight" in Understand, recall-first `pages/Review.tsx`, scratch builder |
 | Generation / prediction | Slamecka & Graf 1978; Kornell et al. 2009 | `predict` questions in traces (the viz blurs until you answer, and you can't step past an unanswered one); the auto line quiz "which line runs next?" at branches and loops |
 | Worked → faded → independent (expertise reversal) | Sweller; Renkl & Atkinson 2003 | `Builder.tsx` levels `worked` / `faded` / `scratch`; the suggested level advances in `store.ts` (`built.*`) |

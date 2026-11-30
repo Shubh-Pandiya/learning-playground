@@ -26,6 +26,7 @@ import { categoryById } from '../data/categories';
 import { useDsa, MASTERY_LABELS, mastery } from '../store';
 import { Visualizer } from '../components/Visualizer';
 import { Builder } from '../components/Builder';
+import { ProblemStatement } from '../components/ProblemStatement';
 import { GotchaList, LangSwitch } from '../components/LangSwitch';
 import { LANG_META, gotchas, problemCode } from '../lang/code';
 import { useLang } from '../lang/store';
@@ -115,7 +116,7 @@ function ProblemPage({ problem }: { problem: Problem }) {
         </a>
       </header>
 
-      <div className="rounded-xl border border-line bg-surface p-4 text-[15px] leading-relaxed text-ink shadow-paper">{problem.statement}</div>
+      <ProblemStatement problem={problem} collapsible={revealed} />
 
       {!revealed ? (
         <RecognitionGate
@@ -180,7 +181,7 @@ function RecognitionGate({ problem, onDone, onSkip }: { problem: Problem; onDone
         <Brain className="h-5 w-5 text-violet" /> Before anything else: which pattern would you reach for?
       </div>
       <p className="mb-4 text-sm text-muted">
-        Guessing first (even wrong) makes the answer stick much better than reading it. Look for the signals in the statement above.
+        Guessing first (even wrong) makes the answer stick much better than reading it. Read the problem above, especially the flagged constraints: input size, ordering and the required time or space.
       </p>
       <div className="grid gap-2 sm:grid-cols-2">
         {options.map((o) => {
