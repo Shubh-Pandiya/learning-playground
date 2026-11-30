@@ -45,6 +45,81 @@ Progress is stored in the browser's localStorage, which is **per site (origin)**
 - **Reset:** the **Progress** menu in the top bar (on any module page) resets that module with a
   two-click confirm; **Settings → Reset progress** resets any module or everything.
 
+## Cloud sync (optional)
+
+Signed-out users keep working exactly as above (this browser only). If the site owner sets up a
+free Firebase project, a **Sign in** button appears. Signing in with Google syncs progress across
+devices and gives the owner an **/admin** page with every learner's progress.
+
+**What gets synced:** only the progress keys listed in `SYNC_KEYS` (`src/shared/cloud/policy.ts`):
+completions, scores, review schedules, streaks and module summaries. Notes, code drafts, SQL lab
+text and saved canvases are stripped before upload and **stay on the device**.
+
+**How it behaves:**
+- localStorage stays the source of truth, so the app works offline. Changes upload about 1.5 s
+  later, and writes made offline go out when you reconnect.
+- Each key is merged newest-wins. The first time a device joins an account, both sides are
+  merged so nothing is lost.
+- Resetting progress while signed in also clears it from the cloud.
+- *Settings → Cloud sync* has **Sync now**, **Sign out** (keep or remove local progress) and
+  **Delete my cloud copy**.
+- The admin page is read-only. `firestore.rules` enforces that learners can only read or write
+  their own document and that only the admin emails can read everyone's.
+
+### Setting it up from any computer (no secrets on your work laptop)
+
+Everything is done in a browser: the Firebase console and the GitHub website. **Nothing needs to
+be stored on a development machine.** Use a personal laptop if you prefer.
+
+> **What is secret and what isn't.** The Firebase *web config* (apiKey, projectId, appId) is
+> public by design: it ships inside the site's JavaScript to every visitor, and Firebase Auth plus
+> `firestore.rules` protect the data. It still lives in GitHub **variables**, not in the code.
+> **Never** put a *service-account private key*, your Google password or a `firebase login`
+> token in this repo or in client code. The app doesn't need any of them.
+
+1. **Create the project.** Go to <https://console.firebase.google.com> → **Add project**, and
+   name it (e.g. `learning-playground`). Google Analytics is not needed. The free **Spark**
+   plan is enough, and no card is required.
+2. **Register a web app.** Project overview → **</>** (Web) → nickname `playground`. Skip
+   "Firebase Hosting". Note `apiKey`, `projectId` and `appId` from the config it shows. It is
+   also under ⚙ Project settings → Your apps.
+3. **Enable Google sign-in.** Build → **Authentication** → Get started → Sign-in method →
+   **Google** → Enable → pick a support email → Save.
+4. **Authorize the site's domain.** Authentication → **Settings → Authorized domains → Add
+   domain** → `shubh-pandiya.github.io`. `localhost` is already there.
+5. **Create the database.** Build → **Firestore Database** → Create database → pick a region
+   near you → **Start in production mode**.
+6. **Publish the rules.** Firestore → **Rules**. Paste the contents of
+   [`firestore.rules`](firestore.rules) and replace `admin@example.com` with **your Google email**.
+   Then click **Publish**. (The placeholder stays in the repo. Your email only lives in Firebase.)
+7. **Give the values to the build.** On GitHub, open the repo → **Settings → Secrets and
+   variables → Actions → Variables tab → New repository variable**, and add:
+
+   | Name | Value |
+   | --- | --- |
+   | `VITE_FIREBASE_API_KEY` | `apiKey` from step 2 |
+   | `VITE_FIREBASE_PROJECT_ID` | `projectId` |
+   | `VITE_FIREBASE_APP_ID` | `appId` |
+   | `VITE_LP_ADMIN_EMAILS` | your Google email (shows the Admin link; the rules enforce it) |
+   | `VITE_FIREBASE_AUTH_DOMAIN` | optional; defaults to `<projectId>.firebaseapp.com` |
+
+8. **Redeploy.** Actions → **Deploy to GitHub Pages** → Run workflow (or push any commit).
+   A **Sign in** button then appears on the site. Sign in, then open `/admin`.
+
+To remove cloud sync, delete those variables and redeploy. The site goes back to local-only, and
+everyone's local progress is kept.
+
+**Trying sync on a local checkout (optional, personal machine only):** copy `.env.example` to
+`.env.local`, which git ignores, fill in the same values, and run `npm start`.
+
+**Testing without any Firebase account:** use the emulators (needs Java 21+):
+```sh
+npx firebase-tools emulators:start --only auth,firestore --project demo-learning-playground
+VITE_LP_FIREBASE_EMULATOR=1 VITE_LP_ADMIN_EMAILS=admin@example.com npm start
+```
+In emulator mode, `window.__lpCloudStart()` and then `__lpCloudTest.signInAs('you@example.com')`
+sign in without a popup.
+
 ## Run it locally (optional)
 
 On a fresh laptop (needs **Node.js 20.19+ or 22.12+** and git; macOS: `brew install node`,

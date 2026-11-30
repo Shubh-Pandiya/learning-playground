@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Check, X } from 'lucide-react';
 import { checkPersistentStorage, requestPersistentStorage, useBackup, useStoragePersistence } from '@/shared/progress';
 import { Button, Card, CardHeader, Tag } from '@/shared/ui';
+import { isCloudConfigured } from '@/shared/cloud';
 
 const rows: { action: ReactNode; kept: boolean; note: string }[] = [
   { action: 'Clear "Cached images and files"', kept: true, note: 'The browser cache is separate from saved site data.' },
@@ -34,7 +35,11 @@ export function StorageCard() {
       <CardHeader
         eyebrow="How progress is tracked"
         title="Saved only in this browser, on this device"
-        description="Every answer, review date and streak is written to this browser's localStorage the moment it changes, under keys starting with lp:. There is no account and no server, so nothing leaves your machine."
+        description={
+          isCloudConfigured
+            ? "Every answer, review date and streak is written to this browser's localStorage the moment it changes, under keys starting with lp:. Nothing leaves your machine unless you sign in to cloud sync below."
+            : "Every answer, review date and streak is written to this browser's localStorage the moment it changes, under keys starting with lp:. There is no account and no server, so nothing leaves your machine."
+        }
       />
       <ul className="mt-4 divide-y divide-line rounded-md border border-line text-sm">
         {rows.map((r, i) => (

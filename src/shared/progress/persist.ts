@@ -27,13 +27,31 @@ export interface PersistedStoreOptions<T> {
  *   markSolved: (id: string) => set((s) => ({ solved: { ...s.solved, [id]: true } })),
  * }));
  */
+interface RegisteredStore {
+  setState: (s: never, replace: true) => void;
+  getInitialState: () => unknown;
+  persist: { rehydrate: () => Promise<void> | void };
+}
+const registry = new Map<string, RegisteredStore>();
+
+/**
+ * Re-read a persisted store after its localStorage value was changed from outside (cloud
+ * sync). If the key is gone, the store goes back to its initial state.
+ */
+export async function rehydratePersisted(key: string): Promise<void> {
+  const store = registry.get(key);
+  if (!store) return;
+  if (localStorage.getItem(key) === null) store.setState(store.getInitialState() as never, true);
+  else await store.persist.rehydrate();
+}
+
 export function createPersistedStore<T>(
   namespace: ProgressNamespace,
   name: string,
   initializer: StateCreator<T, [['zustand/persist', unknown]], []>,
   options: PersistedStoreOptions<T> = {},
 ) {
-  return create<T>()(
+  const store = create<T>()(
     persist(initializer, {
       name: storageKey(namespace, name),
       storage: createJSONStorage(() => localStorage),
@@ -43,6 +61,8 @@ export function createPersistedStore<T>(
       ...(options.partialize && { partialize: options.partialize }),
     }),
   );
+  registry.set(storageKey(namespace, name), store as unknown as RegisteredStore);
+  return store;
 }
 
 /** All localStorage keys owned by this app (optionally filtered by namespace). */

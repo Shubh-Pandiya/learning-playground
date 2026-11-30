@@ -49,7 +49,7 @@ export default defineConfig({
       workbox: {
         // App shell + all route chunks precached → works offline after the first visit.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
-        globIgnores: ['404.html'],
+        globIgnores: ['404.html', '**/firebase-sync-*.js'],
         maximumFileSizeToCacheInBytes: 8 * MB,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
@@ -59,6 +59,12 @@ export default defineConfig({
             urlPattern: /\.(?:wasm|data|tar\.gz)$/,
             handler: 'CacheFirst',
             options: { cacheName: 'pglite-assets', expiration: { maxEntries: 20 } },
+          },
+          {
+            // Optional cloud sync's Firebase SDK: only fetched by people who sign in.
+            urlPattern: /\/assets\/firebase-sync-[^/]+\.js$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'cloud-sync', expiration: { maxEntries: 4 } },
           },
         ],
       },

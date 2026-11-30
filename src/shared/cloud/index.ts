@@ -1,0 +1,85 @@
+import { create } from 'zustand';
+import { isAdminEmail, isCloudConfigured } from './firebase-config';
+import { installTracker, readMeta } from './tracker';
+
+export { isCloudConfigured, isAdminEmail } from './firebase-config';
+export { SYNC_KEYS, DEVICE_ONLY_FIELDS, isSyncKey } from './policy';
+
+/**
+ * off: no Firebase config (local-only build). signed-out: guest. loading: SDK/session starting.
+ * syncing: changes waiting to upload. synced: cloud matches this device. offline: will sync later.
+ */
+export type CloudPhase = 'off' | 'signed-out' | 'loading' | 'syncing' | 'synced' | 'offline' | 'error';
+
+export interface CloudUser {
+  uid: string;
+  email: string | null;
+  name: string | null;
+  photo: string | null;
+}
+
+export interface CloudState {
+  phase: CloudPhase;
+  user: CloudUser | null;
+  isAdmin: boolean;
+  lastSyncAt: number | null;
+  error: string | null;
+}
+
+/** Live cloud-sync status (not persisted). */
+export const useCloud = create<CloudState>(() => ({
+  phase: isCloudConfigured ? 'signed-out' : 'off',
+  user: null,
+  isAdmin: false,
+  lastSyncAt: null,
+  error: null,
+}));
+
+export const cloudUserIsAdmin = (u: CloudUser | null) => !!u && isAdminEmail(u.email);
+
+// Firebase (~150 KB gz) is only downloaded on sign-in, or on startup for signed-in users.
+const sdk = () => import('./firebase-sync');
+
+/** Call once at startup, before stores write. Restores a signed-in session if there was one. */
+export function startCloud(): void {
+  if (!isCloudConfigured) return;
+  installTracker();
+  if (readMeta().signedIn) {
+    useCloud.setState({ phase: 'loading' });
+    void sdk().then((s) => s.start());
+  }
+  if (import.meta.env.VITE_LP_FIREBASE_EMULATOR === '1') {
+    // Emulator test hook: load the SDK without opening a sign-in popup.
+    (window as unknown as { __lpCloudStart: unknown }).__lpCloudStart = () => sdk().then((s) => s.start());
+  }
+}
+
+export async function signIn(): Promise<void> {
+  useCloud.setState({ phase: 'loading', error: null });
+  const s = await sdk();
+  await s.signIn();
+}
+
+/** `keepLocal: false` also removes progress from this device (the cloud copy stays). */
+export async function signOut(opts: { keepLocal: boolean } = { keepLocal: true }): Promise<void> {
+  const s = await sdk();
+  await s.signOut(opts);
+}
+
+export async function syncNow(): Promise<void> {
+  const s = await sdk();
+  await s.syncNow();
+}
+
+/** Delete this account's cloud copy and sign out. Progress on this device is kept. */
+export async function deleteCloudData(): Promise<void> {
+  const s = await sdk();
+  await s.deleteCloudData();
+}
+
+export type { AdminUserRow } from './firebase-sync';
+/** Every user's progress (admins only; enforced by Firestore rules). */
+export async function listUsers() {
+  const s = await sdk();
+  return s.listUsers();
+}

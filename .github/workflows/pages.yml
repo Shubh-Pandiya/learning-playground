@@ -30,6 +30,13 @@ jobs:
         env:
           # Served from a subpath: /<repo>/ (also the PWA scope). Enables the service worker.
           LP_BASE: /${{ github.event.repository.name }}/
+          # Optional cloud sync. Set these under Settings → Secrets and variables → Actions → Variables.
+          # They are public web-config values (they ship in the site's JS); leave unset for a local-only site.
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          VITE_LP_ADMIN_EMAILS: ${{ vars.VITE_LP_ADMIN_EMAILS }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

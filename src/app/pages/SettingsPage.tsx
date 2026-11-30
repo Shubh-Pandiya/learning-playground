@@ -4,6 +4,7 @@ import { downloadProgressBackup, importProgress, listStorageKeys, type ModuleId,
 import { Button, Callout, Card, CardHeader, ResetProgressButton, Tag, type Tone } from '@/shared/ui';
 import { allModules } from '../modules';
 import { StorageCard } from './StorageCard';
+import { CloudCard } from './CloudCard';
 import { UpdatesCard } from './UpdatesCard';
 
 type Status = { tone: 'ok' | 'bad'; text: string } | null;
@@ -89,6 +90,7 @@ export default function SettingsPage() {
       </div>
 
       <StorageCard />
+      <CloudCard />
 
       <UpdatesCard />
 

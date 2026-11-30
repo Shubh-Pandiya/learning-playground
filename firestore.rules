@@ -1,0 +1,44 @@
+rules_version = '2';
+
+// Learning Playground: optional cloud sync of learning progress.
+// One document per signed-in user at users/{uid}. Paste into Firebase console →
+// Firestore Database → Rules → Publish (or `firebase deploy --only firestore:rules`).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // The site owner(s): replace the placeholder with your Google email when you paste these
+    // rules into the Firebase console (no need to commit it). Use the same email in the
+    // VITE_LP_ADMIN_EMAILS variable. These rules are what actually restrict the /admin page.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ['admin@example.com'];
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Only the documented shape, and small enough that it can only hold progress.
+    // (d['keys'] is the field; d.keys() is the map's key list.)
+    function validProgressDoc() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['email', 'displayName', 'photoURL', 'lastActive', 'updatedAt', 'keys'])
+        && (!('keys' in d) || (d['keys'] is map && d['keys'].size() <= 50))
+        && (!('email' in d) || d.email == null || d.email == request.auth.token.email)
+        && (!('lastActive' in d) || d.lastActive is number);
+    }
+
+    match /users/{uid} {
+      // Learners read and write only their own progress; admins can read everyone's (never write).
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update: if isOwner(uid) && validProgressDoc();
+      allow delete: if isOwner(uid);
+    }
+
+    // Everything else is closed.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

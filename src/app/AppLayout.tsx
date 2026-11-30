@@ -5,6 +5,7 @@ import { cn } from '@/shared/cn';
 import { ThemeToggle } from '@/shared/ui';
 import { checkPersistentStorage, hasLearningProgress, requestPersistentStorage } from '@/shared/progress';
 import { BackupReminder } from './BackupReminder';
+import { CloudMenu } from './CloudMenu';
 import { ProgressMenu } from './ProgressMenu';
 import { tracks } from './modules';
 import { useActivity } from './today';
@@ -79,6 +80,7 @@ export function AppLayout() {
           <div className="ml-auto flex shrink-0 items-center gap-1">
             <ProgressMenu />
             <UpdateIndicator />
+            <CloudMenu />
             <NavLink
               to="/settings"
               aria-label="Settings"

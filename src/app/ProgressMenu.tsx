@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { HardDrive } from 'lucide-react';
 import { downloadProgressBackup, listStorageKeys, storageSize, useBackup } from '@/shared/progress';
 import { Button, ResetProgressButton } from '@/shared/ui';
+import { useCloud } from '@/shared/cloud';
 import { cn } from '@/shared/cn';
 import { allModules } from './modules';
 
@@ -23,6 +24,8 @@ export function ProgressMenu() {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const lastExportAt = useBackup((s) => s.lastExportAt);
+  const cloud = useCloud((s) => s.phase);
+  const user = useCloud((s) => s.user);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => setOpen(false), [pathname]);
@@ -69,7 +72,8 @@ export function ProgressMenu() {
           <p className="eyebrow">{mod.short} progress</p>
           <p className="mt-2 leading-relaxed text-muted">
             Saved automatically in <strong className="text-ink">this browser on this device</strong> ({keys} keys,{' '}
-            {kb(storageSize(mod.namespace))}). No account, no server.
+            {kb(storageSize(mod.namespace))}).{' '}
+            {cloud === 'off' ? 'No account, no server.' : user ? 'Also synced to your account.' : 'Sign in to sync it.'}
           </p>
           <p className="mt-2 font-mono text-[11px] text-faint">Last backup: {ago(lastExportAt)}</p>
           <div className="mt-3 flex flex-wrap gap-2">

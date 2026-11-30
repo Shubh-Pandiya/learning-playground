@@ -136,6 +136,27 @@ Storage safety (`safety.ts`): `downloadProgressBackup()` (export + remember the 
 `checkPersistentStorage()` + `useStoragePersistence` (`navigator.storage.persist()`; the
 layout requests it once there is saved progress), `storageSize(ns?)`, `hasLearningProgress()`.
 
+## Optional cloud sync — `import { … } from '@/shared/cloud'`
+
+When Firebase env vars are set (see the README, "Cloud sync"), signed-in users' progress syncs
+to Firestore at `users/{uid}`. Modules don't call anything: a localStorage interceptor
+(`tracker.ts`) notices writes to sync keys, and `firebase-sync.ts` (lazy-loaded, never in the main
+bundle) uploads and applies them.
+
+- **New progress key?** If a module adds a persisted store that should follow the user across
+  devices, add its key to `SYNC_KEYS` in `policy.ts`. Anything not listed stays on the device.
+  Fields named in `DEVICE_ONLY_FIELDS` (`note(s)`, `draft(s)`, `code`, `labSql`, `canvases`, …)
+  are stripped at any depth before upload and kept locally. Put private or large free text
+  under one of those names. Keep the synced part small: a Firestore doc is capped at 1 MB, and
+  the rules allow 50 keys.
+- When a remote change arrives, the store is rehydrated in place (`rehydratePersisted(key)` in
+  `persist.ts`). Components re-render with no reload.
+- API: `useCloud()` (`phase`, `user`, `isAdmin`, `lastSyncAt`, `error`), `isCloudConfigured`,
+  `signIn()`, `signOut({ keepLocal })`, `syncNow()`, `deleteCloudData()`, `listUsers()` (admin).
+  UI: `src/app/CloudMenu.tsx` (header), `src/app/pages/CloudCard.tsx` (Settings),
+  `src/app/pages/AdminPage.tsx` (`/admin`).
+- Sync bookkeeping lives at `lpsync:meta`, outside `lp:*`, so export, import and reset ignore it.
+
 ## Real SQL in the browser — PGlite
 
 `@electric-sql/pglite` (Postgres compiled to WASM) is installed and configured in

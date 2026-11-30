@@ -4,3 +4,9 @@ dist
 .tools
 .DS_Store
 .vite
+
+# Local-only env (e.g. Firebase values on a personal machine). Never commit.
+.env.local
+.env.*.local
+# Firebase emulator logs
+*-debug.log

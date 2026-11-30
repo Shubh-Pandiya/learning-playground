@@ -7,6 +7,7 @@ import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
 
 function RouteFallback() {
   return (
@@ -42,6 +43,14 @@ export default function App() {
           element={
             <Lazy>
               <SettingsPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="admin"
+          element={
+            <Lazy>
+              <AdminPage />
             </Lazy>
           }
         />
