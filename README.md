@@ -56,13 +56,26 @@ completions, scores, review schedules, streaks and module summaries. Notes, code
 text and saved canvases are stripped before upload and **stay on the device**.
 
 **How it behaves:**
-- localStorage stays the source of truth, so the app works offline. Changes upload about 1.5 s
-  later, and writes made offline go out when you reconnect.
-- Each key is merged newest-wins. The first time a device joins an account, both sides are
-  merged so nothing is lost.
+- localStorage stays the source of truth, so the app works offline. Every change is saved locally
+  at once and marked unsent.
+- **Uploads are batched** to stay inside Firebase's free daily quota (20K writes, 50K reads). A
+  change goes up after 30 s with no further changes, or at most 2 minutes after the first unsent
+  one. It goes immediately when you switch tabs, close the tab, sign out or press **Sync now**.
+  Anything that still didn't make it (crash, killed tab, offline) uploads the next time you open
+  the app on that device.
+- Unchanged values, the profile (written only when it changes) and a daily `lastActive` stamp
+  cost no extra writes. The live listener stops after a tab has been hidden for a minute and
+  resumes when you come back.
+  - A typical 20-minute session (10 lessons, 60 progress changes) went from about 61 writes and
+    62 reads to about 10 writes and 11 reads.
+- Per key, whichever side changed since the last sync wins. If both changed (two devices), or
+  the first time a device joins an account, both sides are merged so nothing is lost.
 - Resetting progress while signed in also clears it from the cloud.
 - *Settings → Cloud sync* has **Sync now**, **Sign out** (keep or remove local progress) and
   **Delete my cloud copy**.
+- The admin page loads only when you press **Load learners**: 25 at a time, most recently active
+  first, plus a count query for the total. It's cached until you press **Refresh**. Each learner
+  shown costs one read.
 - The admin page is read-only. `firestore.rules` enforces that learners can only read or write
   their own document and that only the admin emails can read everyone's.
 

@@ -77,9 +77,15 @@ export async function deleteCloudData(): Promise<void> {
   await s.deleteCloudData();
 }
 
-export type { AdminUserRow } from './firebase-sync';
-/** Every user's progress (admins only; enforced by Firestore rules). */
-export async function listUsers() {
+export type { AdminUserRow, AdminPage } from './firebase-sync';
+/** One page of learners' progress, newest activity first (admins only; enforced by Firestore rules). */
+export async function listUsers(after?: unknown) {
   const s = await sdk();
-  return s.listUsers();
+  return s.listUsers(after);
+}
+
+/** Number of learners with a cloud copy (admins only). */
+export async function countUsers() {
+  const s = await sdk();
+  return s.countUsers();
 }

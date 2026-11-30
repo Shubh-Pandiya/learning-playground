@@ -1,12 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LogIn, RefreshCw } from 'lucide-react';
-import { listUsers, signIn, useCloud, type AdminUserRow } from '@/shared/cloud';
+import { countUsers, listUsers, signIn, useCloud, type AdminUserRow } from '@/shared/cloud';
 import { Button, Callout, Card } from '@/shared/ui';
 import { allModules } from '../modules';
 import { timeAgo } from '../CloudMenu';
 
-type Load = { state: 'idle' | 'loading' | 'done'; rows: AdminUserRow[]; error: string | null };
+type Load = {
+  state: 'idle' | 'loading' | 'done';
+  rows: AdminUserRow[];
+  total: number | null;
+  /** Cursor for the next page; null when everything is loaded. */
+  next: unknown;
+  error: string | null;
+};
+const EMPTY: Load = { state: 'idle', rows: [], total: null, next: null, error: null };
+
+/** Kept for the browser session so revisiting the page costs no reads; Refresh reloads. */
+let cache: { uid: string; load: Load } | null = null;
 
 function pct(s?: { completed: number; total: number }) {
   return s && s.total > 0 ? Math.round((s.completed / s.total) * 100) : null;
@@ -15,22 +26,36 @@ function pct(s?: { completed: number; total: number }) {
 /** Owner-only overview of every signed-in learner. Firestore rules are what actually restrict it. */
 export default function AdminPage() {
   const { phase, user, isAdmin } = useCloud();
-  const [load, setLoad] = useState<Load>({ state: 'idle', rows: [], error: null });
+  const [load, setLoadState] = useState<Load>(() => (cache && cache.uid === user?.uid ? cache.load : EMPTY));
+  const setLoad = useCallback(
+    (f: (l: Load) => Load) =>
+      setLoadState((l) => {
+        const n = f(l);
+        if (user && n.state === 'done' && !n.error) cache = { uid: user.uid, load: n };
+        return n;
+      }),
+    [user],
+  );
+  const fail = (e: unknown) => (l: Load): Load => ({ ...l, state: 'done', error: e instanceof Error ? e.message : String(e) });
 
+  // Each learner shown is one Firestore read, so nothing loads until asked.
   const refresh = useCallback(() => {
     setLoad((l) => ({ ...l, state: 'loading', error: null }));
-    listUsers()
-      .then((rows) => setLoad({ state: 'done', rows, error: null }))
-      .catch((e: unknown) =>
-        setLoad({ state: 'done', rows: [], error: e instanceof Error ? e.message : String(e) }),
-      );
-  }, []);
+    Promise.all([listUsers(), countUsers()])
+      .then(([page, total]) => setLoad(() => ({ state: 'done', rows: page.rows, next: page.next, total, error: null })))
+      .catch((e: unknown) => setLoad((l) => fail(e)({ ...l, rows: [], next: null, total: null })));
+  }, [setLoad]);
 
-  useEffect(() => {
-    if (user && isAdmin) refresh();
-  }, [user, isAdmin, refresh]);
+  const more = useCallback(() => {
+    const after = load.next;
+    if (!after) return;
+    setLoad((l) => ({ ...l, state: 'loading', error: null }));
+    listUsers(after)
+      .then((page) => setLoad((l) => ({ ...l, state: 'done', rows: [...l.rows, ...page.rows], next: page.next })))
+      .catch((e: unknown) => setLoad(fail(e)));
+  }, [load.next, setLoad]);
 
-  const rows = useMemo(() => [...load.rows].sort((a, b) => (b.lastActive ?? 0) - (a.lastActive ?? 0)), [load.rows]);
+  const rows = load.rows;
 
   let body;
   if (phase === 'off') {
@@ -58,11 +83,18 @@ export default function AdminPage() {
     body = (
       <>
         <div className="mt-6 flex items-center gap-3">
-          <Button size="sm" icon={<RefreshCw size={13} className={load.state === 'loading' ? 'animate-spin' : ''} />} onClick={refresh}>
-            Refresh
+          <Button
+            size="sm"
+            variant={load.total === null ? 'primary' : undefined}
+            icon={<RefreshCw size={13} className={load.state === 'loading' ? 'animate-spin' : ''} />}
+            disabled={load.state === 'loading'}
+            onClick={refresh}
+          >
+            {load.total === null ? 'Load learners' : 'Refresh'}
           </Button>
-          <span className="font-mono text-xs text-faint">
-            {load.state === 'done' && !load.error && `${rows.length} learner${rows.length === 1 ? '' : 's'}`}
+          <span className="font-mono text-xs text-faint" data-testid="admin-count">
+            {load.total !== null &&
+              `showing ${rows.length} of ${load.total} learner${load.total === 1 ? '' : 's'}`}
           </span>
         </div>
         {load.error && (
@@ -110,6 +142,13 @@ export default function AdminPage() {
                   })}
                 </tr>
               ))}
+              {load.state === 'idle' && (
+                <tr>
+                  <td colSpan={3 + allModules.length} className="px-4 py-6 text-center text-muted">
+                    Press “Load learners” to fetch the list (each learner costs one Firestore read).
+                  </td>
+                </tr>
+              )}
               {load.state === 'done' && !load.error && rows.length === 0 && (
                 <tr>
                   <td colSpan={3 + allModules.length} className="px-4 py-6 text-center text-muted">
@@ -120,6 +159,11 @@ export default function AdminPage() {
             </tbody>
           </table>
         </Card>
+        {load.next !== null && (load.total === null || rows.length < load.total) && (
+          <Button size="sm" className="mt-3" disabled={load.state === 'loading'} onClick={more}>
+            Load more
+          </Button>
+        )}
         <p className="mt-3 text-xs text-faint">
           % = completed / total as each module reports it; ·n = reviews due. Notes, drafts and code never leave learners’ devices.
         </p>

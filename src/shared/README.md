@@ -152,10 +152,16 @@ bundle) uploads and applies them.
 - When a remote change arrives, the store is rehydrated in place (`rehydratePersisted(key)` in
   `persist.ts`). Components re-render with no reload.
 - API: `useCloud()` (`phase`, `user`, `isAdmin`, `lastSyncAt`, `error`), `isCloudConfigured`,
-  `signIn()`, `signOut({ keepLocal })`, `syncNow()`, `deleteCloudData()`, `listUsers()` (admin).
+  `signIn()`, `signOut({ keepLocal })`, `syncNow()`, `deleteCloudData()`, and for admins
+  `listUsers(after?)` (one page, `{ rows, next }`) and `countUsers()`.
   UI: `src/app/CloudMenu.tsx` (header), `src/app/pages/CloudCard.tsx` (Settings),
   `src/app/pages/AdminPage.tsx` (`/admin`).
 - Sync bookkeeping lives at `lpsync:meta`, outside `lp:*`, so export, import and reset ignore it.
+  Per key it stores `t` (this device's version) and `b` (the cloud version last confirmed);
+  `t !== b` means unsent.
+- Uploads are batched: 30 s idle, 2 min max, and immediately on hide, pagehide, sign-out and
+  Sync now. Writing a store many times in quick succession is cheap. Avoid writing synced keys on
+  a timer, because every distinct value can end up in an upload.
 
 ## Real SQL in the browser — PGlite
 

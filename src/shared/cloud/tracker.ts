@@ -8,8 +8,14 @@ import { isSyncKey, stripForCloud } from './policy';
 export const META_KEY = 'lpsync:meta';
 
 export interface KeyMeta {
+  /** Time of this device's latest version of the key (a local change, or the cloud copy it applied). */
   t: number;
   d?: true;
+  /**
+   * Cloud version (`t`) this device last confirmed. `t !== b` means a local change that the
+   * cloud hasn't acknowledged yet: it's uploaded on the next flush or the next app start.
+   */
+  b?: number;
 }
 
 export interface SyncMeta {
@@ -62,7 +68,8 @@ export function onLocalChange(fn: Listener): () => void {
 function stamp(key: string, deleted: boolean) {
   const m = readMeta();
   const t = Math.max(Date.now(), (m.keys[key]?.t ?? 0) + 1);
-  m.keys[key] = deleted ? { t, d: true } : { t };
+  const b = m.keys[key]?.b;
+  m.keys[key] = deleted ? { t, d: true, b } : { t, b };
   writeMeta(m);
   listeners.forEach((l) => l(key, deleted));
 }
