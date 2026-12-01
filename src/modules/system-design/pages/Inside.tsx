@@ -62,7 +62,8 @@ function Library() {
             <b className="text-ink">
               {bp.length}/{real.length} components done
             </b>
-            {folded > 0 && <> (+{folded} anti-patterns taught inside their replacement)</>}. Components not yet converted still have the SDE-3 guide.
+            {folded > 0 && <> (+{folded} anti-patterns taught inside their replacement)</>}.{' '}
+            {bp.length < real.length ? 'Components not yet converted still have the SDE-3 guide.' : 'Each also keeps its SDE-3 guide. Simulated labs and approximate numbers are labelled as such.'}
           </p>
         </div>
 
