@@ -1,35 +1,8 @@
-import { createPersistedStore, newCard, review, isDue, type RecallGrade, type ReviewCard } from '@/shared/progress';
-import type { Lang, PatternId } from './engine/types';
+import { createPersistedStore, newCard, review, isDue, type RecallGrade } from '@/shared/progress';
+import type { PatternId } from './engine/types';
+import { applyBuild, applyCompleted, isSolved, type BuildMode, type LearnStep, type ProblemProgress } from './progress-rules.ts';
 
-export type BuildMode = 'worked' | 'faded' | 'scratch';
-
-/** The learning steps of a problem page (its tabs). */
-export type LearnStep = 'understand' | 'visualize' | 'build' | 'reflect';
-
-export interface ProblemProgress {
-  /** watched a trace to the last frame */
-  visualized?: boolean;
-  /** correctly guessed the pattern before seeing it */
-  recognized?: boolean;
-  /** builder attempts / best mode completed */
-  attempts?: number;
-  built?: Partial<Record<BuildMode, boolean>>;
-  /** legacy: languages whose solution passed the removed in-site judge; kept so old completions still count */
-  judged?: Partial<Record<Lang, boolean>>;
-  /** steps the learner has looked at (visualize is tracked by `visualized`) */
-  viewed?: Partial<Record<LearnStep, boolean>>;
-  /** self-marked completion; undefined falls back to the older build/judge evidence */
-  completed?: boolean;
-  completedAt?: string;
-  hintsUsed?: number;
-  predictRight?: number;
-  predictTotal?: number;
-  /** self-explanation notes */
-  note?: string;
-  backendNote?: string;
-  card?: ReviewCard;
-  lastVisited?: string;
-}
+export { isSolved, type BuildMode, type LearnStep, type ProblemProgress };
 
 export interface PatternProgress {
   drillRight?: number;
@@ -95,13 +68,7 @@ export const useDsa = createPersistedStore<DsaState>(
       patch: (id, p) => upd(id, (x) => ({ ...x, ...p })),
       recordPrediction: (id, correct) =>
         upd(id, (x) => ({ ...x, predictRight: (x.predictRight ?? 0) + (correct ? 1 : 0), predictTotal: (x.predictTotal ?? 0) + 1 })),
-      recordBuild: (id, mode, success) =>
-        upd(id, (x) => {
-          const built = success ? { ...(x.built ?? {}), [mode]: true } : x.built;
-          // the first successful build enters the spaced-repetition queue
-          const card = x.card ?? (success && mode !== 'worked' ? review(newCard(), mode === 'scratch' ? 2 : 1) : undefined);
-          return { ...x, attempts: (x.attempts ?? 0) + 1, built, card };
-        }),
+      recordBuild: (id, mode, success) => upd(id, (x) => applyBuild(x, mode, success)),
       recordHint: (id) => upd(id, (x) => ({ ...x, hintsUsed: (x.hintsUsed ?? 0) + 1 })),
       markViewed: (id, step) =>
         set((s) => {
@@ -109,13 +76,7 @@ export const useDsa = createPersistedStore<DsaState>(
           if (x.viewed?.[step]) return s;
           return { problems: { ...s.problems, [id]: { ...x, viewed: { ...(x.viewed ?? {}), [step]: true } } }, activity: withActivity(s.activity) };
         }),
-      setCompleted: (id, done) =>
-        upd(id, (x) =>
-          done
-            ? // completing enters the spaced-review queue; an existing schedule is kept
-              { ...x, completed: true, completedAt: new Date().toISOString(), card: x.card ?? review(newCard(), 1) }
-            : { ...x, completed: false, completedAt: undefined },
-        ),
+      setCompleted: (id, done) => upd(id, (x) => applyCompleted(x, done)),
       recordDrill: (pattern, correct) =>
         set((s) => {
           const p = s.patterns[pattern] ?? {};
@@ -163,11 +124,6 @@ export const useDsa = createPersistedStore<DsaState>(
 // ---------------------------------------------------------------------------
 // Derived helpers
 // ---------------------------------------------------------------------------
-
-const legacyDone = (p: ProblemProgress) => !!(p.built?.faded || p.built?.scratch || Object.values(p.judged ?? {}).some(Boolean));
-
-/** Completed = self-marked. Problems finished before the manual mark existed still count until unmarked. */
-export const isSolved = (p?: ProblemProgress) => !!p && (p.completed ?? legacyDone(p));
 
 /** Which learning steps this problem's progress shows as seen. */
 export function stepsSeen(p?: ProblemProgress): Record<LearnStep, boolean> {
