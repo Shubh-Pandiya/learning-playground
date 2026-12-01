@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Highlight, type PrismTheme } from 'prism-react-renderer';
 import { cn } from '@/shared/cn';
+import { autoPair, deletePair, type Edit } from './autopair';
 
 // Lightweight code editor: a transparent textarea over a Prism-highlighted <pre> (same grid cell, so they
 // always line up). No dependency beyond prism-react-renderer, which the app already ships.
@@ -19,15 +20,28 @@ const theme: PrismTheme = {
 
 const INDENT = '    ';
 
-/** Insert text keeping the browser's undo stack when possible. */
-function insert(ta: HTMLTextAreaElement, text: string, onChange: (v: string) => void) {
+/** Replace the selection with `text`, keeping the browser's undo stack when possible, then select `sel`. */
+function insert(ta: HTMLTextAreaElement, text: string, onChange: (v: string) => void, sel?: [number, number]) {
   ta.focus();
-  if (!document.execCommand?.('insertText', false, text)) {
-    const { selectionStart: s, selectionEnd: e, value } = ta;
-    const v = value.slice(0, s) + text + value.slice(e);
-    onChange(v);
-    requestAnimationFrame(() => ta.setSelectionRange(s + text.length, s + text.length));
+  const { selectionStart: s, selectionEnd: e, value } = ta;
+  const [a, b] = sel ?? [s + text.length, s + text.length];
+  // insertText with '' is not reliably a delete; use the delete command for that.
+  const ok = text ? document.execCommand?.('insertText', false, text) : s === e || document.execCommand?.('delete', false);
+  if (ok) {
+    ta.setSelectionRange(a, b);
+    return;
   }
+  onChange(value.slice(0, s) + text + value.slice(e));
+  requestAnimationFrame(() => ta.setSelectionRange(a, b));
+}
+
+function apply(ta: HTMLTextAreaElement, edit: Edit, onChange: (v: string) => void) {
+  if (edit.text === null) {
+    ta.setSelectionRange(...edit.sel);
+    return;
+  }
+  ta.setSelectionRange(edit.from, edit.to);
+  insert(ta, edit.text, onChange, edit.sel);
 }
 
 export interface CodeEditorProps {
@@ -56,6 +70,7 @@ export function CodeEditor({ value, onChange, language, onRun, readOnly, classNa
       el.blur(); // keyboard users can leave the editor (Tab is captured for indentation)
       return;
     }
+    if (readOnly || e.nativeEvent.isComposing || e.key === 'Process') return;
     const { selectionStart: s, selectionEnd: end, value: v } = el;
     const lineStart = v.lastIndexOf('\n', s - 1) + 1;
     if (e.key === 'Tab') {
@@ -70,8 +85,7 @@ export function CodeEditor({ value, onChange, language, onRun, readOnly, classNa
         .map((l) => (e.shiftKey ? l.replace(/^( {1,4}|\t)/, '') : INDENT + l))
         .join('\n');
       el.setSelectionRange(lineStart, stop);
-      insert(el, next, onChange);
-      el.setSelectionRange(lineStart, lineStart + next.length);
+      insert(el, next, onChange, [lineStart, lineStart + next.length]);
       return;
     }
     if (e.key === 'Enter' && !e.shiftKey && !e.altKey) {
@@ -84,13 +98,28 @@ export function CodeEditor({ value, onChange, language, onRun, readOnly, classNa
       if (after && /[{([]$/.test(trimmed)) {
         // `{|}` → put the closer on its own line
         const base = /^\s*/.exec(line)![0];
-        insert(el, `\n${indent}\n${base}`, onChange);
         const pos = s + 1 + indent.length;
-        el.setSelectionRange(pos, pos);
+        insert(el, `\n${indent}\n${base}`, onChange, [pos, pos]);
         return;
       }
       insert(el, '\n' + indent, onChange);
       return;
+    }
+    if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const edit = autoPair(v, s, end, e.key, language);
+      if (edit) {
+        e.preventDefault();
+        apply(el, edit, onChange);
+      }
+      return;
+    }
+    if (e.key === 'Backspace' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const edit = deletePair(v, s, end, language);
+      if (edit) {
+        e.preventDefault();
+        apply(el, edit, onChange);
+        return;
+      }
     }
     if (e.key === 'Backspace' && s === end && s > lineStart) {
       const before = v.slice(lineStart, s);
