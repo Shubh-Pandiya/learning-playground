@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -8,6 +8,7 @@ import {
   Brain,
   Circle,
   CheckCircle2,
+  Code2,
   Eye,
   Lightbulb,
   NotebookPen,
@@ -23,11 +24,12 @@ import { parseCode, runTrace } from '../engine/tracer';
 import { problemById, problems } from '../problems';
 import { patternById, patterns } from '../data/patterns';
 import { categoryById } from '../data/categories';
-import { useDsa, MASTERY_LABELS, isSolved, mastery, stepsSeen, type LearnStep } from '../store';
+import { useDsa, MASTERY_LABELS, isSolved, mastery, stepsSeen, streak, type LearnStep } from '../store';
 import { Visualizer } from '../components/Visualizer';
 import { Builder } from '../components/Builder';
 import { ProblemStatement } from '../components/ProblemStatement';
-import { SolveLinks } from '../components/SolveLinks';
+import { TryButtons } from '../components/SolveLinks';
+import { CelebrationDialog, type CelebrationInfo } from '../components/Celebration';
 import { GotchaList, LangSwitch } from '../components/LangSwitch';
 import { LANG_META, gotchas, problemCode } from '../lang/code';
 import { useLang } from '../lang/store';
@@ -120,7 +122,7 @@ function ProblemPage({ problem }: { problem: Problem }) {
             )}
           </div>
         </div>
-        <SolveLinks problem={problem} />
+        <TryButtons problem={problem} size="sm" />
       </header>
 
       <ProblemStatement problem={problem} collapsible={revealed} />
@@ -323,6 +325,19 @@ function Understand({ problem, onGo }: { problem: Problem; onGo: (t: TabId) => v
           </ol>
         </section>
       </div>
+      <section data-testid="try-it-prompt" className="rounded-xl border-2 border-accent/40 bg-accent/5 p-4 lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="max-w-xl">
+            <div className="flex items-center gap-2 font-semibold text-ink">
+              <Code2 className="h-5 w-5 text-accent" /> Got the idea? Now try coding it yourself
+            </div>
+            <p className="mt-1 text-sm text-muted">
+              Write and submit your solution on LeetCode or NeetCode while the insight is fresh, then come back to watch it run, rebuild it and mark it complete.
+            </p>
+          </div>
+          <TryButtons problem={problem} />
+        </div>
+      </section>
     </div>
   );
 }
@@ -579,6 +594,14 @@ const STEP_LABEL: Record<TabId, string> = {
 function CompletionPanel({ problem, onGo }: { problem: Problem; onGo: (t: TabId) => void }) {
   const progress = useDsa((s) => s.problems[problem.id]);
   const setCompleted = useDsa((s) => s.setCompleted);
+  const [celebration, setCelebration] = useState<CelebrationInfo | null>(null);
+  const closeCelebration = useCallback(() => setCelebration(null), []);
+  const markComplete = () => {
+    const wasDone = isSolved(useDsa.getState().problems[problem.id]);
+    setCompleted(problem.id, true);
+    // setCompleted records today's activity first, so the streak already includes today
+    if (!wasDone) setCelebration({ title: problem.title, streak: streak(useDsa.getState().activity) });
+  };
   const seen = stepsSeen(progress);
   const done = isSolved(progress);
   const left = TABS.filter((t) => !seen[t.id]);
@@ -614,7 +637,7 @@ function CompletionPanel({ problem, onGo }: { problem: Problem; onGo: (t: TabId)
             </>
           ) : (
             <>
-              <Button variant="primary" icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => setCompleted(problem.id, true)}>
+              <Button variant="primary" icon={<CheckCircle2 className="h-4 w-4" />} onClick={markComplete}>
                 Mark as complete
               </Button>
               <p className="text-[11px] text-faint">
@@ -627,6 +650,11 @@ function CompletionPanel({ problem, onGo }: { problem: Problem; onGo: (t: TabId)
           )}
         </div>
       </div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
+        <span className="text-sm text-muted">Code it for real and submit it officially:</span>
+        <TryButtons problem={problem} size="sm" />
+      </div>
+      <CelebrationDialog info={celebration} onClose={closeCelebration} />
     </section>
   );
 }
