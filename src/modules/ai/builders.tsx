@@ -122,7 +122,7 @@ export function FlowBuilder({ stages, traps, onSolved }: { stages: Stage[]; trap
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{choices.map((s) => <Piece key={s.id} id={s.id} disabled={items.includes(s.id)} onAdd={() => add(s.id)} />)}</div>
       <DropZone items={items} remove={(i) => { setItems(items.filter((_, n) => n !== i)); setSolved(false); setFeedback(''); }} />
     </DndContext>
-    <div className="flex flex-wrap gap-2"><Button variant="primary" onClick={check}>Check the architecture</Button><Button onClick={() => { setItems([]); setSolved(false); setFeedback(''); }}>Reset flow</Button></div>
+    <div className="flex flex-wrap gap-2"><Button variant="primary" className="min-h-11" onClick={check}>Check the architecture</Button><Button className="min-h-11" onClick={() => { setItems([]); setSolved(false); setFeedback(''); }}>Reset flow</Button></div>
     {feedback && <div role="status"><Callout tone={solved ? 'ok' : 'warn'} title={solved ? 'Builder badge earned' : 'Trace the boundary'}>{feedback}</Callout></div>}
     {solved && <ol className="space-y-3">{stages.map((s, i) => <li key={s.id} className="text-sm"><strong>{i + 1}. {s.id}:</strong> {s.why}</li>)}</ol>}
   </div>;

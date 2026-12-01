@@ -48,8 +48,8 @@ test('interview bank has useful answers at every level and resolves lesson links
 });
 
 test('teaching renders before quiz and quiz is gated by every visited visual frame', () => {
-  const ui = readFileSync(new URL('./index.tsx', import.meta.url), 'utf8');
-  const lesson = ui.slice(ui.indexOf('function LessonBody'), ui.indexOf('function LessonRoute'));
+  const ui = readFileSync(new URL('./lesson.tsx', import.meta.url), 'utf8');
+  const lesson = ui.slice(ui.indexOf('export function LessonBody'));
   const headings = ['1. Why does this exist?', '2. Explained simply', '3. An everyday analogy', '4. Open the mechanism', '5. Explain it back', '6. Common mistakes', '7. Retrieve it from memory'];
   let position = -1;
   for (const heading of headings) {

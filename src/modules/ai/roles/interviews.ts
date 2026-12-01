@@ -1,0 +1,85 @@
+import type { Interview, Level } from '../types';
+import type { RoleId } from './types';
+
+function band(level: Level, rows: [string, string, string][]): Interview[] {
+  return rows.map(([lesson, question, answer]) => ({ level, lesson, question, answer }));
+}
+
+export const ROLE_INTERVIEWS: Record<RoleId, Interview[]> = {
+  backend: [
+    ...band('SDE-1', [
+      ['backend-first-request', 'What is different about adding a model to an existing API?', 'The API still needs authentication, validation, deadlines and clear failures. The model is a probabilistic dependency whose output can be plausible but unsupported, so check it before returning or acting on it.'],
+      ['backend-first-request', 'Do you need to train a model to use it in a backend?', 'No. Inference uses an already trained model. A backend can call an approved hosted model or a model it serves, while enforcing its own data, security and reliability policies.'],
+      ['backend-context', 'What is a context window?', 'It is the model-specific limit for the input and generated output together. Count with the correct tokenizer, reserve space for output and choose relevant authorized input rather than sending unlimited history.'],
+      ['backend-context', 'Why is a token not simply a word?', 'A tokenizer may split words into pieces or represent punctuation and other characters separately. Token counts depend on the exact model and affect both context limits and billing.'],
+      ['backend-contract', 'Is valid JSON enough to trust a model response?', 'No. Parse it, validate required fields and allowed values, then check business rules and authorization. A syntactically valid proposal can still be wrong or forbidden.'],
+      ['backend-contract', 'How would you handle an unsupported priority in generated JSON?', 'Reject it with a visible validation error or perform a bounded repair under an explicit policy. Do not silently substitute a value or perform a write before validation and authorization.'],
+      ['backend-first-rag', 'Explain a source-backed answer in ordinary backend terms.', 'Authenticate the caller, retrieve permitted relevant passages, give them to the model as evidence, and check citations and access before returning an answer. Return insufficient evidence when appropriate.'],
+      ['backend-first-rag', 'Does retrieval-augmented generation retrain the model?', 'No. RAG supplies retrieved evidence in the request context. Fine-tuning changes model parameters; each approach has different freshness, operational and evaluation tradeoffs.'],
+      ['backend-testing', 'How can you test an AI response without matching its exact wording?', 'Use deterministic checks for schema, access and citations, plus a clear quality rubric and reviewed examples for open-ended behavior. Compare against a baseline and include difficult cases.'],
+      ['backend-testing', 'Why keep a final test set separate from prompt tuning?', 'Repeatedly tuning on the same examples makes the measurement optimistic. Use development cases to iterate, then evaluate the frozen candidate on a held-out representative set.'],
+    ]),
+    ...band('SDE-2', [
+      ['backend-reliability', 'How should a backend handle a model provider returning 429?', 'Honor Retry-After when available, use bounded backoff with jitter and stay within the overall deadline and retry budget. If no approved fallback is available, return a clear unavailable response.'],
+      ['backend-reliability', 'Why is a timeout not proof that a write failed?', 'The remote service may have applied the write before the response was lost. Reconcile using the operation ID or retry only with an idempotency key the provider actually enforces.'],
+      ['backend-security', 'How would you isolate private retrieval for two tenants?', 'Resolve identity on the server, enforce tenant and document permissions during retrieval, scope caches and logs, and recheck access when needed. Never let a model or retrieved page grant access.'],
+      ['backend-security', 'Why is a prompt alone not a security boundary?', 'Untrusted user text, documents and tool results can contain instructions that redirect a model. Enforce least privilege, access checks, tool restrictions and approval in trusted application code.'],
+      ['backend-tools', 'What steps should happen before a model-proposed tool call?', 'Parse and validate the arguments, verify the caller and resource permissions, apply approval rules, and execute with scoped credentials. Bound calls and treat tool results as untrusted data.'],
+      ['backend-tools', 'How do you prevent a retried tool call from creating duplicate tickets?', 'Use a stable operation or idempotency key and make the service enforce it. If the result is ambiguous, reconcile the original operation before deciding whether to retry.'],
+      ['backend-performance', 'What is the tradeoff between streaming and buffering?', 'Streaming lowers the wait for visible output but partial text cannot be recalled. Buffering allows full-response validation before display but increases perceived latency; choose according to risk.'],
+      ['backend-performance', 'What belongs in a safe answer-cache key?', 'Include the relevant tenant and authorization scope, query and configuration versions, source freshness and expiry policy. Recheck access where needed; similar wording alone is not enough.'],
+      ['backend-observability', 'Which trace fields help diagnose an AI request?', 'Record request and tenant-scoped identifiers, stage timings, versions, token usage, error categories and policy outcomes. Minimize and redact content, restrict access and set retention limits.'],
+      ['backend-observability', 'Why is a 200 response not enough to measure quality?', 'The answer can be unsupported, cite the wrong source or fail the user’s task despite a successful HTTP response. Measure groundedness and task outcomes alongside availability and latency.'],
+    ]),
+    ...band('SDE-3', [
+      ['backend-gateway', 'How would you design a shared multi-tenant model gateway?', 'Authenticate tenants, enforce per-tenant quotas and bounded admission, route only to approved models, isolate credentials and caches, and expose redacted usage, quality and latency metrics with explicit failures.'],
+      ['backend-gateway', 'How do you protect an AI gateway from a traffic spike?', 'Use bounded queues, per-tenant concurrency limits and admission control before provider calls. Measure queue time and rejections, preserve deadlines and add capacity only after preventing cascading overload.'],
+      ['backend-rollout', 'How would you release a prompt or model change safely?', 'Version the model, prompt, schema and index; run held-out evaluations and shadow traffic, then canary with safety, quality, latency and cost gates. Keep a compatible rollback ready.'],
+      ['backend-rollout', 'Why can rolling back only the model be insufficient?', 'The prompt, output schema, retrieval index and model may be coupled. Restore a known-compatible configuration as a unit and verify that the rollback really works.'],
+      ['backend-cost', 'How would you decide when to route to a smaller model?', 'Evaluate representative tasks and failure slices first, then route only when quality, privacy and latency requirements are met. Measure total cost per successful task and cap escalation budgets.'],
+      ['backend-cost', 'What belongs in the cost estimate for an AI API?', 'Use traffic and realistic input/output token distributions, provider prices, retries and cache assumptions. Include retrieval, hosting, observability and operational costs, then compare against useful task outcomes.'],
+      ['backend-agent', 'When is a deterministic workflow better than an agent?', 'Prefer fixed transitions when the task is predictable and auditable, especially for consequential writes. Add model-directed choices only where evaluation shows value and bounded permissions control risk.'],
+      ['backend-agent', 'How should an agent recover from an uncertain payment?', 'Persist the operation ID, query or reconcile the original outcome and use a provider-enforced idempotency key before retrying. Keep approvals, step budgets and audit records outside the model.'],
+      ['backend-incidents', 'How would you handle a sudden rise in unsupported answers?', 'Contain the impact, inspect redacted traces and quality slices, identify whether retrieval or generation changed, and use only an evaluated allowed fallback. Add regression cases and verify recovery.'],
+      ['backend-incidents', 'What should an AI service return when its evidence source is unavailable?', 'Return an explicit unavailable or insufficient-evidence state, or an approved clearly labeled degraded path. Do not invent citations or quietly claim that an unsupported answer is grounded.'],
+    ]),
+  ],
+  data: [
+    ...band('SDE-1', [
+      ['data-first-pipeline', 'What does a data engineer contribute to a RAG application?', 'Build and operate the ingestion, validation, chunking and indexing pipeline, including lineage, freshness and access metadata. The application must still enforce authorization and verify answer support.'],
+      ['data-first-pipeline', 'What is the difference between ingestion and serving?', 'Ingestion collects data from sources. Serving makes prepared data available for an application to search or use; transformations and quality checks connect the two stages.'],
+      ['data-contracts', 'What metadata should accompany a document chunk?', 'Keep the source ID, source version, position, ownership and access metadata, plus the transformation version where useful. This enables traceable citations, updates, access enforcement and deletion.'],
+      ['data-contracts', 'Why is a content hash not always a sufficient document ID?', 'Identical text may appear in different source documents or tenants with different access rules. Preserve source identity and permissions even when hashes help identify duplicate content.'],
+      ['data-quality', 'What should happen to records that fail a quality check?', 'Keep them out of the published dataset, quarantine them with an actionable reason, record counts and notify an owner. Avoid silently dropping them or guessing missing required fields.'],
+      ['data-quality', 'Does automatic redaction eliminate all privacy risk?', 'No. Detectors can miss sensitive information or remove the wrong text. Combine minimization, access controls, retention limits, testing and appropriate human review.'],
+      ['data-chunking', 'Why split documents into chunks for retrieval?', 'Smaller passages can make relevant evidence easier to find and cite. Too-small chunks lose context, while very large chunks dilute relevance; choose sizes using representative evaluation.'],
+      ['data-chunking', 'What does overlap between chunks trade off?', 'Overlap can preserve context at boundaries, but repeats data, increases indexing cost and can create duplicate results. Measure whether the improved recall is worth those costs.'],
+      ['data-embeddings', 'What is an embedding in practical terms?', 'It is a list of numbers produced by a model to represent text for similarity comparison. Nearby vectors are candidates for search, not proof of truth or permission.'],
+      ['data-embeddings', 'Why track the embedding model version?', 'Query and document vectors must be compatible. Version the model and preprocessing with the index so changes can be evaluated, migrated and rolled back safely.'],
+    ]),
+    ...band('SDE-2', [
+      ['data-retrieval', 'When can hybrid search help?', 'Keyword search handles exact names or error codes well; vector search may find related wording. Combining their authorized candidates can improve recall, then a reranker can order the shortlist.'],
+      ['data-retrieval', 'Can a reranker recover evidence that retrieval never returned?', 'No. A reranker can only reorder its candidate set. Diagnose source parsing, chunking and initial retrieval when relevant evidence is missing from that set.'],
+      ['data-evaluation', 'How would you evaluate retrieval for a support assistant?', 'Create versioned representative questions with relevant authorized source labels. Measure recall at a stated k, ranking, access, freshness and latency, then evaluate answer support and citations separately.'],
+      ['data-evaluation', 'What does recall at five mean?', 'It is the fraction of labeled relevant items found in the first five results, averaged as defined by the evaluation. Specify whether the items are documents or chunks and how labels were made.'],
+      ['data-point-in-time', 'What is a point-in-time join?', 'For each historical prediction, select only feature values that describe an allowed time and were actually available by the decision time. This prevents future information from leaking into evaluation.'],
+      ['data-point-in-time', 'How do you choose a train/test split for repeated customers?', 'Match the deployment goal: use chronological splits for future events and group separation when measuring generalization to unseen customers. Check duplicate and future-derived information carefully.'],
+      ['data-incremental', 'How do you make a source-update pipeline safe to replay?', 'Use stable IDs and version-aware idempotent writes, apply changes durably before advancing checkpoints, and propagate deletes. Reconcile delayed or out-of-order events instead of overwriting newer data.'],
+      ['data-incremental', 'Why is deleting only the original document insufficient?', 'Derived chunks, vectors, answer caches, logs and backups may retain it. Track lineage, propagate deletion or tombstones under the retention policy and audit completion.'],
+      ['data-access', 'Where should document ACLs be enforced in RAG?', 'Resolve the user in trusted code and filter candidates during retrieval, before unauthorized text reaches a model or logs. Propagate access changes and recheck current permissions when needed.'],
+      ['data-access', 'How should permission changes affect an answer cache?', 'Scope entries by the appropriate identity and access policy, invalidate them on revocation or source changes, and recheck access before exposing cached content where required.'],
+    ]),
+    ...band('SDE-3', [
+      ['data-index-migration', 'How would you migrate to a new embedding model without breaking search?', 'Build a versioned parallel index, catch up updates and deletes, run quality and permission evaluations, then switch the query encoder and compatible index together. Keep the prior pair for rollback.'],
+      ['data-index-migration', 'Why are live changes important during an index backfill?', 'A long backfill can finish with outdated documents or resurrect deleted ones. Apply ongoing versioned changes and tombstones, measure lag and verify freshness before cutover.'],
+      ['data-freshness', 'How would you set a freshness SLO for document search?', 'Agree on the maximum source-change-to-searchable delay, including deletes. Instrument source capture, processing and indexing lag, measure tail behavior and alert when user-impacting targets are missed.'],
+      ['data-freshness', 'How do you handle late or out-of-order events?', 'Use stable source IDs, event and availability timestamps, version-aware application, durable checkpoints and replay. Define how late corrections and deletes propagate to derived assets.'],
+      ['data-feature-store', 'How do you reduce training-serving skew?', 'Version and reuse feature definitions, compare sampled offline and online outputs, use point-in-time historical joins and monitor freshness, missing values and schema changes.'],
+      ['data-feature-store', 'Why can an event timestamp alone be unsafe for a historical feature join?', 'A value may describe an earlier event but arrive after the prediction. Require it to have been available by the decision time as well as respecting the event-time rule.'],
+      ['data-platform', 'What would you standardize in an AI data platform?', 'Provide common contracts, lineage, quality checks, access enforcement, indexing, evaluations and observability with named owners. Let teams choose within those guardrails and measure outcomes and cost.'],
+      ['data-platform', 'How can a team reproduce a previous retrieval index?', 'Record source snapshots or versions, transformation and chunking versions, embedding model and preprocessing, index settings and access policies. Rebuild and compare with the original quality checks.'],
+      ['data-operations', 'How would you investigate an apparent retrieval-quality regression?', 'Check source coverage, parsing, freshness, permissions and index versions; compare labeled retrieval slices before blaming generation. Contain unsafe results and use a tested rollback or replay.'],
+      ['data-operations', 'Does detected data drift prove model quality degraded?', 'No. A distribution shift is a signal to investigate, not proof of harm. Compare relevant labeled outcomes and quality slices, while checking whether the data or collection process changed.'],
+    ]),
+  ],
+};

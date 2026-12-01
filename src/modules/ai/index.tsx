@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import { Link, NavLink, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { BrainCircuit, ArrowRight, BookOpen, FlaskConical, Layers, MessagesSquare, RotateCcw } from 'lucide-react';
-import { motion, useReducedMotion } from 'framer-motion';
-import { Button, Callout, Card, CodeBlock, Tag } from '@/shared/ui';
+import { Button, Callout, Card, Tag } from '@/shared/ui';
 import { useReportProgress } from '@/shared/progress';
 import { LESSONS, SOURCES } from './curriculum';
 import { INTERVIEWS } from './interviews';
-import type { Lesson, Level } from './types';
+import type { Level } from './types';
 import { DESIGNS, Designs } from './builders';
 import { LABS, Labs } from './labs';
+import { LessonBody, Question, quizId } from './lesson';
+import RoleCourse from './roles';
+import { ROLE_COURSES } from './roles/catalog';
 import { useAI } from './store';
 
 const LEVELS: Level[] = ['SDE-1', 'SDE-2', 'SDE-3'];
-const quizId = (lesson: Lesson, i: number) => `${lesson.id}:${i}`;
 function Reporter() {
   const state = useAI();
   const done = LESSONS.filter((l) => l.quiz.every((_, i) => state.reviews[quizId(l, i)]?.correct));
@@ -20,7 +21,7 @@ function Reporter() {
   const next = LESSONS.find((l) => !done.includes(l)) ?? LESSONS[0];
   useReportProgress('ai', {
     completed: done.length, total: LESSONS.length, unit: 'lessons', dueForReview: due.length,
-    detail: `${Object.keys(state.learned).length} visual lessons explored · ${LABS.filter((l) => state.labs[l.id]).length}/${LABS.length} lab reflections`,
+    detail: `${LESSONS.filter((l) => state.learned[l.id]).length} visual lessons explored · ${LABS.filter((l) => state.labs[l.id]).length}/${LABS.length} lab reflections`,
     resume: { label: next.title, path: `/ai/learn/${next.id}` },
     reviews: due.slice(0, 5).map(({ l }) => ({ label: l.title, path: '/ai/review', kind: 'review', minutes: 2 })),
     nextSteps: [{ label: next.title, path: `/ai/learn/${next.id}`, kind: 'learn', minutes: 15 }],
@@ -39,6 +40,7 @@ function Home() {
         <Link to={`/ai/learn/${next.id}`} className="inline-flex items-center gap-2 rounded bg-ink px-4 py-3 font-mono text-sm text-paper">Start / continue learning <ArrowRight size={16} /></Link>
       </div>
     </header>
+    <section className="space-y-3"><div><h2 className="font-mono text-xl font-semibold">Choose a practical role course</h2><p className="mt-2 text-sm text-muted">New to AI? Start with your existing engineering skills. These are separate paths; the general AI course remains below.</p></div><div className="grid gap-3 md:grid-cols-2">{(['backend', 'data'] as const).map((role) => <Link key={role} to={`/ai/${role}`}><Card interactive className="h-full space-y-3"><Tag>Beginner-friendly · SDE-1 to SDE-3</Tag><h3 className="font-mono font-semibold">{ROLE_COURSES[role].title}</h3><p className="text-sm text-muted">{ROLE_COURSES[role].description}</p><span className="text-sm text-accent">Open {ROLE_COURSES[role].short.toLowerCase()} course →</span></Card></Link>)}</div></section>
     <div className="grid gap-3 sm:grid-cols-3">{[
       ['01', 'Build intuition · SDE-1', 'Data, mathematics, ML, neural networks and transformer internals. Read the story, trace the code, then retrieve it from memory.'],
       ['02', 'Engineer systems · SDE-2/3', 'Serving, evaluation, privacy, reliable tools and design tradeoffs. Learn where models fit inside ordinary software systems.'],
@@ -53,45 +55,6 @@ function Home() {
     </section>
     <Card className="space-y-3"><h2 className="font-semibold">Scope and honest expectations</h2><p className="text-sm text-muted">This is an engineering foundation and interview practice course, not a claim to cover every research specialty or guarantee an interview outcome. Roles differ: use the deeper lessons and references to explore your target role. Simulations show mechanisms, not production-scale model quality. Begin with basic programming; the course explains the AI mathematics as you go.</p><Link className="text-sm text-accent underline" to="/ai/references">Official references and learning method →</Link></Card>
   </div>;
-}
-function Question({ lesson, index, review = false }: { lesson: Lesson; index: number; review?: boolean }) {
-  const state = useAI(), q = lesson.quiz[index];
-  const [answer, setAnswer] = useState<number | null>(null);
-  return <Card className="space-y-4"><Tag>{review ? 'Spaced retrieval' : 'Quiz after teaching'}</Tag><h3 className="font-semibold">{q.prompt}</h3><div className="grid gap-2">{q.options.map((option, i) => <Button key={option} disabled={answer !== null} active={answer === i} className="h-auto min-h-11 justify-start whitespace-normal py-3 text-left" onClick={() => { setAnswer(i); state.grade(quizId(lesson, index), i === q.answer); }}>{String.fromCharCode(65 + i)}. {option}</Button>)}</div>
-    {answer !== null && <div role="status"><Callout tone={answer === q.answer ? 'ok' : 'warn'} title={answer === q.answer ? 'Correct — now explain why' : `Not yet. Answer: ${q.options[q.answer]}`}>{q.why} {answer === q.answer ? 'Review is scheduled after a gap.' : 'This question returns in 10 minutes. Revisit the mechanism before retrying.'}</Callout></div>}
-  </Card>;
-}
-function LessonBody({ lesson }: { lesson: Lesson }) {
-  const reducedMotion = useReducedMotion();
-  const state = useAI(), [step, setStep] = useState(0), [seen, setSeen] = useState<Set<number>>(() => new Set([0]));
-  const [prediction, setPrediction] = useState(''), [quizOpen, setQuizOpen] = useState(false);
-  const frame = lesson.steps[step], index = LESSONS.indexOf(lesson);
-  const go = (n: number) => {
-    setStep(n); const visits = new Set([...seen, n]); setSeen(visits);
-    if (visits.size === lesson.steps.length) state.learn(lesson.id);
-  };
-  const unlocked = seen.size === lesson.steps.length || !!state.learned[lesson.id];
-  return <article className="space-y-8">
-    <header className="space-y-3"><Link to="/ai" className="text-sm underline">← Course map · {lesson.unit}</Link><div><Tag>{lesson.level}</Tag></div><h1 className="font-mono text-2xl font-semibold sm:text-3xl">{lesson.title}</h1><p className="text-sm text-muted">Read → picture → predict → step → explain → quiz. You are here to understand, not memorize labels.</p></header>
-    <section className="space-y-3"><h2 className="font-mono text-lg font-semibold">1. Why does this exist?</h2><Callout tone="info" title="The engineering problem">{lesson.why}</Callout></section>
-    <section className="space-y-3"><h2 className="font-mono text-lg font-semibold">2. Explained simply</h2>{lesson.explain.map((p) => <p key={p} className="max-w-3xl text-sm leading-7">{p}</p>)}<Card><h3 className="eyebrow mb-3">New words, decoded</h3><dl className="grid gap-4 sm:grid-cols-2">{lesson.terms.map(([term, meaning]) => <div key={term}><dt className="font-mono text-sm font-semibold text-accent">{term}</dt><dd className="mt-1 text-sm text-muted">{meaning}</dd></div>)}</dl></Card></section>
-    <section className="space-y-3"><h2 className="font-mono text-lg font-semibold">3. An everyday analogy</h2><Callout tone="tip">{lesson.analogy}</Callout></section>
-    <section className="space-y-4"><h2 className="font-mono text-lg font-semibold">4. Open the mechanism</h2><label className="block space-y-2 text-sm"><span>Before Next: predict what changes in the picture (ungraded).</span><input aria-label="Lesson prediction" className="w-full rounded border border-line bg-surface p-3" value={prediction} onChange={(e) => setPrediction(e.target.value)} placeholder="I expect ... because ..." /></label>
-      <div className="grid gap-4 xl:grid-cols-2"><div className="min-w-0 space-y-2"><p className="eyebrow">Conceptual JavaScript · highlighted line ↔ visual step</p><CodeBlock language="javascript" code={lesson.code} highlightLines={[frame.line]} /><p className="text-xs text-muted">Teaching snippets omit infrastructure; use the labs for runnable browser computations.</p></div>
-        <Card className="min-w-0 space-y-5"><div className="flex items-center justify-between gap-2"><h3 className="font-mono font-semibold">{frame.title}</h3><Tag>{step + 1}/{lesson.steps.length}</Tag></div>
-          <div className="grid gap-3" aria-label="Mechanism flow">{frame.values.map((box, i) => <motion.div key={`${step}-${i}`} initial={reducedMotion ? false : { opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, delay: reducedMotion ? 0 : i * 0.08 }} className={`flex min-h-14 items-center gap-3 rounded-xl border p-3 ${i === frame.values.length - 1 ? 'border-accent/40 bg-accent/10' : 'border-line bg-sunken'}`}><span aria-hidden="true" className="font-mono text-lg text-accent">{i + 1} →</span><span className="break-words font-mono text-sm">{box}</span></motion.div>)}</div>
-          <p aria-live="polite" className="min-h-16 text-sm leading-relaxed">{frame.detail}</p>
-          <div className="flex justify-between gap-2"><Button disabled={step === 0} onClick={() => go(step - 1)}>Previous</Button><Button disabled={step === lesson.steps.length - 1} onClick={() => go(step + 1)}>Next</Button></div>
-          <p className="text-xs text-muted">{seen.size}/{lesson.steps.length} steps explored. Code and picture change together; use Previous to retrace the mechanism.</p>
-        </Card>
-      </div>
-    </section>
-    <section className="space-y-3"><h2 className="font-mono text-lg font-semibold">5. Explain it back</h2><p className="text-sm text-muted">Hide the picture. Describe what each highlighted line changes, why it is needed, and what breaks if it is removed. Reopen the picture to check. Then connect this idea to an earlier lesson.</p></section>
-    <section className="space-y-3"><h2 className="font-mono text-lg font-semibold">6. Common mistakes</h2><div className="grid gap-3">{lesson.mistakes.map(([wrong, right]) => <Card key={wrong} className="grid gap-3 sm:grid-cols-2"><p className="text-sm"><strong className="text-bad">Avoid: </strong>{wrong}</p><p className="text-sm"><strong className="text-ok">Instead: </strong>{right}</p></Card>)}</div></section>
-    <section className="space-y-4"><h2 className="font-mono text-lg font-semibold">7. Retrieve it from memory</h2>{!unlocked ? <Callout title="Teach first" tone="warn">Step through every visual frame before opening the quiz.</Callout> : !quizOpen ? <Button variant="primary" onClick={() => setQuizOpen(true)}>I have studied this — open quiz</Button> : lesson.quiz.map((_, i) => <Question key={i} lesson={lesson} index={i} />)}</section>
-    <div className="flex flex-wrap gap-4 text-sm"><Link className="text-accent underline" to={lesson.lab ? `/ai/labs/${lesson.lab}` : '/ai/labs'}>{lesson.lab ? 'Try the related experiment' : 'Experiment arcade'}</Link><Link className="text-accent underline" to={`/ai/interviews?lesson=${lesson.id}`}>Related interview questions</Link></div>
-    <nav aria-label="Lesson navigation" className="flex flex-wrap justify-between gap-3">{index > 0 ? <Link className="text-sm underline" to={`/ai/learn/${LESSONS[index - 1].id}`}>← Previous lesson</Link> : <span />}{index < LESSONS.length - 1 && <Link className="text-sm text-accent underline" to={`/ai/learn/${LESSONS[index + 1].id}`}>Next: {LESSONS[index + 1].title} →</Link>}</nav>
-  </article>;
 }
 function LessonRoute() {
   const { id } = useParams(), lesson = LESSONS.find((l) => l.id === id);
@@ -125,13 +88,16 @@ function NotFound() { return <Callout title="Unknown AI course page" tone="warn"
 function LabRoute() { const { id } = useParams(); return id && !LABS.some((l) => l.id === id) ? <NotFound /> : <Labs key={id ?? 'all'} id={id} />; }
 function DesignRoute() { const { id } = useParams(); return id && !DESIGNS.some((d) => d.id === id) ? <NotFound /> : <Designs key={id ?? 'all'} id={id} />; }
 export default function AI() {
+  const { pathname } = useLocation();
+  const inRoleCourse = /^\/ai\/(?:backend|data)(?:\/|$)/.test(pathname);
   return <div className="mx-auto max-w-6xl space-y-6">
     <Reporter /><nav aria-label="AI course" className="flex flex-wrap gap-2 border-b border-line pb-4">{[
-      ['/ai', 'Course map', BookOpen], ['/ai/labs', 'Labs', FlaskConical], ['/ai/designs', 'System design', Layers], ['/ai/interviews', 'Interviews', MessagesSquare], ['/ai/review', 'Review', RotateCcw],
+      ['/ai', 'General course', BookOpen], ['/ai/backend', 'Backend course', BookOpen], ['/ai/data', 'Data course', BookOpen],
+      ...(!inRoleCourse ? [['/ai/labs', 'Labs', FlaskConical], ['/ai/designs', 'System design', Layers], ['/ai/interviews', 'Interviews', MessagesSquare], ['/ai/review', 'Review', RotateCcw]] : []),
     ].map(([path, label, Icon]) => {
       const Symbol = Icon;
-      return typeof path === 'string' && typeof label === 'string' && typeof Symbol !== 'string' && <NavLink key={path} to={path} end={path === '/ai'} className={({ isActive }) => `inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${isActive ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line text-muted'}`}><Symbol size={15} />{label}</NavLink>;
+      return typeof path === 'string' && typeof label === 'string' && typeof Symbol !== 'string' && <NavLink key={path} to={path} end={path === '/ai'} className={({ isActive }) => `inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-xs ${isActive ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line text-muted'}`}><Symbol size={15} />{label}</NavLink>;
     })}</nav>
-    <Routes><Route index element={<Home />} /><Route path="basics" element={<Home />} /><Route path="learn/:id" element={<LessonRoute />} /><Route path="labs" element={<LabRoute />} /><Route path="labs/:id" element={<LabRoute />} /><Route path="designs" element={<DesignRoute />} /><Route path="designs/:id" element={<DesignRoute />} /><Route path="interviews" element={<Interviews />} /><Route path="review" element={<Review />} /><Route path="references" element={<References />} /><Route path="*" element={<NotFound />} /></Routes>
+    <Routes><Route index element={<Home />} /><Route path="basics" element={<Home />} /><Route path="backend/*" element={<RoleCourse key="backend" role="backend" />} /><Route path="data/*" element={<RoleCourse key="data" role="data" />} /><Route path="learn/:id" element={<LessonRoute />} /><Route path="labs" element={<LabRoute />} /><Route path="labs/:id" element={<LabRoute />} /><Route path="designs" element={<DesignRoute />} /><Route path="designs/:id" element={<DesignRoute />} /><Route path="interviews" element={<Interviews />} /><Route path="review" element={<Review />} /><Route path="references" element={<References />} /><Route path="*" element={<NotFound />} /></Routes>
   </div>;
 }
