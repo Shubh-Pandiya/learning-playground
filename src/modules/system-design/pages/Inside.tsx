@@ -5,6 +5,7 @@ import { CATEGORY_LABEL, COMPONENTS } from '../data/components';
 import { ALL_INTERNALS, getInternals } from '../internals';
 import { InternalsView } from '../internals/InternalsView';
 import { hasDeep } from '../internals/deep';
+import { FOLDED_INTO, curriculumHost } from '../internals/curriculum';
 import { LAB_TITLE } from '../internals/labs';
 import type { LabId } from '../internals/types';
 import { useSd } from '../store';
@@ -30,6 +31,9 @@ function Library() {
   const seen = ALL_INTERNALS.filter((i) => inside[i.kind]?.seen).length;
   const assembled = ALL_INTERNALS.filter((i) => inside[i.kind]?.assembled).length;
   const guides = ALL_INTERNALS.filter((i) => inside[i.kind]?.guide).length;
+  const real = ALL_INTERNALS.filter((i) => !FOLDED_INTO[i.kind]);
+  const bp = real.filter((i) => curriculumHost(i.kind) === i.kind);
+  const folded = ALL_INTERNALS.filter((i) => FOLDED_INTO[i.kind] && curriculumHost(i.kind)).length;
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-6 py-7">
@@ -41,8 +45,9 @@ function Library() {
             <div className="eyebrow">Component internals</div>
             <h1 className="font-mono text-2xl font-semibold">How each box is actually built</h1>
             <p className="mt-1 max-w-2xl text-[13.5px] text-muted">
-              A box on a diagram hides a whole system. Each component has an SDE-3 guide (first principles, real architecture, latency budget, algorithms, failure modes with war
-              stories, numbers, tradeoffs), an animated anatomy you can rebuild by drag-and-drop, live labs, and senior-level interview drills with follow-up probes.
+              A box on a diagram hides a whole system. Each component has an SDE-3 guide (first principles, real architecture, latency budget, algorithms,
+              failure modes with war stories, numbers, tradeoffs), an animated anatomy you can rebuild by drag-and-drop, live labs, and senior-level interview
+              drills with follow-up probes.
             </p>
           </div>
           <div className="font-mono text-[12px] text-muted">
@@ -50,7 +55,18 @@ function Library() {
           </div>
         </div>
 
-        <div className="mt-5 rounded-xl border border-violet/30 bg-violet/[0.05] p-3">
+        <div className="mt-5 rounded-xl border border-accent/30 bg-accent/[0.05] p-3">
+          <div className="eyebrow mb-1 text-accent">0-to-Hero curriculum · 8-part blueprint</div>
+          <p className="text-[12.5px] text-muted">
+            ELI5 → internals → every strategy with a diagram → failure modes → comparison matrix → real tools → runnable lab + capacity math → interview drills.{' '}
+            <b className="text-ink">
+              {bp.length}/{real.length} components done
+            </b>
+            {folded > 0 && <> (+{folded} anti-patterns taught inside their replacement)</>}. Components not yet converted still have the SDE-3 guide.
+          </p>
+        </div>
+
+        <div className="mt-3 rounded-xl border border-violet/30 bg-violet/[0.05] p-3">
           <div className="eyebrow mb-2 flex items-center gap-1.5 text-violet">
             <FlaskConical size={13} /> Labs · change the algorithm, watch the system react
           </div>
@@ -89,8 +105,20 @@ function Library() {
                       <div className="truncate font-mono text-[10.5px] text-faint">{d.tech}</div>
                       <div className="mt-1 flex flex-wrap gap-1">
                         <span className="rounded bg-sunken px-1 font-mono text-[9.5px] text-muted">{i.parts.length} parts</span>
-                        {hasDeep(i.kind) && <span className={cn('rounded px-1 font-mono text-[9.5px]', p?.guide ? 'bg-ok/10 text-ok' : 'bg-accent/10 text-accent')}>SDE-3 guide{p?.guide ? ' ✓' : ''}</span>}
-                        {i.lab && <span className="rounded bg-violet/10 px-1 font-mono text-[9.5px] text-violet">{1 + (i.moreLabs?.length ?? 0)} lab{i.moreLabs?.length ? 's' : ''}</span>}
+                        {curriculumHost(i.kind) === i.kind && <span className="rounded bg-accent px-1 font-mono text-[9.5px] text-white">0→hero</span>}
+                        {FOLDED_INTO[i.kind] && curriculumHost(i.kind) && (
+                          <span className="rounded bg-sunken px-1 font-mono text-[9.5px] text-muted">in {FOLDED_INTO[i.kind]} blueprint</span>
+                        )}
+                        {hasDeep(i.kind) && (
+                          <span className={cn('rounded px-1 font-mono text-[9.5px]', p?.guide ? 'bg-ok/10 text-ok' : 'bg-accent/10 text-accent')}>
+                            SDE-3 guide{p?.guide ? ' ✓' : ''}
+                          </span>
+                        )}
+                        {i.lab && (
+                          <span className="rounded bg-violet/10 px-1 font-mono text-[9.5px] text-violet">
+                            {1 + (i.moreLabs?.length ?? 0)} lab{i.moreLabs?.length ? 's' : ''}
+                          </span>
+                        )}
                         {i.kafka && <span className="rounded bg-info/10 px-1 font-mono text-[9.5px] text-info">→ kafka</span>}
                         {p?.seen && !p.assembled && <span className="rounded bg-sunken px-1 font-mono text-[9.5px] text-faint">seen</span>}
                       </div>
@@ -128,7 +156,9 @@ function Detail({ kind }: { kind: ComponentKind }) {
                   i.kind === kind ? 'bg-accent/10 text-ink' : 'text-muted hover:bg-sunken hover:text-ink',
                 )}
               >
-                <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', inside[i.kind]?.assembled ? 'bg-ok' : inside[i.kind]?.seen ? 'bg-faint' : 'bg-line')} />
+                <span
+                  className={cn('h-1.5 w-1.5 shrink-0 rounded-full', inside[i.kind]?.assembled ? 'bg-ok' : inside[i.kind]?.seen ? 'bg-faint' : 'bg-line')}
+                />
                 <span className="truncate">{COMPONENTS[i.kind].name}</span>
                 {i.lab && <FlaskConical size={10} className="ml-auto shrink-0 text-violet" />}
               </Link>

@@ -13,6 +13,8 @@ import { Assemble } from './Assemble';
 import { DeepInterview } from './deep/DeepInterview';
 import { Guide, Takeaways } from './deep/Guide';
 import { hasDeep, useDeep } from './deep';
+import { Blueprint } from './curriculum/Blueprint';
+import { curriculumHost, useCurriculum } from './curriculum';
 import { getInternals } from './index';
 import { LAB_TITLE, LABS } from './labs';
 import type { Internals } from './types';
@@ -38,7 +40,10 @@ function Design({ data }: { data: Internals }) {
                     <button
                       key={x.label}
                       onClick={() => setPicked((p) => ({ ...p, [ki]: i }))}
-                      className={cn('rounded-md border px-2 py-0.5 font-mono text-[11px]', i === sel ? 'border-accent bg-accent/10 text-ink' : 'border-line text-muted hover:border-accent/50')}
+                      className={cn(
+                        'rounded-md border px-2 py-0.5 font-mono text-[11px]',
+                        i === sel ? 'border-accent bg-accent/10 text-ink' : 'border-line text-muted hover:border-accent/50',
+                      )}
                     >
                       {x.label}
                     </button>
@@ -113,7 +118,9 @@ function Interview({ data, warmup }: { data: Internals; warmup?: boolean }) {
   const [open, setOpen] = useState<Record<number, boolean>>({});
   return (
     <div className="space-y-2.5">
-      <p className="text-[12.5px] text-muted">{warmup ? 'Warm-up questions (SDE-2 level).' : 'Answer out loud (or in your head) before revealing. Retrieval beats re-reading.'}</p>
+      <p className="text-[12.5px] text-muted">
+        {warmup ? 'Warm-up questions (SDE-2 level).' : 'Answer out loud (or in your head) before revealing. Retrieval beats re-reading.'}
+      </p>
       {data.interview.map((q, i) => (
         <div key={i} className="rounded-lg border border-line bg-surface p-3">
           <p className="font-mono text-[12.5px] font-semibold leading-snug">
@@ -141,6 +148,8 @@ export function InternalsView({ kind, initialTab }: { kind: ComponentKind; initi
   const prog = useSd((s) => s.inside[kind]);
   const mark = useSd((s) => s.markInside);
   const deep = useDeep(kind);
+  const cur = useCurriculum(kind);
+  const host = curriculumHost(kind);
   const [tab, setTab] = useState<Tab>(initialTab ?? (hasDeep(kind) ? 'guide' : 'anatomy'));
   const labs = data?.lab ? [data.lab, ...(data.moreLabs ?? [])] : [];
   const [labIdx, setLabIdx] = useState(0);
@@ -212,7 +221,29 @@ export function InternalsView({ kind, initialTab }: { kind: ComponentKind; initi
           </button>
         ))}
       </div>
-      {tab === 'guide' && (deep ? <Guide d={deep} onReadAll={onReadAll} /> : loading)}
+      {tab === 'guide' &&
+        (deep && cur !== undefined ? (
+          cur ? (
+            <Blueprint kind={kind} c={cur} d={deep} onReadAll={onReadAll} onJump={(t) => setTab(t === 'lab' && !data.lab ? 'anatomy' : t)} />
+          ) : (
+            <>
+              {host && host !== kind && (
+                <div className="mx-auto mt-4 max-w-3xl px-4">
+                  <Callout tone="info" title="Taught as an anti-pattern">
+                    The full 8-part curriculum for this idea lives in{' '}
+                    <Link className="font-semibold underline" to={`/system-design/inside/${host}`}>
+                      {COMPONENTS[host].name}
+                    </Link>
+                    , where it is compared with the approach that replaces it.
+                  </Callout>
+                </div>
+              )}
+              <Guide d={deep} onReadAll={onReadAll} />
+            </>
+          )
+        ) : (
+          loading
+        ))}
       {tab === 'anatomy' && <Anatomy data={data} />}
       {tab === 'assemble' && <Assemble key={kind} data={data} onSolved={() => mark(kind, 'assembled')} />}
       {tab === 'design' && <Design data={data} />}
@@ -224,7 +255,10 @@ export function InternalsView({ kind, initialTab }: { kind: ComponentKind; initi
                 <button
                   key={l}
                   onClick={() => setLabIdx(i)}
-                  className={cn('rounded-md border px-2 py-0.5 font-mono text-[11px]', l === labId ? 'border-violet bg-violet/10 text-ink' : 'border-line text-muted hover:border-violet/50')}
+                  className={cn(
+                    'rounded-md border px-2 py-0.5 font-mono text-[11px]',
+                    l === labId ? 'border-violet bg-violet/10 text-ink' : 'border-line text-muted hover:border-violet/50',
+                  )}
                 >
                   {LAB_TITLE[l]}
                 </button>

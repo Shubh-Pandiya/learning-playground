@@ -130,7 +130,7 @@ export function DeepDive({ s, open, onToggle, idx, prefix = '4' }: { s: DeepSect
 }
 
 /** Waterfall of the request lifecycle: bars on a sqrt scale so µs-level stages stay visible next to ms-level ones. */
-function Waterfall({ d }: { d: Deep['lifecycle'] }) {
+export function Waterfall({ d }: { d: Deep['lifecycle'] }) {
   const [sel, setSel] = useState(0);
   const total = d.stages.reduce((a, s) => a + s.ms, 0);
   const scale = (ms: number) => Math.sqrt(ms);
@@ -156,11 +156,22 @@ function Waterfall({ d }: { d: Deep['lifecycle'] }) {
             acc += scale(st.ms);
             const share = total ? (st.ms / total) * 100 : 0;
             return (
-              <button key={i} onClick={() => setSel(i)} className={cn('grid w-full grid-cols-[minmax(90px,160px)_1fr_56px] items-center gap-2 rounded px-1 py-0.5 text-left', i === sel && 'bg-accent/10')}>
+              <button
+                key={i}
+                onClick={() => setSel(i)}
+                className={cn(
+                  'grid w-full grid-cols-[minmax(90px,160px)_1fr_56px] items-center gap-2 rounded px-1 py-0.5 text-left',
+                  i === sel && 'bg-accent/10',
+                )}
+              >
                 <span className={cn('truncate font-mono text-[11px]', i === sel ? 'font-semibold text-ink' : 'text-muted')}>{st.stage}</span>
                 <span className="relative h-3">
                   <span
-                    className={cn('absolute top-0 h-3 rounded-sm transition-all', share > 30 ? 'bg-bad/70' : share > 10 ? 'bg-warn/70' : 'bg-ok/60', i === sel && 'ring-2 ring-accent/60')}
+                    className={cn(
+                      'absolute top-0 h-3 rounded-sm transition-all',
+                      share > 30 ? 'bg-bad/70' : share > 10 ? 'bg-warn/70' : 'bg-ok/60',
+                      i === sel && 'ring-2 ring-accent/60',
+                    )}
                     style={{ left: `${left}%`, width: `${w}%` }}
                   />
                 </span>
@@ -169,7 +180,9 @@ function Waterfall({ d }: { d: Deep['lifecycle'] }) {
             );
           })}
         </div>
-        <p className="mt-1 text-[10.5px] text-faint">Bar widths use a √ scale so microsecond steps stay visible; colour = share of total (green &lt;10%, amber &lt;30%, red ≥30%).</p>
+        <p className="mt-1 text-[10.5px] text-faint">
+          Bar widths use a √ scale so microsecond steps stay visible; colour = share of total (green &lt;10%, amber &lt;30%, red ≥30%).
+        </p>
       </div>
       {s && (
         <div className="rounded-lg border border-line bg-surface p-2.5">
@@ -262,7 +275,10 @@ export function Guide({ d, onReadAll }: { d: Deep; onReadAll?: () => void }) {
           <button
             key={s.id}
             onClick={() => go(s.id)}
-            className={cn('shrink-0 rounded-md px-2 py-0.5 font-mono text-[10.5px]', active === s.id ? 'bg-accent text-paper' : 'text-muted hover:bg-ink/[0.05]')}
+            className={cn(
+              'shrink-0 rounded-md px-2 py-0.5 font-mono text-[10.5px]',
+              active === s.id ? 'bg-accent text-paper' : 'text-muted hover:bg-ink/[0.05]',
+            )}
           >
             {s.label}
           </button>
@@ -272,53 +288,12 @@ export function Guide({ d, onReadAll }: { d: Deep; onReadAll?: () => void }) {
       <div className="space-y-7">
         <section {...sec('problem')}>
           <H n="1" title="First principles" sub="Why it exists, what breaks without it, where it sits" />
-          <div className="space-y-2.5">
-            <P t={d.problem.why} />
-            <div className="rounded-lg border border-bad/30 bg-bad/[0.04] p-2.5">
-              <div className="mb-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-bad">without it</div>
-              <ul className="space-y-1">
-                {d.problem.withoutIt.map((w, i) => (
-                  <li key={i} className="flex gap-2 text-[12.5px] leading-relaxed">
-                    <XCircle size={13} className="mt-0.5 shrink-0 text-bad" />
-                    <span>
-                      <Rich text={w} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <P t={d.problem.position} className="text-muted" />
-            {d.problem.diagram && <Diagram d={d.problem.diagram} />}
-          </div>
+          <Problem p={d.problem} />
         </section>
 
         <section {...sec('architecture')}>
           <H n="2" title="Internal architecture" sub="The real building blocks, and how production systems build them" />
-          <div className="space-y-2.5">
-            <P t={d.architecture.overview} />
-            <Diagram d={d.architecture.diagram} />
-            <div className="grid gap-2 sm:grid-cols-2">
-              {d.architecture.blocks.map((b) => (
-                <div key={b.name} className="rounded-lg border border-line bg-surface p-2.5">
-                  <div className="font-mono text-[12px] font-semibold">{b.name}</div>
-                  <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
-                    <Rich text={b.what} />
-                  </p>
-                </div>
-              ))}
-            </div>
-            <div className="eyebrow pt-1">How real systems build it</div>
-            <div className="space-y-2">
-              {d.architecture.real.map((r) => (
-                <div key={r.name} className="rounded-lg border-l-2 border-accent/60 bg-surface px-3 py-2">
-                  <div className="font-mono text-[12px] font-semibold">{r.name}</div>
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink/85">
-                    <Rich text={r.how} />
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
+          <Architecture a={d.architecture} />
         </section>
 
         <section {...sec('lifecycle')}>
@@ -345,89 +320,18 @@ export function Guide({ d, onReadAll }: { d: Deep; onReadAll?: () => void }) {
 
         <section {...sec('scaling')}>
           <H n="5" title="Scaling & high availability" sub="Control plane vs data plane, multi-region, config propagation" />
-          <div className="space-y-2.5">
-            {d.scaling.body.map((b, i) => (
-              <P key={i} t={b} />
-            ))}
-            {d.scaling.diagram && <Diagram d={d.scaling.diagram} />}
-            <ul className="space-y-1">
-              {d.scaling.bullets.map((b, i) => (
-                <li key={i} className="flex gap-2 text-[12.5px] leading-relaxed">
-                  <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-info" />
-                  <span>
-                    <Rich text={b} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <Scaling s={d.scaling} />
         </section>
 
         <section {...sec('failures')}>
           <H n="6" title="Failure modes & war stories" sub="How it breaks, how you detect it, how you fix it" />
-          <div className="space-y-2">
-            {d.failures.map((f) => (
-              <div key={f.name} className="rounded-lg border border-line bg-surface p-2.5">
-                <div className="flex items-center gap-1.5 font-mono text-[12px] font-semibold text-bad">
-                  <AlertTriangle size={13} /> {f.name}
-                </div>
-                <div className="mt-1 grid gap-2 text-[12px] leading-relaxed sm:grid-cols-3">
-                  <div>
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-faint">symptom</div>
-                    <Rich text={f.symptom} />
-                  </div>
-                  <div>
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-info">detect</div>
-                    <Rich text={f.detect} />
-                  </div>
-                  <div>
-                    <div className="font-mono text-[10px] uppercase tracking-wider text-ok">mitigate</div>
-                    <Rich text={f.mitigate} />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="eyebrow mb-1.5 mt-3">War stories</div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {d.warStories.map((w) => (
-              <div key={w.title} className="rounded-lg border border-warn/40 bg-warn/[0.05] p-2.5">
-                <div className="flex items-start gap-1.5">
-                  <Siren size={14} className="mt-0.5 shrink-0 text-warn" />
-                  <div>
-                    <div className="font-mono text-[12px] font-semibold">{w.title}</div>
-                    <div className="font-mono text-[10px] text-faint">{w.source}</div>
-                  </div>
-                </div>
-                <p className="mt-1 text-[12px] leading-relaxed text-ink/85">
-                  <Rich text={w.what} />
-                </p>
-                <p className="mt-1 text-[12px] leading-relaxed">
-                  <span className="font-mono text-[10px] font-semibold uppercase text-ok">lesson </span>
-                  <Rich text={w.lesson} />
-                </p>
-              </div>
-            ))}
-          </div>
+          <Failures items={d.failures} />
+          <WarStories items={d.warStories} />
         </section>
 
         <section {...sec('numbers')}>
           <H n="7" title="Numbers & capacity math" sub="Napkin numbers worth memorising, then a worked estimate" />
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {d.numbers.map((n) => (
-              <div key={n.label} className="flex items-baseline gap-2 rounded-md border border-line bg-surface px-2.5 py-1.5">
-                <span className="min-w-0 flex-1 text-[12px] text-muted">
-                  {n.label}
-                  {n.note && (
-                    <span className="block text-[10.5px] text-faint">
-                      <Rich text={n.note} />
-                    </span>
-                  )}
-                </span>
-                <span className="shrink-0 font-mono text-[12px] font-semibold text-ink">{n.value}</span>
-              </div>
-            ))}
-          </div>
+          <Numbers items={d.numbers} />
           <div className="mt-2.5">
             <Capacity c={d.capacity} />
           </div>
@@ -436,21 +340,7 @@ export function Guide({ d, onReadAll }: { d: Deep; onReadAll?: () => void }) {
         <section {...sec('tradeoffs')}>
           <H n="8" title="Tradeoffs & alternatives" sub="Compare the real options, and know when NOT to use it" />
           <Table t={d.comparison} />
-          <div className="mt-2.5 rounded-lg border border-line bg-surface p-2.5">
-            <div className="mb-1 flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-bad">
-              <Ban size={12} /> when NOT to use it
-            </div>
-            <ul className="space-y-1">
-              {d.whenNot.map((w, i) => (
-                <li key={i} className="flex gap-2 text-[12.5px] leading-relaxed">
-                  <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-bad/70" />
-                  <span>
-                    <Rich text={w} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <WhenNot items={d.whenNot} />
         </section>
 
         <section {...sec('takeaways')}>
@@ -476,5 +366,187 @@ export function Takeaways({ items }: { items: string[] }) {
         ))}
       </ol>
     </div>
+  );
+}
+
+export function Problem({ p }: { p: Deep['problem'] }) {
+  return (
+    <>
+      <div className="space-y-2.5">
+        <P t={p.why} />
+        <div className="rounded-lg border border-bad/30 bg-bad/[0.04] p-2.5">
+          <div className="mb-1 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-bad">without it</div>
+          <ul className="space-y-1">
+            {p.withoutIt.map((w, i) => (
+              <li key={i} className="flex gap-2 text-[12.5px] leading-relaxed">
+                <XCircle size={13} className="mt-0.5 shrink-0 text-bad" />
+                <span>
+                  <Rich text={w} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <P t={p.position} className="text-muted" />
+        {p.diagram && <Diagram d={p.diagram} />}
+      </div>
+    </>
+  );
+}
+
+export function Architecture({ a }: { a: Deep['architecture'] }) {
+  return (
+    <>
+      <div className="space-y-2.5">
+        <P t={a.overview} />
+        <Diagram d={a.diagram} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          {a.blocks.map((b) => (
+            <div key={b.name} className="rounded-lg border border-line bg-surface p-2.5">
+              <div className="font-mono text-[12px] font-semibold">{b.name}</div>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-muted">
+                <Rich text={b.what} />
+              </p>
+            </div>
+          ))}
+        </div>
+        <div className="eyebrow pt-1">How real systems build it</div>
+        <div className="space-y-2">
+          {a.real.map((r) => (
+            <div key={r.name} className="rounded-lg border-l-2 border-accent/60 bg-surface px-3 py-2">
+              <div className="font-mono text-[12px] font-semibold">{r.name}</div>
+              <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink/85">
+                <Rich text={r.how} />
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function Scaling({ s }: { s: Deep['scaling'] }) {
+  return (
+    <>
+      <div className="space-y-2.5">
+        {s.body.map((b, i) => (
+          <P key={i} t={b} />
+        ))}
+        {s.diagram && <Diagram d={s.diagram} />}
+        <ul className="space-y-1">
+          {s.bullets.map((b, i) => (
+            <li key={i} className="flex gap-2 text-[12.5px] leading-relaxed">
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-info" />
+              <span>
+                <Rich text={b} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
+  );
+}
+
+export function Failures({ items }: { items: Deep['failures'] }) {
+  return (
+    <>
+      <div className="space-y-2">
+        {items.map((f) => (
+          <div key={f.name} className="rounded-lg border border-line bg-surface p-2.5">
+            <div className="flex items-center gap-1.5 font-mono text-[12px] font-semibold text-bad">
+              <AlertTriangle size={13} /> {f.name}
+            </div>
+            <div className="mt-1 grid gap-2 text-[12px] leading-relaxed sm:grid-cols-3">
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-wider text-faint">symptom</div>
+                <Rich text={f.symptom} />
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-wider text-info">detect</div>
+                <Rich text={f.detect} />
+              </div>
+              <div>
+                <div className="font-mono text-[10px] uppercase tracking-wider text-ok">mitigate</div>
+                <Rich text={f.mitigate} />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function WarStories({ items }: { items: Deep['warStories'] }) {
+  return (
+    <>
+      <div className="eyebrow mb-1.5 mt-3">War stories</div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {items.map((w) => (
+          <div key={w.title} className="rounded-lg border border-warn/40 bg-warn/[0.05] p-2.5">
+            <div className="flex items-start gap-1.5">
+              <Siren size={14} className="mt-0.5 shrink-0 text-warn" />
+              <div>
+                <div className="font-mono text-[12px] font-semibold">{w.title}</div>
+                <div className="font-mono text-[10px] text-faint">{w.source}</div>
+              </div>
+            </div>
+            <p className="mt-1 text-[12px] leading-relaxed text-ink/85">
+              <Rich text={w.what} />
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed">
+              <span className="font-mono text-[10px] font-semibold uppercase text-ok">lesson </span>
+              <Rich text={w.lesson} />
+            </p>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function Numbers({ items }: { items: Deep['numbers'] }) {
+  return (
+    <>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {items.map((n) => (
+          <div key={n.label} className="flex items-baseline gap-2 rounded-md border border-line bg-surface px-2.5 py-1.5">
+            <span className="min-w-0 flex-1 text-[12px] text-muted">
+              {n.label}
+              {n.note && (
+                <span className="block text-[10.5px] text-faint">
+                  <Rich text={n.note} />
+                </span>
+              )}
+            </span>
+            <span className="shrink-0 font-mono text-[12px] font-semibold text-ink">{n.value}</span>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+export function WhenNot({ items }: { items: string[] }) {
+  return (
+    <>
+      <div className="mt-2.5 rounded-lg border border-line bg-surface p-2.5">
+        <div className="mb-1 flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-bad">
+          <Ban size={12} /> when NOT to use it
+        </div>
+        <ul className="space-y-1">
+          {items.map((w, i) => (
+            <li key={i} className="flex gap-2 text-[12.5px] leading-relaxed">
+              <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-bad/70" />
+              <span>
+                <Rich text={w} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </>
   );
 }
