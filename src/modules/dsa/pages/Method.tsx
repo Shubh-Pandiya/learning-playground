@@ -29,7 +29,7 @@ export default function Method() {
           ))}
         </ol>
         <p className="mt-3 text-xs text-muted">
-          Mastery levels: {MASTERY_LABELS.map((l, i) => `${i} ${l}`).join(' · ')}. Level 4 needs a from-scratch build plus 3 successful spaced reviews.
+          Mastery levels: {MASTERY_LABELS.map((l, i) => `${i} ${l}`).join(' · ')}. Level 4 needs a from-scratch build plus 3 successful spaced reviews. Completion is separate: you mark a problem complete yourself once you have been through its steps, and that adds it to your review queue.
         </p>
       </section>
 

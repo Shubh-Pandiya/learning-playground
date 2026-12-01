@@ -3,6 +3,9 @@ import type { Lang, PatternId } from './engine/types';
 
 export type BuildMode = 'worked' | 'faded' | 'scratch';
 
+/** The learning steps of a problem page (its tabs). */
+export type LearnStep = 'understand' | 'visualize' | 'build' | 'reflect';
+
 export interface ProblemProgress {
   /** watched a trace to the last frame */
   visualized?: boolean;
@@ -11,8 +14,13 @@ export interface ProblemProgress {
   /** builder attempts / best mode completed */
   attempts?: number;
   built?: Partial<Record<BuildMode, boolean>>;
-  /** languages whose solution passed our in-site judge (Code tab) */
+  /** legacy: languages whose solution passed the removed in-site judge; kept so old completions still count */
   judged?: Partial<Record<Lang, boolean>>;
+  /** steps the learner has looked at (visualize is tracked by `visualized`) */
+  viewed?: Partial<Record<LearnStep, boolean>>;
+  /** self-marked completion; undefined falls back to the older build/judge evidence */
+  completed?: boolean;
+  completedAt?: string;
   hintsUsed?: number;
   predictRight?: number;
   predictTotal?: number;
@@ -45,6 +53,8 @@ export interface DsaState {
   recordPrediction: (id: string, correct: boolean) => void;
   recordBuild: (id: string, mode: BuildMode, success: boolean) => void;
   recordHint: (id: string) => void;
+  markViewed: (id: string, step: LearnStep) => void;
+  setCompleted: (id: string, done: boolean) => void;
   recordDrill: (pattern: PatternId, correct: boolean) => void;
   recordTransfer: (variantId: string, pattern: PatternId, correct: boolean, plan?: string) => void;
   setPatternNote: (pattern: PatternId, note: string) => void;
@@ -93,6 +103,19 @@ export const useDsa = createPersistedStore<DsaState>(
           return { ...x, attempts: (x.attempts ?? 0) + 1, built, card };
         }),
       recordHint: (id) => upd(id, (x) => ({ ...x, hintsUsed: (x.hintsUsed ?? 0) + 1 })),
+      markViewed: (id, step) =>
+        set((s) => {
+          const x = s.problems[id] ?? {};
+          if (x.viewed?.[step]) return s;
+          return { problems: { ...s.problems, [id]: { ...x, viewed: { ...(x.viewed ?? {}), [step]: true } } }, activity: withActivity(s.activity) };
+        }),
+      setCompleted: (id, done) =>
+        upd(id, (x) =>
+          done
+            ? // completing enters the spaced-review queue; an existing schedule is kept
+              { ...x, completed: true, completedAt: new Date().toISOString(), card: x.card ?? review(newCard(), 1) }
+            : { ...x, completed: false, completedAt: undefined },
+        ),
       recordDrill: (pattern, correct) =>
         set((s) => {
           const p = s.patterns[pattern] ?? {};
@@ -141,7 +164,20 @@ export const useDsa = createPersistedStore<DsaState>(
 // Derived helpers
 // ---------------------------------------------------------------------------
 
-export const isSolved = (p?: ProblemProgress) => !!(p?.built?.faded || p?.built?.scratch);
+const legacyDone = (p: ProblemProgress) => !!(p.built?.faded || p.built?.scratch || Object.values(p.judged ?? {}).some(Boolean));
+
+/** Completed = self-marked. Problems finished before the manual mark existed still count until unmarked. */
+export const isSolved = (p?: ProblemProgress) => !!p && (p.completed ?? legacyDone(p));
+
+/** Which learning steps this problem's progress shows as seen. */
+export function stepsSeen(p?: ProblemProgress): Record<LearnStep, boolean> {
+  return {
+    understand: !!p?.viewed?.understand,
+    visualize: !!p?.visualized,
+    build: !!(p?.viewed?.build || p?.built?.worked || p?.built?.faded || p?.built?.scratch),
+    reflect: !!(p?.viewed?.reflect || p?.note || p?.backendNote || (p?.card?.reps ?? 0) > 0),
+  };
+}
 
 /**
  * Mastery 0–4:
@@ -153,7 +189,7 @@ export function mastery(p?: ProblemProgress): number {
   if (p.card && p.card.reps >= 3 && p.built?.scratch) return 4;
   if (p.built?.scratch) return 3;
   if (p.built?.faded) return 2;
-  if (p.visualized || p.built?.worked || (p.predictTotal ?? 0) > 0) return 1;
+  if (p.visualized || p.built?.worked || (p.predictTotal ?? 0) > 0 || isSolved(p)) return 1;
   return 0;
 }
 

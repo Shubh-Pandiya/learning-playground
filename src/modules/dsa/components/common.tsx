@@ -5,7 +5,7 @@ import { Tag, type Tone as TagTone } from '@/shared/ui';
 import { cn } from '@/shared/cn';
 import type { Difficulty, PatternId } from '../engine/types';
 import { patternById } from '../data/patterns';
-import { mastery, MASTERY_LABELS, type ProblemProgress } from '../store';
+import { isSolved, mastery, MASTERY_LABELS, type ProblemProgress } from '../store';
 
 export const diffTone: Record<Difficulty, TagTone> = { Easy: 'ok', Medium: 'warn', Hard: 'bad' };
 
@@ -76,8 +76,8 @@ export function StatusIcon({ p, className }: { p?: ProblemProgress; className?: 
   const m = mastery(p);
   const cls = cn('h-4 w-4 shrink-0', className);
   if (m >= 4) return <Sparkles className={cn(cls, 'text-ok')} aria-label="mastered" />;
-  if (m >= 2) return <CheckCircle2 className={cn(cls, 'text-ok')} aria-label="built" />;
-  if (m === 1) return <CircleDot className={cn(cls, 'text-accent')} aria-label="explored" />;
+  if (isSolved(p)) return <CheckCircle2 className={cn(cls, 'text-ok')} aria-label="completed" />;
+  if (m >= 1) return <CircleDot className={cn(cls, 'text-accent')} aria-label="explored" />;
   return <Circle className={cn(cls, 'text-faint')} aria-label="new" />;
 }
 

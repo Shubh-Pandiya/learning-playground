@@ -10,7 +10,7 @@ import { problems, problemsByCategory } from '../problems';
 import { isProblemDue, isSolved, mastery, useDsa } from '../store';
 import { DifficultyTag, MasteryDots, PageHeader, PatternTag, StatusIcon } from '../components/common';
 
-type Status = 'all' | 'new' | 'started' | 'solved' | 'due';
+type Status = 'all' | 'new' | 'started' | 'completed' | 'due';
 
 export default function ProblemList() {
   const prog = useDsa((s) => s.problems);
@@ -34,7 +34,7 @@ export default function ProblemList() {
       if (pattern !== 'all' && p.pattern !== pattern) return false;
       if (status === 'new' && mastery(pr) > 0) return false;
       if (status === 'started' && (mastery(pr) === 0 || isSolved(pr))) return false;
-      if (status === 'solved' && !isSolved(pr)) return false;
+      if (status === 'completed' && !isSolved(pr)) return false;
       if (status === 'due' && !isProblemDue(pr)) return false;
       if (needle && !`${p.num} ${p.title} ${p.backend.title} ${p.signals.join(' ')}`.toLowerCase().includes(needle)) return false;
       return true;
@@ -46,7 +46,7 @@ export default function ProblemList() {
   return (
     <div>
       <PageHeader eyebrow="NeetCode 150" title="Problems">
-        Grouped in roadmap order. Each one has a step-through visualization, a drag-and-drop builder and a backend use-case. {solved}/{problems.length} built.
+        Grouped in roadmap order. Each one has a step-through visualization, a drag-and-drop builder and a backend use-case. Mark each one complete when you have been through it. {solved}/{problems.length} completed.
       </PageHeader>
 
       <div className="sticky top-[var(--header-h,3.5rem)] z-10 -mx-2 mb-6 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-paper/95 px-3 py-2 backdrop-blur">
@@ -60,7 +60,7 @@ export default function ProblemList() {
           />
         </div>
         <Seg value={diff} onChange={setDiff} options={['all', 'Easy', 'Medium', 'Hard']} />
-        <Seg value={status} onChange={setStatus} options={['all', 'new', 'started', 'solved', 'due']} />
+        <Seg value={status} onChange={setStatus} options={['all', 'new', 'started', 'completed', 'due']} />
         <select
           value={pattern}
           onChange={(e) => setPattern(e.target.value as PatternId | 'all')}

@@ -44,7 +44,7 @@ export default function Dashboard() {
       </PageHeader>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Stat label="built" value={`${built}/${problems.length}`} hint={`${explored} explored`} tone="ok" />
+        <Stat label="completed" value={`${built}/${problems.length}`} hint={`${explored} explored`} tone="ok" />
         <Stat label="patterns started" value={`${patterns.filter((p) => problems.some((x) => x.pattern === p.id && mastery(prog[x.id]) > 0)).length}/${patterns.length}`} />
         <Stat label="due for review" value={due} hint="spaced repetition" tone={due ? 'warn' : undefined} />
         <Stat label="recognition" value={drill.t ? `${Math.round((drill.r / drill.t) * 100)}%` : '—'} hint={`${drill.t} decisions`} tone="info" />
@@ -116,7 +116,7 @@ export default function Dashboard() {
                 <div className="text-sm font-medium text-ink group-hover:text-accent">{c.name}</div>
                 <ProgressBar value={done} max={Math.max(1, list.length)} size="xs" tone="ok" className="mt-2" />
                 <div className="mt-1 font-mono text-[10px] text-muted">
-                  {done}/{list.length} built · {exp} explored
+                  {done}/{list.length} completed · {exp} explored
                 </div>
               </Link>
             );

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -6,8 +6,8 @@ import {
   ArrowRight,
   Blocks,
   Brain,
+  Circle,
   CheckCircle2,
-  Code2,
   Eye,
   Lightbulb,
   NotebookPen,
@@ -23,7 +23,7 @@ import { parseCode, runTrace } from '../engine/tracer';
 import { problemById, problems } from '../problems';
 import { patternById, patterns } from '../data/patterns';
 import { categoryById } from '../data/categories';
-import { useDsa, MASTERY_LABELS, mastery } from '../store';
+import { useDsa, MASTERY_LABELS, isSolved, mastery, stepsSeen, type LearnStep } from '../store';
 import { Visualizer } from '../components/Visualizer';
 import { Builder } from '../components/Builder';
 import { ProblemStatement } from '../components/ProblemStatement';
@@ -34,14 +34,11 @@ import { useLang } from '../lang/store';
 import { DifficultyTag, MasteryDots, PatternTag, shuffle } from '../components/common';
 import type { RecallGrade } from '@/shared/progress';
 
-const CodeTab = lazy(() => import('../judge/ui/CodeTab'));
-
-type TabId = 'understand' | 'visualize' | 'build' | 'code' | 'reflect';
+type TabId = LearnStep;
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'understand', label: 'Understand', icon: <Lightbulb className="h-4 w-4" /> },
   { id: 'visualize', label: 'Visualize', icon: <Eye className="h-4 w-4" /> },
   { id: 'build', label: 'Build', icon: <Blocks className="h-4 w-4" /> },
-  { id: 'code', label: 'Code', icon: <Code2 className="h-4 w-4" /> },
   { id: 'reflect', label: 'Reflect & review', icon: <NotebookPen className="h-4 w-4" /> },
 ];
 
@@ -65,8 +62,10 @@ function ProblemPage({ problem }: { problem: Problem }) {
   const progress = useDsa((s) => s.problems[problem.id]);
   const visit = useDsa((s) => s.visit);
   const patch = useDsa((s) => s.patch);
-  const [revealed, setRevealed] = useState(() => !!progress?.recognized || progress?.recognized === false || !!progress?.visualized);
-  const tab = (params.get('tab') as TabId) || 'understand';
+  const [revealed, setRevealed] = useState(() => progress?.recognized !== undefined || !!progress?.visualized || !!progress?.viewed || isSolved(progress));
+  const raw = params.get('tab');
+  // old links may still point at the removed Code tab
+  const tab: TabId = TABS.some((t) => t.id === raw) ? (raw as TabId) : 'understand';
   const setTab = (t: TabId) => setParams((p) => (p.set('tab', t), p), { replace: true });
   const idx = problems.findIndex((p) => p.id === problem.id);
   const prev = problems[idx - 1];
@@ -76,6 +75,12 @@ function ProblemPage({ problem }: { problem: Problem }) {
   useEffect(() => {
     visit(problem.id);
   }, [problem.id, visit]);
+
+  const markViewed = useDsa((s) => s.markViewed);
+  useEffect(() => {
+    if (revealed && (tab === 'build' || tab === 'reflect')) markViewed(problem.id, tab);
+  }, [revealed, tab, problem.id, markViewed]);
+  const seen = stepsSeen(progress);
 
   return (
     <div className="space-y-5">
@@ -108,6 +113,11 @@ function ProblemPage({ problem }: { problem: Problem }) {
             {revealed ? <PatternTag id={problem.pattern} /> : <Tag variant="outline">pattern hidden — guess it first</Tag>}
             <MasteryDots p={progress} className="ml-1" />
             <span className="text-[11px] text-faint">{MASTERY_LABELS[mastery(progress)]}</span>
+            {isSolved(progress) && (
+              <Tag tone="ok" icon={<CheckCircle2 className="h-3 w-3" />} className="ml-1">
+                completed
+              </Tag>
+            )}
           </div>
         </div>
         <SolveLinks problem={problem} />
@@ -139,21 +149,15 @@ function ProblemPage({ problem }: { problem: Problem }) {
               >
                 {t.icon}
                 {t.label}
-                {t.id === 'visualize' && progress?.visualized && <CheckCircle2 className="h-3.5 w-3.5 text-ok" />}
-                {t.id === 'build' && (progress?.built?.scratch || progress?.built?.faded) && <CheckCircle2 className="h-3.5 w-3.5 text-ok" />}
-                {t.id === 'code' && progress?.judged && Object.values(progress.judged).some(Boolean) && <CheckCircle2 className="h-3.5 w-3.5 text-ok" />}
+                {seen[t.id] && <CheckCircle2 className="h-3.5 w-3.5 text-ok" />}
               </button>
             ))}
           </nav>
           {tab === 'understand' && <Understand problem={problem} onGo={setTab} />}
           {tab === 'visualize' && <VisualizeTab problem={problem} />}
           {tab === 'build' && <BuildTab problem={problem} onRun={() => setTab('visualize')} />}
-          {tab === 'code' && (
-            <Suspense fallback={<div className="text-sm text-muted">Loading editor…</div>}>
-              <CodeTab problem={problem} />
-            </Suspense>
-          )}
           {tab === 'reflect' && <Reflect problem={problem} />}
+          <CompletionPanel problem={problem} onGo={setTab} />
         </>
       )}
 
@@ -237,7 +241,9 @@ function RecognitionGate({ problem, onDone, onSkip }: { problem: Problem; onDone
 // ---------------------------------------------------------------------------
 
 function Understand({ problem, onGo }: { problem: Problem; onGo: (t: TabId) => void }) {
-  const [showInsight, setShowInsight] = useState(false);
+  const seenBefore = useDsa((s) => !!s.problems[problem.id]?.viewed?.understand);
+  const markViewed = useDsa((s) => s.markViewed);
+  const [showInsight, setShowInsight] = useState(seenBefore);
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="space-y-4">
@@ -259,7 +265,11 @@ function Understand({ problem, onGo }: { problem: Problem; onGo: (t: TabId) => v
           ) : (
             <div className="space-y-2">
               <p className="text-sm text-muted">Take 30 seconds and try to state the trick yourself before revealing it.</p>
-              <Button size="sm" variant="secondary" icon={<Sparkles className="h-4 w-4" />} onClick={() => setShowInsight(true)}>
+              <Button size="sm" variant="secondary" icon={<Sparkles className="h-4 w-4" />} onClick={() => {
+                  setShowInsight(true);
+                  markViewed(problem.id, 'understand');
+                }}
+              >
                 Reveal insight
               </Button>
             </div>
@@ -553,5 +563,70 @@ function Reflect({ problem }: { problem: Problem }) {
         </Button>
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+const STEP_LABEL: Record<TabId, string> = {
+  understand: 'Understand: read the signals and reveal the key insight',
+  visualize: 'Visualize: step through the run to the last frame',
+  build: 'Build: open the block builder and try assembling it',
+  reflect: 'Reflect: write your explanation or rate your recall',
+};
+
+/** Self-marked completion. Shows what the learner has looked at, but never blocks marking. */
+function CompletionPanel({ problem, onGo }: { problem: Problem; onGo: (t: TabId) => void }) {
+  const progress = useDsa((s) => s.problems[problem.id]);
+  const setCompleted = useDsa((s) => s.setCompleted);
+  const seen = stepsSeen(progress);
+  const done = isSolved(progress);
+  const left = TABS.filter((t) => !seen[t.id]);
+  return (
+    <section
+      data-testid="completion-panel"
+      className={cn('rounded-xl border-2 p-4', done ? 'border-ok/40 bg-ok/5' : 'border-line bg-surface shadow-paper')}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <div className="eyebrow mb-2">finish this problem</div>
+          <ul className="space-y-1 text-sm">
+            {TABS.map((t) => (
+              <li key={t.id} className="flex items-center gap-2">
+                {seen[t.id] ? <CheckCircle2 className="h-4 w-4 shrink-0 text-ok" /> : <Circle className="h-4 w-4 shrink-0 text-faint" />}
+                <button onClick={() => onGo(t.id)} className={cn('text-left hover:underline', seen[t.id] ? 'text-muted' : 'text-ink')}>
+                  {STEP_LABEL[t.id]}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="flex max-w-xs flex-col items-end gap-2 text-right">
+          {done ? (
+            <>
+              <div className="flex items-center gap-1.5 text-sm font-medium text-ok">
+                <CheckCircle2 className="h-4 w-4" /> Marked complete
+                {progress?.completedAt && <span className="font-normal text-muted">· {new Date(progress.completedAt).toLocaleDateString()}</span>}
+              </div>
+              <Button size="xs" variant="ghost" onClick={() => setCompleted(problem.id, false)}>
+                Unmark
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="primary" icon={<CheckCircle2 className="h-4 w-4" />} onClick={() => setCompleted(problem.id, true)}>
+                Mark as complete
+              </Button>
+              <p className="text-[11px] text-faint">
+                {left.length
+                  ? `Not viewed yet: ${left.map((t) => t.label.split(' ')[0]).join(', ')}. You decide when you are done.`
+                  : 'You have been through every step.'}{' '}
+                Completing adds it to your spaced-review queue.
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
