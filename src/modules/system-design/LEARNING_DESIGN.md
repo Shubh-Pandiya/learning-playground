@@ -100,6 +100,38 @@ Why this design:
 - **Follow-up probes** rehearse the "and then what?" questioning that distinguishes senior interviews.
 - **Consistent structure** builds a schema: the same 10 questions get asked of every new component.
 
+## 0-to-Hero curriculum: the 8-part blueprint
+
+Every real component also has a lazy-loaded curriculum (`internals/curriculum/data/<kind>.ts`, typed by `internals/curriculum/types.ts`). It's shown as numbered parts on the Guide tab and complements the SDE-3 guide rather than repeating it. The parts take you from a fresher's intuition to SDE-3 depth:
+
+1. **ELI5:** an everyday analogy in plain English, a table mapping it onto the technical parts, and key terms defined before they're used.
+2. **Internals:** an ASCII request/response lifecycle, plus memory, disk, network, protocol and control-plane details.
+3. **Strategies:** every standard variant an interviewer is likely to name (for example cache-aside, read- and write-through, write-behind, write-around and LRU/LFU/FIFO/ARC; or round robin through Maglev and L4 vs L7). Each has its own diagram, steps, pros, cons, use cases and when to avoid it.
+4. **Failure modes** beyond the guide's own, each with symptom, detection metric, prevention and fix.
+5. **Comparison matrix** (latency, consistency, complexity, cost, best for), plus CAP/PACELC only where it really applies.
+6. **Tools** with when to pick or avoid each, and company examples taken only from primary public sources.
+7. **Playground:** a runnable Python standard-library lab with real output to compare against, an optional real-tool config (not executed by our checks), checked capacity math with labelled assumptions, and "pick the strategy" practice.
+8. **Interview:** 5 rapid-fire questions and 2 structured scenarios (SDE-2 and SDE-3): clarify, estimate, design, failures, tradeoffs and the senior signal.
+
+Anti-pattern components (sticky sessions, in-process cache, 2PC across services, …) are taught as a strategy inside the curriculum of the component that replaces them, and their pages link there.
+
+`files/val/validate-curriculum.ts` enforces the blueprint. It:
+- runs every lab twice and checks that the output is deterministic and matches the shown sample;
+- recomputes every math step;
+- checks diagram width, ASCII-only text and alt text;
+- requires the named strategies and failures for each kind;
+- rejects duplicates of guide failures and over-claims;
+- with `LINKS=1`, checks that every source URL resolves.
+
+Why this design:
+- **Concreteness fading** (Fyfe et al.): analogy → mapping → mechanism → numbers.
+- **Dual coding** (Paivio): a diagram for every strategy.
+- **Enactive learning:** a runnable lab and math you can redo.
+- **Retrieval practice:** practice questions and rapid-fire.
+- **Transfer:** scenarios on new problems.
+
+Simulated labs and approximate numbers are labelled as such. The material does not claim to be exhaustive or to guarantee interview results.
+
 ## Principles applied
 
 1. **Worked example → faded guidance** (Sweller, Renkl). Learn mode builds the reference step by step. Build keeps feedback and 3 hint levels. Challenge allows 2 hints and hides the missing-parts list.
@@ -132,7 +164,7 @@ Why this design:
 - `engine/simulate.ts` is a napkin-math flow model. It routes read/write traffic through the graph and computes QPS, p99, errors, availability/SPOFs, durability, consistency and cost.
 - `engine/evaluate.ts` checks the requirements, scores closeness to the reference, and generates node/edge verdicts and hints.
 - `engine/diff.ts` diffs two evaluations into a change-log entry. `ui/ChangeLog.tsx` renders it.
-- `internals/` holds the per-component internals content (`data/*.ts`, typed by `internals/types.ts`), the views (`Anatomy`, `Assemble`, `InternalsView`) and the labs. `internals/deep/` holds the SDE-3 guides (`data/<kind>.ts`, one lazy chunk per component) and their UI (`Guide`, `Diagram`, `DeepInterview`).
+- `internals/` holds the per-component internals content (`data/*.ts`, typed by `internals/types.ts`), the views (`Anatomy`, `Assemble`, `InternalsView`) and the labs. `internals/deep/` holds the SDE-3 guides (`data/<kind>.ts`, one lazy chunk per component) and their UI (`Guide`, `Diagram`, `DeepInterview`). `internals/curriculum/` holds the 8-part blueprints (`data/<kind>.ts`, one lazy chunk each), `Blueprint.tsx` and `FOLDED_INTO` (anti-pattern → host component).
 - `senior/` holds each pattern's SDE-3 layer (`data/<patternId>.ts`, typed by `senior/types.ts`, one lazy chunk per pattern) and `SeniorView`.
 - `judgment/` holds review, incident and ADR cases (`data/*.ts`) and the drill pages are in `pages/{Practice,DesignReview,Incident,Adr}.tsx`.
 - `lld/` is the LLD track: `types.ts` (schema), `data/problems/*` (one file per problem, auto-registered), `data/{solid,uml,patterns,concurrency}.ts`, `pages/*`, `labs/{RaceLab,StateMachinePlayer}.tsx`, `ui/Uml.tsx` (React Flow UML canvas) and `store.ts` (`lp:sd:lld`).
