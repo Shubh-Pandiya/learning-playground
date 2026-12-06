@@ -1,28 +1,37 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Blocks, CalendarClock, Eye, PartyPopper } from 'lucide-react';
 import { Button, CodeBlock, Callout } from '@/shared/ui';
 import { cn } from '@/shared/cn';
 import type { RecallGrade } from '@/shared/progress';
 import { parseCode } from '../engine/tracer';
-import { problemById } from '../problems';
+import { problemById, problems } from '../problems';
 import { patternById } from '../data/patterns';
-import { isProblemDue, useDsa } from '../store';
+import { dueQueue, focusQueue, isProblemDue, useDsa } from '../store';
 import { DifficultyTag, PageHeader, PatternTag } from '../components/common';
 import { LangSwitch } from '../components/LangSwitch';
 import { LANG_META, problemCode } from '../lang/code';
 import { useLang } from '../lang/store';
 
 export default function Review() {
+  const focus = useSearchParams()[0].get('problem');
+  // remount when a different problem is requested so the queue snapshot is rebuilt
+  return <ReviewQueue key={focus ?? ''} focus={focus} />;
+}
+
+function ReviewQueue({ focus }: { focus: string | null }) {
   const prog = useDsa((s) => s.problems);
   const grade = useDsa((s) => s.grade);
   // snapshot the due list when the page opens so grading doesn't reshuffle it
   const [queue] = useState(() =>
-    Object.entries(useDsa.getState().problems)
-      .filter(([id, p]) => problemById[id] && isProblemDue(p))
-      .sort((a, b) => (a[1].card!.due < b[1].card!.due ? -1 : 1))
-      .map(([id]) => id),
+    focusQueue(
+      dueQueue(
+        problems.map((p) => p.id),
+        useDsa.getState().problems,
+      ),
+      focus,
+    ),
   );
   const [i, setI] = useState(0);
   const [stage, setStage] = useState<'recall' | 'reveal'>('recall');

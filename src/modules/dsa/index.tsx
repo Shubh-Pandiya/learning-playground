@@ -5,7 +5,7 @@ import { useReportProgress, type PlanItem, type ProgressSummary } from '@/shared
 import { cn } from '@/shared/cn';
 import { patternById, patterns } from './data/patterns';
 import { problemById, problems, TOTAL_PROBLEMS, variants } from './problems';
-import { isProblemDue, isSolved, mastery, useDsa, type ProblemProgress } from './store';
+import { dueQueue, isProblemDue, isSolved, mastery, useDsa, type ProblemProgress } from './store';
 import Dashboard from './pages/Dashboard';
 import ProblemList from './pages/ProblemList';
 import Playground from './pages/Playground';
@@ -32,15 +32,14 @@ const DAY = 86_400_000;
 
 function buildPlan(prog: Record<string, ProblemProgress>, transfer: Record<string, unknown>, last?: string) {
   const now = Date.now();
-  const reviews: PlanItem[] = problems
-    .filter((p) => isProblemDue(prog[p.id]))
-    .sort((a, b) => (prog[a.id].card!.due < prog[b.id].card!.due ? -1 : 1))
+  const reviews: PlanItem[] = dueQueue(problems.map((p) => p.id), prog)
     .slice(0, 5)
-    .map((p) => {
+    .map((id) => {
+      const p = problemById[id];
       const days = Math.floor((now - new Date(prog[p.id].card!.due).getTime()) / DAY);
       return {
         label: `Review: ${patternById[p.pattern].name} · ${p.title}`,
-        path: '/dsa/review',
+        path: `/dsa/review?problem=${p.id}`,
         kind: 'review',
         minutes: 3,
         detail: days > 0 ? `recall from memory · ${days} day${days === 1 ? '' : 's'} overdue` : 'recall from memory · due today',

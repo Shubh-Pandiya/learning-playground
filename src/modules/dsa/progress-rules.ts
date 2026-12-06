@@ -1,7 +1,7 @@
 /**
  * Pure progress rules for a problem, kept free of store/alias imports so node tests can run them.
  */
-import { newCard, review, type ReviewCard } from '../../shared/progress/spacedRepetition.ts';
+import { isDue, newCard, review, type ReviewCard } from '../../shared/progress/spacedRepetition.ts';
 import type { Lang } from './engine/types.ts';
 
 export type BuildMode = 'worked' | 'faded' | 'scratch';
@@ -61,4 +61,21 @@ export function applyCompleted(x: ProblemProgress, done: boolean, now = new Date
   return done
     ? { ...x, completed: true, completedAt: now.toISOString(), card: x.card ?? review(newCard(now), 1, now) }
     : { ...x, completed: false, completedAt: undefined };
+}
+
+/**
+ * The review queue: due problems, most overdue first, ties in roadmap order. The dashboard plan
+ * and the Review page both use it, so the same problem sits at the same position in each.
+ */
+export function dueQueue(roadmap: readonly string[], prog: Record<string, ProblemProgress | undefined>, now = new Date()): string[] {
+  return roadmap
+    .map((id, i) => ({ id, i, card: prog[id]?.card }))
+    .filter((x) => isDue(x.card, now))
+    .sort((a, b) => new Date(a.card!.due).getTime() - new Date(b.card!.due).getTime() || a.i - b.i)
+    .map((x) => x.id);
+}
+
+/** Opening review for a specific problem (e.g. from the session plan) starts with that problem. */
+export function focusQueue(queue: readonly string[], focus?: string | null): string[] {
+  return focus && queue.includes(focus) ? [focus, ...queue.filter((id) => id !== focus)] : [...queue];
 }

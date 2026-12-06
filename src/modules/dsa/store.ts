@@ -1,8 +1,8 @@
 import { createPersistedStore, newCard, review, isDue, type RecallGrade } from '@/shared/progress';
 import type { PatternId } from './engine/types';
-import { applyBuild, applyCompleted, isSolved, type BuildMode, type LearnStep, type ProblemProgress } from './progress-rules.ts';
+import { applyBuild, applyCompleted, dueQueue, focusQueue, isSolved, type BuildMode, type LearnStep, type ProblemProgress } from './progress-rules.ts';
 
-export { isSolved, type BuildMode, type LearnStep, type ProblemProgress };
+export { isSolved, dueQueue, focusQueue, type BuildMode, type LearnStep, type ProblemProgress };
 
 export interface PatternProgress {
   drillRight?: number;
