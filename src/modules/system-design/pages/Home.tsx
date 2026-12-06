@@ -1,13 +1,41 @@
 import { InsideTeaser } from './Inside';
 import { PracticeTeaser } from './Practice';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Brain, CalendarClock, Footprints, Hammer, Shuffle, Skull, Trophy } from 'lucide-react';
+import { ArrowRight, Brain, CalendarClock, Footprints, GraduationCap, Hammer, Shuffle, Skull, Trophy } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button, ProgressBar, Tag } from '@/shared/ui';
 import { PATTERNS, getPattern } from '../data/patterns';
 import { dueQuestions, isMastered, useSd, type PatternProgress } from '../store';
 import type { ComponentKind, Pattern } from '../types';
 import { IsoGlyph } from '../ui/iso';
+import { pathPlan, stepTitle } from '../path/plan';
+import { emptyPath, nextStep } from '../path/schedule';
+
+/** Entry to the 0-to-Hero study path: shows today's due reviews and the next step. */
+function StudyPathBanner() {
+  const path = useSd((s) => s.path) ?? emptyPath();
+  const plan = pathPlan(path);
+  const n = nextStep(path);
+  return (
+    <Link
+      to="/system-design/path"
+      data-testid="study-path-banner"
+      className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-accent/40 bg-accent/[0.06] px-4 py-3 transition hover:border-accent"
+    >
+      <GraduationCap size={22} className="shrink-0 text-accent" />
+      <div className="min-w-0 flex-1">
+        <div className="font-mono text-[14px] font-semibold text-ink">0-to-Hero study path</div>
+        <div className="text-[12px] text-muted">
+          {plan.done ? `${plan.done}/${plan.total} steps` : '14 weeks + mocks'} · {plan.due ? `${plan.due} review(s) due today` : 'spaced reviews at 1, 3, 7, 21 days'}
+          {n ? ` · next: ${stepTitle(n)}` : ''}
+        </div>
+      </div>
+      <span className="flex items-center gap-1 font-mono text-[12px] text-accent">
+        {plan.done ? 'Continue' : 'Start'} <ArrowRight size={13} />
+      </span>
+    </Link>
+  );
+}
 
 const GROUPS: Pattern['group'][] = ['Scaling', 'Data', 'Messaging', 'Reliability', 'Architecture'];
 
@@ -114,6 +142,8 @@ export function Home() {
             )}
           </div>
         </div>
+
+        <StudyPathBanner />
 
         <div className="mt-6 grid gap-3 md:grid-cols-[1fr_auto]">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

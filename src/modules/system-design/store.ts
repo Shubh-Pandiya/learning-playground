@@ -6,6 +6,8 @@ import { INCIDENTS } from './judgment/data/incidents';
 import { REVIEWS } from './judgment/data/reviews';
 import type { ComponentKind, GEdge, GNode } from './types';
 import { lldSummary, useLld } from './lld/store';
+import { emptyPath, emptyUnit, learn, recordAttempt, reviewUnit, type DesignAttempt, type Gap, type PathState } from './path/schedule';
+import { pathPlan } from './path/plan';
 
 export type Mode = 'learn' | 'build' | 'challenge';
 
@@ -65,6 +67,8 @@ interface SdData {
   /** `${type}:${id}` → result */
   drills: Record<string, DrillResult>;
   adrDrafts: Record<string, AdrDraft>;
+  /** 0-to-Hero study path (spaced ladder, design attempts, gap log). */
+  path: PathState;
 }
 
 interface SdActions {
@@ -81,6 +85,15 @@ interface SdActions {
   markInside: (kind: ComponentKind, field: keyof InsideProgress) => void;
   recordDrill: (type: DrillType, id: string, score: number) => void;
   saveAdrDraft: (id: string, d: AdrDraft) => void;
+  pathTouch: () => void;
+  /** Marks a loop step done; when `complete` the unit is learned and its review ladder starts. */
+  pathStepDone: (unitId: string, step: string, complete?: boolean) => void;
+  pathReview: (unitId: string, pass: boolean) => void;
+  pathStudied: (designId: string) => void;
+  /** Saves a design attempt, logs missed points as gaps and closes gaps that are now covered. */
+  pathAttempt: (designId: string, a: DesignAttempt, missed: Gap[], covered: string[]) => void;
+  pathMixed: (right: boolean) => void;
+  pathDraft: (key: string, text: string) => void;
 }
 
 export type SdState = SdData & SdActions;
@@ -115,6 +128,7 @@ export const useSd = createPersistedStore<SdState>(
       inside: {},
       drills: {},
       adrDrafts: {},
+      path: emptyPath(),
       visit: (id, mode) => {
         patch(id, () => ({ lastVisited: new Date().toISOString() }));
         set({ last: { id, mode } });
@@ -147,6 +161,44 @@ export const useSd = createPersistedStore<SdState>(
           return { drills: { ...s.drills, [k]: { best: Math.max(cur?.best ?? 0, score), attempts: (cur?.attempts ?? 0) + 1, at: new Date().toISOString() } } };
         }),
       saveAdrDraft: (id, d) => set((s) => ({ adrDrafts: { ...s.adrDrafts, [id]: d } })),
+      pathTouch: () => set((s) => (s.path?.start ? {} : { path: { ...emptyPath(), ...s.path, start: new Date().toISOString() } })),
+      pathStepDone: (unitId, step, complete) =>
+        set((s) => {
+          const p = { ...emptyPath(), ...s.path };
+          const cur = p.units[unitId] ?? emptyUnit();
+          let u = cur.steps.includes(step) ? cur : { ...cur, steps: [...cur.steps, step] };
+          if (complete) u = learn(u);
+          return u === cur ? {} : { path: { ...p, start: p.start ?? new Date().toISOString(), units: { ...p.units, [unitId]: u } } };
+        }),
+      pathReview: (unitId, pass) =>
+        set((s) => {
+          const p = { ...emptyPath(), ...s.path };
+          return { path: { ...p, units: { ...p.units, [unitId]: reviewUnit(p.units[unitId] ?? emptyUnit(), pass) } } };
+        }),
+      pathStudied: (designId) =>
+        set((s) => {
+          const p = { ...emptyPath(), ...s.path };
+          const d = p.designs[designId] ?? { attempts: [] };
+          return d.studied ? {} : { path: { ...p, start: p.start ?? new Date().toISOString(), designs: { ...p.designs, [designId]: { ...d, studied: true } } } };
+        }),
+      pathAttempt: (designId, a, missed, covered) =>
+        set((s) => {
+          const p = { ...emptyPath(), ...s.path };
+          const gaps = { ...p.gaps };
+          for (const g of missed) gaps[g.id] = { ...g, at: gaps[g.id]?.at ?? g.at, closed: undefined };
+          for (const id of covered) if (gaps[id] && !gaps[id].closed) gaps[id] = { ...gaps[id], closed: a.at };
+          return { path: { ...p, start: p.start ?? a.at, gaps, designs: { ...p.designs, [designId]: recordAttempt(p.designs[designId], a) } } };
+        }),
+      pathMixed: (right) =>
+        set((s) => {
+          const p = { ...emptyPath(), ...s.path };
+          return { path: { ...p, mixed: { right: p.mixed.right + (right ? 1 : 0), total: p.mixed.total + 1 } } };
+        }),
+      pathDraft: (key, text) =>
+        set((s) => {
+          const p = { ...emptyPath(), ...s.path };
+          return { path: { ...p, drafts: { ...p.drafts, [key]: text } } };
+        }),
     };
   },
   {
@@ -160,6 +212,7 @@ export const useSd = createPersistedStore<SdState>(
       inside: s.inside,
       drills: s.drills,
       adrDrafts: s.adrDrafts,
+      path: s.path,
     }),
   },
 );
@@ -227,16 +280,18 @@ export function useSdReport() {
   const lldCards = useLld((s) => s.cards);
   const lldDone = useLld((s) => s.done);
   const lld = lldSummary({ problems: lldProblems, cards: lldCards, done: lldDone });
-  const detail = `HLD: ${walked} walkthroughs · ${mastered} mastered · ${nDrills} drills · LLD: ${lld.solved}/${lld.total} problems`;
-  const reviews = [...reviewPlan(cards), ...lld.reviews];
-  const nextSteps = [...nextPlan(patterns, drills).slice(0, 2), ...lld.next];
+  const path = useSd((s) => s.path);
+  const sp = pathPlan(path ?? emptyPath());
+  const detail = `Path: ${sp.done}/${sp.total} steps · HLD: ${walked} walkthroughs · ${mastered} mastered · ${nDrills} drills · LLD: ${lld.solved}/${lld.total} problems`;
+  const reviews = [...sp.reviews, ...reviewPlan(cards), ...lld.reviews];
+  const nextSteps = [...sp.next, ...nextPlan(patterns, drills).slice(0, 2), ...lld.next];
   const planKey = [...reviews, ...nextSteps].map((x) => x.label + x.detail).join('|');
   useEffect(() => {
     try {
-      reportProgress('system-design', { completed: built, total: PATTERNS.length, unit: 'patterns', detail, dueForReview: due + lld.due, resume, reviews, nextSteps });
+      reportProgress('system-design', { completed: built, total: PATTERNS.length, unit: 'patterns', detail, dueForReview: due + lld.due + sp.due, resume, reviews, nextSteps });
     } catch {
       // progress reporting must never break the module
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, detail, due, lld.due, resume.path, planKey]);
+  }, [built, detail, due, lld.due, sp.due, resume.path, planKey]);
 }

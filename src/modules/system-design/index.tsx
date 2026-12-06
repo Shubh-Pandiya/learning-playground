@@ -15,8 +15,10 @@ import { Incident } from './pages/Incident';
 import { Adr } from './pages/Adr';
 
 const Lld = lazy(() => import('./lld'));
+const StudyPath = lazy(() => import('./path/pages'));
 
 const HLD_LINKS = [
+  { to: '/system-design/path', label: 'Study path' },
   { to: '/system-design', label: 'Patterns', end: true },
   { to: '/system-design/inside', label: 'Components' },
   { to: '/system-design/practice', label: 'Judgment' },
@@ -98,6 +100,14 @@ export default function SystemDesignModule() {
             element={
               <Suspense fallback={<div className="p-8 font-mono text-[12px] text-faint">Loading LLD track…</div>}>
                 <Lld />
+              </Suspense>
+            }
+          />
+          <Route
+            path="path/*"
+            element={
+              <Suspense fallback={<div className="p-8 font-mono text-[12px] text-faint">Loading study path…</div>}>
+                <StudyPath />
               </Suspense>
             }
           />

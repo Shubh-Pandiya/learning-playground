@@ -30,7 +30,28 @@ The module is split by a track switch at the top. **HLD** (`/system-design`) ask
 - **Concurrency and state:** a step-through race/deadlock lab (check-then-act vs `synchronized` vs CAS; lock ordering vs `tryLock`), playable state machines that reject illegal events, and the Java concurrency concepts interviews probe.
 - **Review:** a spaced-repetition queue interleaving problem, SOLID, pattern and code questions (misuse, look-alike and code-review snippets), with the source hidden so you must recognise which idea applies.
 
-### Principles applied in LLD
+### 0-to-Hero study path (`/system-design/path`)
+
+A guided order through everything above, built on 8 methods. It reuses the 34 component guides, labs, Assemble, the patterns and LLD; new content is only the 5 fundamentals units, 5 distributed-systems units and 15 classic design problems (`path/data/`).
+
+| # | Method (source) | Mechanic in the app |
+|---|---|---|
+| 1 | Test yourself — practice testing (Dunlosky et al. 2013) | Every unit has a **Recall** step and every review is a blank box: write from memory, reveal the reference, tick what you covered. Keyword matches only *suggest* ticks. |
+| 2 | Spread reviews out — spacing | Finishing a unit schedules reviews at **1, 3, 7, 21 days** (`path/schedule.ts`). A pass climbs the ladder; a fail comes back tomorrow. Due items appear in the **Today** queue on the path page and the app home plan, with deep links by item id. |
+| 3 | Mix problem types — interleaving (Rohrer & Taylor 2007) | **Mix** step and **Mixed review**: "Which tool fits?" items and unit questions from several topics, round-robin so two neighbours never share a topic. The Today queue is also interleaved by phase. |
+| 4 | Solved first, then fade — worked examples (Sweller; Renkl) | Designs 1–3 open as **worked examples** (narrated reference + why for every point + a self-explain line), 4–6 as **faded** (you write each part with hints), the rest **timed**. |
+| 5 | Picture + words — multimedia/contiguity (Mayer) | Every figure is a `FigureCard`: diagram and its plain-words walk-through side by side (stacked on phones). Design diagrams highlight the layer the narration is talking about. |
+| 6 | Try first, then compare — desirable difficulties (Bjork; pretesting) | **Predict** step before each lesson; design attempts before the reference; the reference is shown only after scoring. |
+| 7 | Explain why — Feynman / self-explanation | **Explain why** box with 7 automatic checks (length, short sentences, a number, gain, loss, when it is wrong, an example) plus a 3-item self-rubric. Golden rule: what you gain, what you lose, when it is wrong. |
+| 8 | Timed practice + specific feedback — deliberate practice (Ericsson) | **35-minute** attempts in 8 timed phases (requirements 5, estimates 4, API 4, data 5, HLD 7, deep dives 6, trade-offs 2, failures 2). Self-score against reference points per dimension; each missed point shows *why it matters*, goes to the **gap log**, and a **redo is scheduled 7 days later** (cleared by a redo ≥ 80%). |
+
+Unit loop (component and concept units): Predict → Learn → See it → Recall (+ drag-and-drop rebuild for components) → Explain why → Mix → Practise (estimation/capacity math, lab link, flashcards, readings).
+
+Storage: inside the existing `lp:sd:progress` store under `path`; free-text answers live in `path.drafts`, which is device-only and never synced. Older saves load with an empty path, so no existing progress changes.
+
+Honesty: self-scoring is a study aid, not a grade; labs are simulations unless they say otherwise; nothing here guarantees an interview result. Outside sources are on the Resources page, link-checked when added and labelled free or paid.
+
+## Principles applied in LLD
 
 Worked example → faded guidance → independent build (Sweller, Renkl). Predict-before-reveal (generation effect). Immediate, specific feedback on wrong choices (Hattie and Timperley). Contrasting cases and discrimination drills: Strategy vs State, composition vs aggregation (Schwartz, Bransford). Dual coding with diagrams and animations (Paivio, Mayer). Interleaved spaced retrieval (Roediger, Rohrer). Making the invisible visible: races as two thread lanes, lifecycles as state graphs.
 
