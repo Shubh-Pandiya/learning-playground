@@ -7,8 +7,8 @@ import { Assemble } from '../../internals/Assemble';
 import { useSd } from '../../store';
 import type { QuizItem } from '../../ui/Quiz';
 import { Rich } from '../../ui/Rich';
-import { BASE, itemTitle, reviewPath, stepPath } from '../plan';
-import { LADDER_DAYS, ROADMAP, emptyPath, isStepDone, nextStep, seeded, todayQueue } from '../schedule';
+import { BASE, itemTitle, revisionPath, stepPath } from '../plan';
+import { LADDER_DAYS, ROADMAP, emptyPath, isStepDone, nextStep, revisionPlan, seeded } from '../schedule';
 import { isUnitId, mixedSet, useUnitView, type UnitView } from '../units';
 import { DraftBox, EstimationSteps, ExplainBox, FigureCard, Flashcards, MixedQuiz, RecallCompare, SectionTitle, StepDot, useDraft } from '../ui';
 
@@ -249,7 +249,7 @@ export function UnitLoop() {
 
   const learned = !!prog?.learnedAt;
   const following = nextStep(path);
-  const dueNow = todayQueue(path).filter((d) => d.id !== unitId);
+  const dueNow = revisionPlan(path).items.filter((d) => d.id !== unitId);
   return (
     <div className="h-full overflow-y-auto" id="unit-top">
       <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
@@ -357,8 +357,8 @@ export function UnitLoop() {
           </Button>
           {learned &&
             (dueNow[0] ? (
-              <Button size="sm" variant="primary" icon={<ArrowRight size={14} />} onClick={() => nav(reviewPath(dueNow[0].id))}>
-                Due review: {itemTitle(dueNow[0].id)}
+              <Button size="sm" variant="primary" icon={<ArrowRight size={14} />} onClick={() => nav(revisionPath(dueNow[0], path))}>
+                Revise next: {itemTitle(dueNow[0].id)}
               </Button>
             ) : following ? (
               <Button size="sm" variant="primary" icon={<ArrowRight size={14} />} onClick={() => nav(stepPath(following))}>
@@ -390,7 +390,7 @@ export function ReviewItem() {
         <p className="mt-4 text-[13px] text-muted">Unknown review item.</p>
       </div>
     );
-  const rest = todayQueue(path).filter((d) => d.id !== itemId);
+  const rest = revisionPlan(path).items.filter((d) => d.id !== itemId);
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6" data-review={itemId}>
@@ -419,12 +419,12 @@ export function ReviewItem() {
             )}
             <div className="flex flex-wrap gap-2">
               {rest[0] ? (
-                <Button variant="primary" size="sm" icon={<ArrowRight size={14} />} onClick={() => nav(reviewPath(rest[0].id))}>
-                  Next due: {itemTitle(rest[0].id)}
+                <Button variant="primary" size="sm" icon={<ArrowRight size={14} />} onClick={() => nav(revisionPath(rest[0], path))}>
+                  Revise next: {itemTitle(rest[0].id)}
                 </Button>
               ) : (
                 <Button variant="primary" size="sm" icon={<Check size={14} />} onClick={() => nav(BASE)}>
-                  All reviews done for today
+                  Revision list clear: continue the roadmap
                 </Button>
               )}
             </div>

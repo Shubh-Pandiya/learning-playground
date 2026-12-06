@@ -2,7 +2,7 @@ import type { PlanItem } from '@/shared/progress';
 import { COMPONENTS } from '../data/components';
 import type { ComponentKind } from '../types';
 import { conceptMeta, designMeta } from './index';
-import { LADDER_DAYS, MOCK_MINUTES, ROADMAP, isStepDone, nextStep, todayQueue, type PathState, type PathStep } from './schedule';
+import { MOCK_MINUTES, ROADMAP, isStepDone, nextStep, revisionPlan, type PathState, type PathStep, type RevisionItem } from './schedule';
 
 export const BASE = '/system-design/path';
 
@@ -22,19 +22,26 @@ export function itemTitle(id: string): string {
 export const stepPath = (s: PathStep) => (s.kind === 'design' ? `${BASE}/design/${s.ref}?mode=${s.mode}` : `${BASE}/u/${s.id}`);
 export const reviewPath = (id: string) => (id.startsWith('d-') ? `${BASE}/design/${id.slice(2)}?mode=timed` : `${BASE}/review/${id}`);
 
-const rungLabel = (rung: number) => `day-${LADDER_DAYS[Math.min(rung, LADDER_DAYS.length - 1)]} review`;
+/** Where a revision item leads: a recall review, a timed redo, or the unit itself if it was never learned. */
+export const revisionPath = (r: RevisionItem, p: PathState) =>
+  r.kind === 'weak' && !p.units[r.id]?.learnedAt ? `${BASE}/u/${r.id}` : reviewPath(r.id);
 
-/** Study-path items for the home page's "Today" plan. */
+export const revisionLabel = (r: RevisionItem, p: PathState) =>
+  `${r.id.startsWith('d-') ? 'Timed redo' : r.kind === 'weak' && !p.units[r.id]?.learnedAt ? 'Study' : 'Recall'}: ${itemTitle(r.id)}`;
+
+/** Study-path items for the app home plan: the capped revision list, then the next unfinished roadmap step. */
 export function pathPlan(p: PathState) {
-  const due = todayQueue(p);
-  const reviews: PlanItem[] = due.slice(0, 4).map((d) =>
-    d.kind === 'redo'
-      ? { label: `Redo: ${itemTitle(d.id)}`, path: reviewPath(d.id), kind: 'challenge', minutes: MOCK_MINUTES, detail: 'Timed redo, 7 days after your last attempt' }
-      : { label: `Recall: ${itemTitle(d.id)}`, path: reviewPath(d.id), kind: 'review', minutes: 5, detail: `Explain from memory (${rungLabel(p.units[d.id]?.rung ?? 0)})` },
-  );
+  const rev = revisionPlan(p);
+  const reviews: PlanItem[] = rev.items.slice(0, 4).map((r) => ({
+    label: revisionLabel(r, p),
+    path: revisionPath(r, p),
+    kind: r.id.startsWith('d-') ? 'challenge' : 'review',
+    minutes: r.id.startsWith('d-') ? MOCK_MINUTES : 5,
+    detail: r.reasons[0],
+  }));
   const n = nextStep(p);
   const next: PlanItem[] = n
-    ? [{ label: `Study path: ${stepTitle(n)}`, path: stepPath(n), kind: n.kind === 'design' ? 'challenge' : 'learn', minutes: n.kind === 'design' ? MOCK_MINUTES : 25, detail: `Week ${n.week} of the 0-to-Hero path` }]
+    ? [{ label: `Study path: ${stepTitle(n)}`, path: stepPath(n), kind: n.kind === 'design' ? 'challenge' : 'learn', minutes: n.kind === 'design' ? MOCK_MINUTES : 25, detail: `Step ${n.n} of ${ROADMAP.length} in the System Design roadmap` }]
     : [];
-  return { reviews, next, due: due.length, done: ROADMAP.filter((s) => isStepDone(s, p)).length, total: ROADMAP.length };
+  return { reviews, next, due: rev.total, away: rev.away, done: ROADMAP.filter((s) => isStepDone(s, p)).length, total: ROADMAP.length };
 }

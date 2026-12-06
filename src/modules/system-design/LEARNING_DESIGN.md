@@ -32,18 +32,20 @@ The module is split by a track switch at the top. **HLD** (`/system-design`) ask
 
 ### 0-to-Hero study path (`/system-design/path`)
 
-A guided order through everything above, built on 8 methods. It reuses the 34 component guides, labs, Assemble, the patterns and LLD; new content is only the 5 fundamentals units, 5 distributed-systems units and 15 classic design problems (`path/data/`).
+A self-paced resource, not a course: an ordered roadmap with no start date, weeks or deadlines, built on 8 methods. It reuses the 34 component guides, labs, Assemble, the patterns and LLD; new content is only the 5 fundamentals units, 5 distributed-systems units and 15 classic design problems (`path/data/`).
 
 | # | Method (source) | Mechanic in the app |
 |---|---|---|
 | 1 | Test yourself — practice testing (Dunlosky et al. 2013) | Every unit has a **Recall** step and every review is a blank box: write from memory, reveal the reference, tick what you covered. Keyword matches only *suggest* ticks. |
-| 2 | Spread reviews out — spacing | Finishing a unit schedules reviews at **1, 3, 7, 21 days** (`path/schedule.ts`). A pass climbs the ladder; a fail comes back tomorrow. Due items appear in the **Today** queue on the path page and the app home plan, with deep links by item id. |
-| 3 | Mix problem types — interleaving (Rohrer & Taylor 2007) | **Mix** step and **Mixed review**: "Which tool fits?" items and unit questions from several topics, round-robin so two neighbours never share a topic. The Today queue is also interleaved by phase. |
+| 2 | Spread reviews out — spacing | Finishing a unit schedules reviews at **1, 3, 7, 21 days** (`path/schedule.ts`). A pass climbs the ladder (a late pass still waits the next full gap); a fail comes back tomorrow. Due items appear in the **revision list** on the path page and the app home plan, each with its reasons and a deep link by item id. |
+| 3 | Mix problem types — interleaving (Rohrer & Taylor 2007) | **Mix** step and **Mixed review**: "Which tool fits?" items and unit questions from several topics, round-robin so two neighbours never share a topic. The revision list is also interleaved by phase. |
 | 4 | Solved first, then fade — worked examples (Sweller; Renkl) | Designs 1–3 open as **worked examples** (narrated reference + why for every point + a self-explain line), 4–6 as **faded** (you write each part with hints), the rest **timed**. |
 | 5 | Picture + words — multimedia/contiguity (Mayer) | Every figure is a `FigureCard`: diagram and its plain-words walk-through side by side (stacked on phones). Design diagrams highlight the layer the narration is talking about. |
 | 6 | Try first, then compare — desirable difficulties (Bjork; pretesting) | **Predict** step before each lesson; design attempts before the reference; the reference is shown only after scoring. |
 | 7 | Explain why — Feynman / self-explanation | **Explain why** box with 7 automatic checks (length, short sentences, a number, gain, loss, when it is wrong, an example) plus a 3-item self-rubric. Golden rule: what you gain, what you lose, when it is wrong. |
 | 8 | Timed practice + specific feedback — deliberate practice (Ericsson) | **35-minute** attempts in 8 timed phases (requirements 5, estimates 4, API 4, data 5, HLD 7, deep dives 6, trade-offs 2, failures 2). Self-score against reference points per dimension; each missed point shows *why it matters*, goes to the **gap log**, and a **redo is scheduled 7 days later** (cleared by a redo ≥ 80%). |
+
+Revision recommender (`revisionQueue` / `revisionPlan` in `path/schedule.ts`, mirroring DSA's `dueQueue`): the list is driven by how long you have been away and by each topic's history, not by dates. It scores due reviews and 7-day design redos by days overdue; topics and designs untouched for 42+ days come back as refreshers; lapses, a low last score and weak rubric dimensions (for example weak *estimates* also suggests the Estimation unit) raise priority. Ties break in roadmap order, so the list is stable across reloads. It is capped at 5 items (6 after a week away, 8 after three weeks) so a long break does not flood you; the rest show as "N more waiting". The roadmap's next unfinished step always follows the revision list.
 
 Unit loop (component and concept units): Predict → Learn → See it → Recall (+ drag-and-drop rebuild for components) → Explain why → Mix → Practise (estimation/capacity math, lab link, flashcards, readings).
 

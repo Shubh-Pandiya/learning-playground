@@ -68,7 +68,10 @@ export interface Gap {
 }
 
 export interface PathState {
+  /** Legacy (dated-course era); no longer read. */
   start?: string;
+  /** Last study action (any step, review, attempt or quiz answer). Drives the "days away" revision boost. */
+  lastActive?: string;
   units: Record<string, UnitProgress>;
   designs: Record<string, DesignProgress>;
   gaps: Record<string, Gap>;
@@ -89,14 +92,16 @@ export function learn(u: UnitProgress, now = Date.now()): UnitProgress {
 }
 
 /**
- * A review result. Pass → next rung (due on day 3, 7, 21 after learning; never sooner than tomorrow).
+ * A review result. Pass → next rung: due on day 3, 7, 21 after learning when on time; when late, at least the
+ * gap between rungs from now (2, 4, 14 days), so a returning learner is not handed the same topic every day.
  * Fail → same rung, due again tomorrow.
  */
 export function reviewUnit(u: UnitProgress, pass: boolean, now = Date.now()): UnitProgress {
   const learned = u.learnedAt ? Date.parse(u.learnedAt) : now;
   if (!pass) return { ...u, learnedAt: u.learnedAt ?? iso(now), due: iso(now + DAY), lapses: u.lapses + 1, lastReview: iso(now) };
   const rung = Math.min(LADDER_DAYS.length, u.rung + 1);
-  const due = rung >= LADDER_DAYS.length ? undefined : iso(Math.max(learned + LADDER_DAYS[rung] * DAY, now + DAY));
+  const gap = rung < LADDER_DAYS.length ? LADDER_DAYS[rung] - LADDER_DAYS[rung - 1] : 0;
+  const due = rung >= LADDER_DAYS.length ? undefined : iso(Math.max(learned + LADDER_DAYS[rung] * DAY, now + gap * DAY));
   return { ...u, learnedAt: u.learnedAt ?? iso(now), rung, due, lastReview: iso(now) };
 }
 
@@ -116,19 +121,20 @@ export interface PathStep {
   /** Item id: concept id, `c-<kind>` for a component loop, `d-<design>` for a design. */
   id: string;
   phase: PhaseId;
-  week: number;
+  /** 1-based position in the roadmap (order only, no dates). */
+  n: number;
   kind: 'concept' | 'component' | 'design';
   ref: string;
   /** For designs: the guidance level (worked → faded → timed). */
   mode?: DesignMode;
 }
 
-export const PHASES: { id: PhaseId; title: string; weeks: string; goal: string }[] = [
-  { id: 'fundamentals', title: 'Fundamentals', weeks: 'Weeks 1–2', goal: 'Networking, HTTP, databases, latency numbers and estimation, with flashcards.' },
-  { id: 'components', title: 'Components', weeks: 'Weeks 3–6', goal: '2–3 components a week: predict, study, redraw from memory, explain, mix, lab.' },
-  { id: 'distributed', title: 'Distributed systems', weeks: 'Weeks 7–10', goal: 'Replication, partitioning, consistency, consensus and transactions (DDIA ch. 5–9, MIT 6.5840).' },
-  { id: 'designs', title: 'Classic designs', weeks: 'Weeks 11–14', goal: '15 problems: worked examples first, then less help, then timed 35-minute attempts.' },
-  { id: 'mocks', title: 'Mocks', weeks: 'Ongoing', goal: 'Timed mocks scored on 8 dimensions, plus 20 minutes of mixed review each day.' },
+export const PHASES: { id: PhaseId; title: string; goal: string }[] = [
+  { id: 'fundamentals', title: 'Fundamentals', goal: 'Networking, HTTP, databases, latency numbers and estimation, with flashcards.' },
+  { id: 'components', title: 'Components', goal: 'The core building blocks: predict, study, redraw from memory, explain, mix, lab.' },
+  { id: 'distributed', title: 'Distributed systems', goal: 'Replication, partitioning, consistency, consensus and transactions (DDIA ch. 5–9, MIT 6.5840).' },
+  { id: 'designs', title: 'Classic designs', goal: '15 problems: worked examples first, then less help, then timed 35-minute attempts.' },
+  { id: 'mocks', title: 'Mocks', goal: 'Timed mocks scored on 8 dimensions and mixed review, whenever you want a check.' },
 ];
 
 export const designMode = (i: number): DesignMode => (i < WORKED_COUNT ? 'worked' : i < WORKED_COUNT + 3 ? 'faded' : 'timed');
@@ -136,19 +142,19 @@ export const componentId = (k: ComponentKind) => `c-${k}`;
 export const designId = (id: string) => `d-${id}`;
 
 export function buildRoadmap(): PathStep[] {
-  const out: PathStep[] = [];
-  FUNDAMENTALS.forEach((c, i) => out.push({ id: c.id, phase: 'fundamentals', week: i < 3 ? 1 : 2, kind: 'concept', ref: c.id }));
-  CORE_COMPONENTS.forEach((wk, w) => wk.forEach((k) => out.push({ id: componentId(k), phase: 'components', week: 3 + w, kind: 'component', ref: k })));
-  DISTRIBUTED.forEach((c, i) => {
-    const week = 7 + Math.min(3, Math.floor((i * 4) / DISTRIBUTED.length));
-    out.push({ id: c.id, phase: 'distributed', week, kind: 'concept', ref: c.id });
-    for (const k of DISTRIBUTED_COMPONENTS[c.id] ?? []) out.push({ id: componentId(k), phase: 'distributed', week, kind: 'component', ref: k });
+  const out: Omit<PathStep, 'n'>[] = [];
+  FUNDAMENTALS.forEach((c) => out.push({ id: c.id, phase: 'fundamentals', kind: 'concept', ref: c.id }));
+  CORE_COMPONENTS.flat().forEach((k) => out.push({ id: componentId(k), phase: 'components', kind: 'component', ref: k }));
+  DISTRIBUTED.forEach((c) => {
+    out.push({ id: c.id, phase: 'distributed', kind: 'concept', ref: c.id });
+    for (const k of DISTRIBUTED_COMPONENTS[c.id] ?? []) out.push({ id: componentId(k), phase: 'distributed', kind: 'component', ref: k });
   });
-  DESIGNS.forEach((d, i) => out.push({ id: designId(d.id), phase: 'designs', week: 11 + Math.min(3, Math.floor((i * 4) / DESIGNS.length)), kind: 'design', ref: d.id, mode: designMode(i) }));
-  return out;
+  DESIGNS.forEach((d, i) => out.push({ id: designId(d.id), phase: 'designs', kind: 'design', ref: d.id, mode: designMode(i) }));
+  return out.map((s, i) => ({ ...s, n: i + 1 }));
 }
 export const ROADMAP = buildRoadmap();
 export const stepById = (id: string) => ROADMAP.find((s) => s.id === id);
+const ORDER = new Map(ROADMAP.map((s, i) => [s.id, i]));
 
 export const isStepDone = (s: PathStep, p: PathState) =>
   s.kind === 'design' ? (p.designs[s.ref]?.attempts.length ?? 0) > 0 || (s.mode === 'worked' && !!p.designs[s.ref]?.studied) : !!p.units[s.id]?.learnedAt;
@@ -156,42 +162,171 @@ export const isStepDone = (s: PathStep, p: PathState) =>
 /** The first unfinished step in path order. */
 export const nextStep = (p: PathState) => ROADMAP.find((s) => !isStepDone(s, p));
 
-/* ───────────── Today queue ───────────── */
+/* ───────────── revision recommender (self-paced, no calendar) ───────────── */
 
-export interface DueItem {
+/** Retained topics (all 4 ladder reviews passed) and passed designs come back after this long untouched. */
+export const REFRESH_DAYS = 42;
+/** A rubric dimension below this share of reference points counts as weak. */
+export const WEAK_DIM = 0.5;
+/** Weak design dimensions that map cleanly to a fundamentals unit worth revising. */
+export const DIM_REFRESH: Partial<Record<Dim, string>> = { estimates: 'estimation', api: 'http', data: 'db-basics' };
+
+export interface RevisionItem {
+  /** Path item id (concept id, `c-<kind>`, `d-<design>`). */
   id: string;
-  kind: 'review' | 'redo';
-  /** Phase of the underlying step, used to interleave. */
+  /** review = ladder review due; redo = timed design redo due; refresh = long-untouched retained topic; weak = rubric weakness. */
+  kind: 'review' | 'redo' | 'refresh' | 'weak';
   phase: PhaseId;
-  due: string;
   ref: string;
+  /** Higher first. Whole numbers that only change day by day, so the order is stable within a day. */
+  priority: number;
+  /** Plain reasons shown to the learner, most important first. */
+  reasons: string[];
+  /** Days since this topic was last studied or reviewed. */
+  idle: number;
 }
 
-/** End of the local day: anything due before then counts as "today". */
+/** End of the local day: anything due before then counts as due now. */
 export const endOfToday = (now = Date.now()) => {
   const d = new Date(now);
   d.setHours(23, 59, 59, 999);
   return d.getTime();
 };
 
+const days = (ms: number) => Math.max(0, Math.floor(ms / DAY));
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const ts = (x?: string) => (x ? Date.parse(x) : NaN);
+
+/** Latest study activity. Older saves have no `lastActive`, so fall back to the newest learn/review/attempt time. */
+export function lastActivity(p: PathState): number | undefined {
+  const all = [
+    ts(p.lastActive),
+    ...Object.values(p.units).flatMap((u) => [ts(u.learnedAt), ts(u.lastReview)]),
+    ...Object.values(p.designs).flatMap((d) => d.attempts.map((a) => ts(a.at))),
+  ].filter((x) => !Number.isNaN(x));
+  return all.length ? Math.max(...all) : undefined;
+}
+
+/** Whole days since the last study activity (0 when active today or never started). */
+export const daysAway = (p: PathState, now = Date.now()) => {
+  const last = lastActivity(p);
+  return last === undefined ? 0 : days(now - last);
+};
+
+/** How many revision items to suggest: a bit more after a long break, but capped so a gap never floods the list. */
+export const revisionCap = (away: number) => (away >= 21 ? 8 : away >= 7 ? 6 : 5);
+
+/** Share of reference points covered per dimension, over the latest attempt of each design. */
+export function dimStrength(p: PathState): Partial<Record<Dim, { ratio: number; total: number }>> {
+  const acc: Partial<Record<Dim, [number, number]>> = {};
+  for (const d of Object.values(p.designs)) {
+    const last = d.attempts[d.attempts.length - 1];
+    if (!last) continue;
+    for (const [dim, v] of Object.entries(last.dims) as [Dim, [number, number]][]) {
+      const cur = acc[dim] ?? [0, 0];
+      acc[dim] = [cur[0] + v[0], cur[1] + v[1]];
+    }
+  }
+  return Object.fromEntries(Object.entries(acc).map(([k, [c, t]]) => [k, { ratio: t ? c / t : 1, total: t }]));
+}
+
 /**
- * Everything due today in a stable order: by due time then id, then re-ordered so two neighbours never come
- * from the same phase when another phase is available (interleaving instead of blocking by topic).
+ * Every topic worth revising now, best first. Mirrors the DSA review queue (most overdue first, ties in
+ * roadmap order) and adds per-topic recency (retained topics fade after REFRESH_DAYS idle days), lapses
+ * (topics you forgot before) and weak rubric dimensions from design attempts.
  */
-export function todayQueue(p: PathState, now = Date.now()): DueItem[] {
+export function revisionQueue(p: PathState, now = Date.now()): RevisionItem[] {
   const cutoff = endOfToday(now);
-  const items: DueItem[] = [];
+  const out: RevisionItem[] = [];
+  const weakDims = new Set((Object.entries(dimStrength(p)) as [Dim, { ratio: number; total: number }][]).filter(([, v]) => v.total >= 2 && v.ratio < WEAK_DIM).map(([d]) => d));
+  const dimLabel = (d: Dim) => DIMS.find((x) => x.id === d)?.label.toLowerCase() ?? d;
+
   for (const [id, u] of Object.entries(p.units)) {
-    if (!u.due || Date.parse(u.due) > cutoff) continue;
+    if (!u.learnedAt) continue;
     const s = stepById(id);
-    items.push({ id, kind: 'review', phase: s?.phase ?? 'components', due: u.due, ref: s?.ref ?? id.replace(/^c-/, '') });
+    const idle = days(now - Math.max(ts(u.learnedAt), Number.isNaN(ts(u.lastReview)) ? 0 : ts(u.lastReview)));
+    const reasons: string[] = [];
+    let priority = 0;
+    let kind: RevisionItem['kind'] = 'review';
+    if (u.due && ts(u.due) <= cutoff) {
+      const late = days(now - ts(u.due));
+      priority = 100 + Math.min(late, 60);
+      reasons.push(late > 0 ? `${plural(late, 'day')} overdue` : 'due for its next spaced review');
+    } else if (!u.due && idle >= REFRESH_DAYS) {
+      kind = 'refresh';
+      priority = 60 + Math.min(idle - REFRESH_DAYS, 60);
+      reasons.push(`retained, but untouched for ${plural(idle, 'day')}`);
+    } else continue;
+    if (u.lapses) {
+      priority += Math.min(30, 10 * u.lapses);
+      reasons.push(`forgotten ${u.lapses}× before`);
+    }
+    const dim = (Object.keys(DIM_REFRESH) as Dim[]).find((d) => DIM_REFRESH[d] === id && weakDims.has(d));
+    if (dim) {
+      priority += 10;
+      reasons.push(`your designs are weak on ${dimLabel(dim)}`);
+    }
+    if (kind === 'review' && idle >= 3) reasons.push(`last studied ${plural(idle, 'day')} ago`);
+    out.push({ id, kind, phase: s?.phase ?? 'components', ref: s?.ref ?? id.replace(/^c-/, ''), priority, reasons, idle });
   }
-  for (const [id, d] of Object.entries(p.designs)) {
-    if (!d.redo || Date.parse(d.redo) > cutoff) continue;
-    items.push({ id: designId(id), kind: 'redo', phase: 'designs', due: d.redo, ref: id });
+
+  for (const [ref, d] of Object.entries(p.designs)) {
+    const last = d.attempts[d.attempts.length - 1];
+    if (!last) continue;
+    const idle = days(now - ts(last.at));
+    const reasons: string[] = [];
+    let priority = 0;
+    let kind: RevisionItem['kind'] = 'redo';
+    if (d.redo && ts(d.redo) <= cutoff) {
+      const late = days(now - ts(d.redo));
+      priority = 90 + Math.min(late, 60);
+      reasons.push(late > 0 ? `timed redo ${plural(late, 'day')} overdue` : `timed redo, ${REDO_DAYS} days after your last attempt`);
+    } else if (!d.redo && idle >= REFRESH_DAYS) {
+      kind = 'refresh';
+      priority = 55 + Math.min(idle - REFRESH_DAYS, 60);
+      reasons.push(`passed, but untouched for ${plural(idle, 'day')}`);
+    } else continue;
+    const weak = (Object.entries(last.dims) as [Dim, [number, number]][]).filter(([, [c, t]]) => t > 0 && c / t < WEAK_DIM).map(([k]) => k);
+    if (weak.length) {
+      priority += Math.min(20, 5 * weak.length);
+      reasons.push(`weak last time: ${weak.slice(0, 3).map(dimLabel).join(', ')}`);
+    }
+    if (last.score < 50) priority += 10;
+    reasons.push(`last score ${last.score}%`);
+    out.push({ id: designId(ref), kind, phase: 'designs', ref, priority, reasons, idle });
   }
-  items.sort((a, b) => a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
-  return interleave(items, (x) => x.phase);
+
+  // Weak dimensions point at a fundamentals unit that is not already listed.
+  for (const dim of weakDims) {
+    const id = DIM_REFRESH[dim];
+    if (!id || out.some((x) => x.id === id)) continue;
+    const s = stepById(id);
+    const v = dimStrength(p)[dim]!;
+    const u = p.units[id];
+    const idle = u?.learnedAt ? days(now - Math.max(ts(u.learnedAt), Number.isNaN(ts(u.lastReview)) ? 0 : ts(u.lastReview))) : 0;
+    out.push({
+      id,
+      kind: 'weak',
+      phase: s?.phase ?? 'fundamentals',
+      ref: id,
+      priority: 40 + Math.round((1 - v.ratio) * 20),
+      reasons: [`your designs cover ${Math.round(v.ratio * 100)}% of ${dimLabel(dim)} points`, u?.learnedAt ? 'revise the unit behind it' : 'study the unit behind it'],
+      idle,
+    });
+  }
+
+  return out.sort((a, b) => b.priority - a.priority || (ORDER.get(a.id) ?? 1e9) - (ORDER.get(b.id) ?? 1e9) || a.id.localeCompare(b.id));
+}
+
+/**
+ * The capped revision list for this visit: the top items by priority (cap grows slightly with days away),
+ * interleaved by phase so neighbours come from different topics. `more` counts what waits behind the cap.
+ */
+export function revisionPlan(p: PathState, now = Date.now()) {
+  const all = revisionQueue(p, now);
+  const away = daysAway(p, now);
+  const cap = revisionCap(away);
+  return { away, cap, items: interleave(all.slice(0, cap), (x) => x.phase), more: Math.max(0, all.length - cap), total: all.length };
 }
 
 /** Greedy: take the earliest remaining item whose group differs from the previous one; fall back to the earliest. */
@@ -223,9 +358,6 @@ export function seeded<T>(xs: T[], seed: number): T[] {
   }
   return out;
 }
-
-/** Plan week from the path start date (1-based, capped at 15 = "ongoing"). */
-export const currentWeek = (p: PathState, now = Date.now()) => (p.start ? Math.min(15, 1 + Math.floor((now - Date.parse(p.start)) / (7 * DAY))) : 1);
 
 /* ───────────── recall / explain helpers ───────────── */
 

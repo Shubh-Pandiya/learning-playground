@@ -85,7 +85,6 @@ interface SdActions {
   markInside: (kind: ComponentKind, field: keyof InsideProgress) => void;
   recordDrill: (type: DrillType, id: string, score: number) => void;
   saveAdrDraft: (id: string, d: AdrDraft) => void;
-  pathTouch: () => void;
   /** Marks a loop step done; when `complete` the unit is learned and its review ladder starts. */
   pathStepDone: (unitId: string, step: string, complete?: boolean) => void;
   pathReview: (unitId: string, pass: boolean) => void;
@@ -161,25 +160,24 @@ export const useSd = createPersistedStore<SdState>(
           return { drills: { ...s.drills, [k]: { best: Math.max(cur?.best ?? 0, score), attempts: (cur?.attempts ?? 0) + 1, at: new Date().toISOString() } } };
         }),
       saveAdrDraft: (id, d) => set((s) => ({ adrDrafts: { ...s.adrDrafts, [id]: d } })),
-      pathTouch: () => set((s) => (s.path?.start ? {} : { path: { ...emptyPath(), ...s.path, start: new Date().toISOString() } })),
       pathStepDone: (unitId, step, complete) =>
         set((s) => {
           const p = { ...emptyPath(), ...s.path };
           const cur = p.units[unitId] ?? emptyUnit();
           let u = cur.steps.includes(step) ? cur : { ...cur, steps: [...cur.steps, step] };
           if (complete) u = learn(u);
-          return u === cur ? {} : { path: { ...p, start: p.start ?? new Date().toISOString(), units: { ...p.units, [unitId]: u } } };
+          return u === cur ? {} : { path: { ...p, lastActive: new Date().toISOString(), units: { ...p.units, [unitId]: u } } };
         }),
       pathReview: (unitId, pass) =>
         set((s) => {
           const p = { ...emptyPath(), ...s.path };
-          return { path: { ...p, units: { ...p.units, [unitId]: reviewUnit(p.units[unitId] ?? emptyUnit(), pass) } } };
+          return { path: { ...p, lastActive: new Date().toISOString(), units: { ...p.units, [unitId]: reviewUnit(p.units[unitId] ?? emptyUnit(), pass) } } };
         }),
       pathStudied: (designId) =>
         set((s) => {
           const p = { ...emptyPath(), ...s.path };
           const d = p.designs[designId] ?? { attempts: [] };
-          return d.studied ? {} : { path: { ...p, start: p.start ?? new Date().toISOString(), designs: { ...p.designs, [designId]: { ...d, studied: true } } } };
+          return d.studied ? {} : { path: { ...p, lastActive: new Date().toISOString(), designs: { ...p.designs, [designId]: { ...d, studied: true } } } };
         }),
       pathAttempt: (designId, a, missed, covered) =>
         set((s) => {
@@ -187,12 +185,12 @@ export const useSd = createPersistedStore<SdState>(
           const gaps = { ...p.gaps };
           for (const g of missed) gaps[g.id] = { ...g, at: gaps[g.id]?.at ?? g.at, closed: undefined };
           for (const id of covered) if (gaps[id] && !gaps[id].closed) gaps[id] = { ...gaps[id], closed: a.at };
-          return { path: { ...p, start: p.start ?? a.at, gaps, designs: { ...p.designs, [designId]: recordAttempt(p.designs[designId], a) } } };
+          return { path: { ...p, lastActive: a.at, gaps, designs: { ...p.designs, [designId]: recordAttempt(p.designs[designId], a) } } };
         }),
       pathMixed: (right) =>
         set((s) => {
           const p = { ...emptyPath(), ...s.path };
-          return { path: { ...p, mixed: { right: p.mixed.right + (right ? 1 : 0), total: p.mixed.total + 1 } } };
+          return { path: { ...p, lastActive: new Date().toISOString(), mixed: { right: p.mixed.right + (right ? 1 : 0), total: p.mixed.total + 1 } } };
         }),
       pathDraft: (key, text) =>
         set((s) => {

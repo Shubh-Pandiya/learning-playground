@@ -7,8 +7,8 @@ import { Diagram } from '../../internals/deep/Diagram';
 import { useSd } from '../../store';
 import { Rich } from '../../ui/Rich';
 import { DESIGNS, useDesign, WORKED_COUNT } from '../index';
-import { BASE, itemTitle, reviewPath, stepPath } from '../plan';
-import { DIMS, MOCK_MINUTES, REDO_DAYS, REDO_PASS, designMode, emptyPath, nextStep, suggestCovered, todayQueue, type DesignMode, type Gap } from '../schedule';
+import { BASE, itemTitle, revisionPath, stepPath } from '../plan';
+import { DIMS, MOCK_MINUTES, REDO_DAYS, REDO_PASS, designMode, emptyPath, nextStep, suggestCovered, revisionPlan, type DesignMode, type Gap } from '../schedule';
 import type { DesignProblem, Dim } from '../types';
 import { DraftBox, SectionTitle } from '../ui';
 import { Back } from './UnitLoop';
@@ -383,7 +383,7 @@ function Attempt({ p, mode }: { p: DesignProblem; mode: 'faded' | 'timed' }) {
   const r = result!;
   const byDim = DIMS.map((d) => ({ d, missed: r.missed.filter((m) => m.dim === d.id), total: p.ref[d.id].length }));
   const weakest = [...byDim].sort((a, b) => b.missed.length / b.total - a.missed.length / a.total)[0];
-  const due = todayQueue(path).filter((x) => x.id !== `d-${p.id}`);
+  const due = revisionPlan(path).items.filter((x) => x.id !== `d-${p.id}`);
   const following = nextStep(path);
   return (
     <div className="space-y-4" data-testid="result">
@@ -434,8 +434,8 @@ function Attempt({ p, mode }: { p: DesignProblem; mode: 'faded' | 'timed' }) {
           <Button size="sm">Open gap log</Button>
         </Link>
         {due[0] ? (
-          <Button size="sm" variant="primary" icon={<ArrowRight size={14} />} onClick={() => nav(reviewPath(due[0].id))}>
-            Next due: {itemTitle(due[0].id)}
+          <Button size="sm" variant="primary" icon={<ArrowRight size={14} />} onClick={() => nav(revisionPath(due[0], path))}>
+            Revise next: {itemTitle(due[0].id)}
           </Button>
         ) : following ? (
           <Button size="sm" variant="primary" icon={<ArrowRight size={14} />} onClick={() => nav(stepPath(following))}>

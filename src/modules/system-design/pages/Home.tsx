@@ -11,7 +11,7 @@ import { IsoGlyph } from '../ui/iso';
 import { pathPlan, stepTitle } from '../path/plan';
 import { emptyPath, nextStep } from '../path/schedule';
 
-/** Entry to the 0-to-Hero study path: shows today's due reviews and the next step. */
+/** Entry to the self-paced 0-to-Hero roadmap: shows what to revise and the next step. */
 function StudyPathBanner() {
   const path = useSd((s) => s.path) ?? emptyPath();
   const plan = pathPlan(path);
@@ -24,9 +24,9 @@ function StudyPathBanner() {
     >
       <GraduationCap size={22} className="shrink-0 text-accent" />
       <div className="min-w-0 flex-1">
-        <div className="font-mono text-[14px] font-semibold text-ink">0-to-Hero study path</div>
+        <div className="font-mono text-[14px] font-semibold text-ink">0-to-Hero roadmap</div>
         <div className="text-[12px] text-muted">
-          {plan.done ? `${plan.done}/${plan.total} steps` : '14 weeks + mocks'} · {plan.due ? `${plan.due} review(s) due today` : 'spaced reviews at 1, 3, 7, 21 days'}
+          {plan.done ? `${plan.done}/${plan.total} steps` : `${plan.total} steps, self-paced`} · {plan.due ? `${plan.due} topic${plan.due === 1 ? '' : 's'} to revise` : 'revision picked by how long you have been away'}
           {n ? ` · next: ${stepTitle(n)}` : ''}
         </div>
       </div>

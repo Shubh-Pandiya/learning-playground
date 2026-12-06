@@ -55,7 +55,7 @@ export const DESIGNS: DesignMeta[] = [
 /** How many problems are shown as fully worked examples before guidance fades. */
 export const WORKED_COUNT = 3;
 
-/** Core components for weeks 3–6 (2–3 per week), in study order. Others are electives. */
+/** Core components in study order (grouped in small batches). Others are electives. */
 export const CORE_COMPONENTS: ComponentKind[][] = [
   ['lb', 'cache', 'db'],
   ['cdn', 'api-gateway', 'rate-limiter'],
