@@ -2,7 +2,7 @@ import { create, type StateCreator } from 'zustand';
 import { persist, createJSONStorage, type PersistOptions } from 'zustand/middleware';
 
 /** Storage namespaces. Every persisted key is `lp:<namespace>:<name>`. */
-export type ProgressNamespace = 'dsa' | 'sd' | 'kafka' | 'sql' | 'dm' | 'desd' | 'app' | 'java' | 'ai';
+export type ProgressNamespace = 'dsa' | 'sd' | 'kafka' | 'sql' | 'dm' | 'desd' | 'app' | 'java' | 'ai' | 'db';
 
 export const STORAGE_PREFIX = 'lp:';
 
@@ -16,6 +16,8 @@ export interface PersistedStoreOptions<T> {
   migrate?: PersistOptions<T, Partial<T>>['migrate'];
   /** Choose which fields to persist (default: all non-function fields). */
   partialize?: (state: T) => Partial<T>;
+  /** Restore defaults for nested fields omitted by privacy-safe cloud snapshots. */
+  merge?: PersistOptions<T, Partial<T>>['merge'];
 }
 
 /**
@@ -59,6 +61,7 @@ export function createPersistedStore<T>(
       // Only pass optional hooks when defined: explicit `undefined` overrides zustand's defaults.
       ...(options.migrate && { migrate: options.migrate }),
       ...(options.partialize && { partialize: options.partialize }),
+      ...(options.merge && { merge: options.merge }),
     }),
   );
   registry.set(storageKey(namespace, name), store as unknown as RegisteredStore);

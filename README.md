@@ -5,11 +5,32 @@ A local, one-stop mastery hub of interactive, drag-and-drop playgrounds, organis
 | track | modules | route |
 | --- | --- | --- |
 | 01 · Algorithms | DSA Patterns (NeetCode) | `/dsa` |
-| 02 · Systems | System Design (incl. component internals), Kafka | `/system-design`, `/kafka` |
+| 02 · Systems | System Design (incl. component internals), Kafka, Database Design & Scaling (SDE + DE) | `/system-design`, `/kafka`, `/databases` |
 | 03 · Data Engineering | Advanced SQL (real Postgres in the browser), Data Modelling | `/sql`, `/data-modeling` |
 
 The home page shows progress per module, due spaced reviews, and a **Today** plan that
 interleaves due reviews and next steps from every module.
+
+### Database Design & Scaling
+
+`/databases` is a self-paced bridge between software and data engineering: **27 lessons**
+across internals, relational design, tuning, NoSQL, SDE scaling, DE storage/scaling and
+operations, plus **nine capstones**. Every lesson has an analogy, narrated architecture,
+strategies, failures, trade-offs, tools, a cross-linked lab with capacity math, five
+rapid-fire questions and two scenarios. Existing SQL, schema and pipeline playgrounds
+are reused rather than duplicated.
+
+Predict, study, redraw/explain from memory, compare, explain why, mix SDE/DE decisions
+and practise. Reviews use a 1/3/7/21-day ladder; revision priority also considers recency,
+lapses and weak design dimensions. A capped list shows the remainder as "N more waiting".
+Capstones progress from worked to faded to solo with 35-minute attempts and specific
+rubric gaps. Scores are learner-confirmed reference coverage, not automated grading.
+Drafts and sketches stay device-only; completion and review progress can sync.
+Distributed-cluster and recovery exercises are explicit design rehearsals, not real
+production operations running inside the browser.
+
+Validate this module with `node --test src/modules/databases/course.test.ts`,
+`npm run typecheck` and `npm run build`.
 
 ## Use it online — no install, no Node
 

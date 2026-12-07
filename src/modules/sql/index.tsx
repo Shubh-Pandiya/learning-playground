@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { BookOpen, CalendarClock, GitBranch, GraduationCap, LayoutDashboard, Lock, Scale, Target, Terminal } from 'lucide-react';
 import { useReportProgress, type PlanItem, type ProgressSummary } from '@/shared/progress';
 import { cn } from '@/shared/cn';
@@ -125,6 +125,7 @@ export default function SqlModule() {
               {badge && due > 0 && <span className="rounded-full bg-warn px-1.5 font-mono text-[10px] leading-4 text-paper">{due}</span>}
             </NavLink>
           ))}
+          <Link to="/databases" className="shrink-0 rounded-md px-2.5 py-1 text-[13px] text-accent hover:bg-sunken">Database design roadmap</Link>
         </div>
       </nav>
       <div className="mx-auto max-w-[1600px] px-5 py-6">

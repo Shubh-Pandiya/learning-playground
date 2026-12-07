@@ -69,6 +69,18 @@ export const tracks: TrackDef[] = [
         Component: lazy(() => import('@/modules/system-design')),
       },
       {
+        id: 'databases',
+        path: '/databases',
+        namespace: 'db',
+        title: 'Database Design & Scaling',
+        short: 'Databases',
+        blurb: 'A shared SDE + DE roadmap: storage internals, schema design, query tuning, sharding, distributed transactions, lakehouse and recovery. Learn from visual explanations, memory sketches, spaced reviews and nine production capstones.',
+        icon: <Database size={20} />,
+        unit: 'steps',
+        highlights: ['SDE + DE', '27 visual lessons', '9 capstones'],
+        Component: lazy(() => import('@/modules/databases')),
+      },
+      {
         id: 'java-spring',
         path: '/java-spring',
         namespace: 'java',

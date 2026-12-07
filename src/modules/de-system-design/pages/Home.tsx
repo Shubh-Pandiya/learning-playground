@@ -101,6 +101,7 @@ export function Home() {
           <div className="max-w-2xl">
             <p className="eyebrow">Data Engineering System Design · {PATTERNS.length} patterns</p>
             <h1 className="mt-2 font-mono text-3xl font-semibold leading-tight">Build it. Break it. Explain it.</h1>
+            <Link to="/databases" className="mt-2 inline-block text-sm text-accent underline">Database internals, modelling and scaling: SDE + DE roadmap</Link>
             <p className="mt-2 text-[14.5px] leading-relaxed text-muted">
               Each pattern is a live, simulated data platform. Watch a pipeline assemble step by step, then rebuild it from a palette full of tempting wrong
               answers, then solve the same pattern in an unfamiliar domain. Every component tells you what it fixes for freshness, correctness and cost, and

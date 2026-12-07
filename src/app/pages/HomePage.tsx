@@ -207,6 +207,7 @@ function Tracks() {
               {t.index} · {t.title}
             </p>
             <p className="text-sm text-muted">{t.tagline}</p>
+            {t.id === 'data' && <Link to="/databases" className="mt-2 inline-block text-sm text-accent underline">Shared SDE + DE foundation: Database Design & Scaling</Link>}
           </div>
           <div className={cn('mt-4 grid gap-5', t.modules.length > 1 && 'md:grid-cols-2')}>
             {t.modules.map((m) => (

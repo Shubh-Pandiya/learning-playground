@@ -98,6 +98,7 @@ export function Home() {
           <div className="max-w-2xl">
             <p className="eyebrow">Data Modelling Playground · {N} topics</p>
             <h1 className="mt-2 font-mono text-3xl font-semibold leading-tight">Model it. Stress it. Defend it.</h1>
+            <Link to="/databases" className="mt-2 inline-block text-sm text-accent underline">Learn the shared Database Design & Scaling roadmap</Link>
             <p className="mt-2 text-[14.5px] leading-relaxed text-muted">
               Drag tables and columns onto a live schema canvas and watch every change land: which anomalies appear, which queries gain a join, how many rows a
               write touches, how much data repeats. Then take the same technique into an unfamiliar domain, where interviews actually test you.
