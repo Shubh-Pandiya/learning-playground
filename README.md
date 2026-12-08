@@ -5,11 +5,38 @@ A local, one-stop mastery hub of interactive, drag-and-drop playgrounds, organis
 | track | modules | route |
 | --- | --- | --- |
 | 01 · Algorithms | DSA Patterns (NeetCode) | `/dsa` |
-| 02 · Systems | System Design (incl. component internals), Kafka, Database Design & Scaling (SDE + DE) | `/system-design`, `/kafka`, `/databases` |
+| 02 · Systems | Backend Engineering Mastery, System Design (incl. component internals), Kafka, Database Design & Scaling (SDE + DE) | `/backend`, `/system-design`, `/kafka`, `/databases` |
 | 03 · Data Engineering | Advanced SQL (real Postgres in the browser), Data Modelling | `/sql`, `/data-modeling` |
 
 The home page shows progress per module, due spaced reviews, and a **Today** plan that
 interleaves due reviews and next steps from every module.
+
+### Backend Engineering Mastery
+
+`/backend` is an evidence-informed senior/staff competency map, not a promise of
+reaching a measurable "top 0.1%". **36 lessons** cover networking, runtime, APIs,
+data/caches, distributed correctness, messaging, SRE, performance/cost, security,
+cloud/containers/Kubernetes, safe delivery and architecture/technical leadership.
+Every lesson has eight parts: intuition, narrated architecture, strategies, failures,
+trade-offs, tools, a lab with capacity math, and five rapid-fire plus two scenario
+questions. Existing System Design, Databases, Kafka, SQL, Java/Spring and AI
+playgrounds supply deeper practice rather than duplicated courses.
+
+Follow the next unfinished step without a fixed calendar. Predict, study, recall,
+explain why, mix decisions and practise. Reviews follow a 1/3/7/21-day ladder;
+priority also uses recency, lapses and weak rubric dimensions. Daily lists are capped
+with an exact "N more waiting" remainder. Six 35-minute capstones fade worked guidance
+into solo practice; scores are learner-confirmed coverage, not independent grading.
+
+Core tasks are browser exercises or explicit design rehearsals. `/backend/labs`
+adds optional bounded HTTP, runtime, PostgreSQL, container and testing exercises
+with setup, expected observations, cleanup and limitations. No paid cloud or AI API
+is required. Drafts/sketches stay device-only; structured progress can sync, export
+and reset through the existing controls. Resources distinguish free documentation
+from paid books and explain the limits of the learning heuristics.
+
+Validate with `node --test src/modules/backend/course.test.ts`,
+`npm run typecheck` and `npm run build`.
 
 ### Database Design & Scaling
 
