@@ -30,6 +30,9 @@ Validate with `node --test src/modules/ddia/*.test.ts`,
 
 The home page shows progress per module, due spaced reviews, and a **Today** plan that
 interleaves due reviews and next steps from every module.
+The header's **Courses** menu groups every course by track instead of growing a
+row of links. It shows the current course, adapts to narrow screens, and supports
+Tab/Shift+Tab, Enter/Space and Escape (which returns focus to the trigger).
 
 ### Backend Engineering Mastery
 

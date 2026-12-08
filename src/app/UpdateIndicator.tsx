@@ -29,10 +29,11 @@ function UpdateIndicatorInner() {
         <Tooltip content={status.reason ?? 'Update skipped'} side="bottom">
           <Link
             to="/settings#updates"
+            aria-label="Update skipped"
             className="inline-flex items-center gap-1.5 rounded border border-warn/40 bg-warn/10 px-2 py-1 font-mono text-[11px] text-warn"
           >
             <ArrowDownCircle size={13} />
-            update skipped
+            <span className="hidden sm:inline">update skipped</span>
           </Link>
         </Tooltip>
       )}
