@@ -5,8 +5,9 @@ A local, one-stop mastery hub of interactive, drag-and-drop playgrounds, organis
 | track | modules | route |
 | --- | --- | --- |
 | 01 · Algorithms | DSA Patterns (NeetCode) | `/dsa` |
-| 02 · Systems | Backend Engineering Mastery, System Design (incl. component internals), Kafka, Database Design & Scaling (SDE + DE), DDIA | `/backend`, `/system-design`, `/kafka`, `/databases`, `/ddia` |
+| 02 · Systems | Backend Engineering Mastery, System Design (incl. component internals), Kafka, Database Design & Scaling (SDE + DE) | `/backend`, `/system-design`, `/kafka`, `/databases` |
 | 03 · Data Engineering | Advanced SQL (real Postgres in the browser), Data Modelling | `/sql`, `/data-modeling` |
+| 04 · Famous Books | Designing Data-Intensive Applications (Kleppmann) | `/ddia` |
 
 ### Designing Data-Intensive Applications
 

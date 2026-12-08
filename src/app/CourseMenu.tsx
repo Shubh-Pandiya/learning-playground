@@ -49,12 +49,12 @@ export function CourseMenu() {
       <ChevronDown size={14} aria-hidden className={cn('shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
     </button>
     {open && <nav ref={panel} id="course-navigation" aria-label="Courses"
-      className="absolute inset-x-3 top-full z-50 mx-auto mt-2 max-h-[calc(100svh-5rem)] max-w-5xl overflow-y-auto overscroll-contain rounded-xl border border-line bg-paper p-4 shadow-lift sm:inset-x-5 sm:p-5">
+      className="absolute inset-x-3 top-full z-50 mx-auto mt-2 max-h-[calc(100svh-5rem)] max-w-6xl overflow-y-auto overscroll-contain rounded-xl border border-line bg-paper p-4 shadow-lift sm:inset-x-5 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
         <p className="font-mono text-sm font-semibold">Explore courses</p>
         <span className="text-xs text-muted">{allModules.length} courses · progress saved as you learn</span>
       </div>
-      <div className="grid gap-5 md:grid-cols-[1fr_1.4fr_1.2fr]">{tracks.map((track) => <section key={track.id} aria-labelledby={`courses-${track.id}`}>
+      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-[0.9fr_1.3fr_1.2fr_1fr]">{tracks.map((track) => <section key={track.id} aria-labelledby={`courses-${track.id}`}>
         <h2 id={`courses-${track.id}`} className="eyebrow mb-2">{track.title}</h2>
         <ul className="space-y-1">{track.modules.map((course) => <li key={course.id}>
           <NavLink to={course.path} onClick={() => setOpen(false)} className={({ isActive }) => cn(
