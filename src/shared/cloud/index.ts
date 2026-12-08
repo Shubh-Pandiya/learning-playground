@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { isAdminEmail, isCloudConfigured } from './firebase-config';
-import { installTracker, readMeta } from './tracker';
+import { installTracker } from './tracker';
+import { createSignInFlow } from './sign-in-flow';
 
 export { isCloudConfigured, isAdminEmail } from './firebase-config';
 export { SYNC_KEYS, DEVICE_ONLY_FIELDS, isSyncKey } from './policy';
@@ -37,17 +38,18 @@ export const useCloud = create<CloudState>(() => ({
 
 export const cloudUserIsAdmin = (u: CloudUser | null) => !!u && isAdminEmail(u.email);
 
-// Firebase (~150 KB gz) is only downloaded on sign-in, or on startup for signed-in users.
+// Configured builds prepare auth on startup so the first tap can open Google without a download.
 const sdk = () => import('./firebase-sync');
+const signInFlow = createSignInFlow(sdk, (state) => {
+  if (state.phase === 'signed-out' && useCloud.getState().user) return;
+  useCloud.setState(state);
+});
 
 /** Call once at startup, before stores write. Restores a signed-in session if there was one. */
 export function startCloud(): void {
   if (!isCloudConfigured) return;
   installTracker();
-  if (readMeta().signedIn) {
-    useCloud.setState({ phase: 'loading' });
-    void sdk().then((s) => s.start());
-  }
+  void signInFlow.prepare();
   if (import.meta.env.VITE_LP_FIREBASE_EMULATOR === '1') {
     // Emulator test hook: load the SDK without opening a sign-in popup.
     (window as unknown as { __lpCloudStart: unknown }).__lpCloudStart = () => sdk().then((s) => s.start());
@@ -55,9 +57,7 @@ export function startCloud(): void {
 }
 
 export async function signIn(): Promise<void> {
-  useCloud.setState({ phase: 'loading', error: null });
-  const s = await sdk();
-  await s.signIn();
+  await signInFlow.signIn();
 }
 
 /** `keepLocal: false` also removes progress from this device (the cloud copy stays). */

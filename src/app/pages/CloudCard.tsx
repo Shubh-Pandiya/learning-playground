@@ -52,12 +52,12 @@ export function CloudCard() {
             <span className="font-mono text-[11px] text-faint">last synced {timeAgo(lastSyncAt)}</span>
           </>
         ) : (
-          <Button variant="primary" icon={<LogIn size={14} />} disabled={phase === 'loading'} onClick={() => void signIn()}>
-            Sign in with Google
+          <Button variant="primary" icon={<LogIn size={14} />} disabled={phase === 'loading'} aria-busy={phase === 'loading'} onClick={() => void signIn()}>
+            {phase === 'loading' ? 'Connecting to Google...' : 'Sign in with Google'}
           </Button>
         )}
       </div>
-      {error && phase === 'error' && <p className="mt-2 break-words text-xs text-bad">{error}</p>}
+      {error && phase === 'error' && <p role="alert" className="mt-2 break-words text-xs text-bad">{error}</p>}
 
       <div className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
         <div>

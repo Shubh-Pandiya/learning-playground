@@ -170,7 +170,7 @@ be stored on a development machine.** Use a personal laptop if you prefer.
 3. **Enable Google sign-in.** Build → **Authentication** → Get started → Sign-in method →
    **Google** → Enable → pick a support email → Save.
 4. **Authorize the site's domain.** Authentication → **Settings → Authorized domains → Add
-   domain** → `shubh-pandiya.github.io`. `localhost` is already there.
+   domain** → `shubh-pandiya.github.io`. Add `localhost` too if you want to test locally.
 5. **Create the database.** Build → **Firestore Database** → Create database → pick a region
    near you → **Start in production mode**.
 6. **Publish the rules.** Firestore → **Rules**. Paste the contents of
@@ -190,6 +190,21 @@ be stored on a development machine.** Use a personal laptop if you prefer.
 
 8. **Redeploy.** Actions → **Deploy to GitHub Pages** → Run workflow (or push any commit).
    A **Sign in** button then appears on the site. Sign in, then open `/admin`.
+
+**Sign-in on mobile and desktop:** configured builds prepare Firebase before enabling Sign in,
+then open Google in a pop-up from your tap. Allow pop-ups for this site and use a full browser
+instead of an embedded in-app browser if needed. Cancelling leaves you signed out; connection
+failures and a sign-in that takes longer than two minutes show a retryable error. A failed initial
+connection times out after 20 seconds; tapping Sign in reconnects, then tap again to open Google.
+Local progress remains available throughout.
+
+GitHub Pages uses Firebase's [pop-up sign-in option](https://firebase.google.com/docs/auth/web/redirect-best-practices#signinwithpopup),
+not a redirect fallback: cross-origin redirect storage can be blocked by Safari and other browsers.
+Keep `VITE_FIREBASE_AUTH_DOMAIN` as the Firebase auth helper domain; do **not** change it to
+`shubh-pandiya.github.io`, which cannot serve Firebase's `/__/auth/` endpoints. If Firebase reports
+`auth/unauthorized-domain`, add `shubh-pandiya.github.io` under Authentication → Settings →
+Authorized domains. Add `localhost` explicitly for local testing if it is absent (new Firebase
+projects do not necessarily include it).
 
 To remove cloud sync, delete those variables and redeploy. The site goes back to local-only, and
 everyone's local progress is kept.

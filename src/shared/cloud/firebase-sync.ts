@@ -1,5 +1,5 @@
 /**
- * Firebase side of cloud sync. Lazy-loaded: never part of the main bundle.
+ * Firebase side of cloud sync. Loaded separately when cloud sync is configured.
  *
  * Model: Firestore doc `users/{uid}` = { email, displayName, photoURL, lastActive, updatedAt,
  * keys: { "<lp:key>": { v: "<stripped JSON>", t: <ms> } | { d: true, t: <ms> } } }.
@@ -18,7 +18,6 @@ import {
   onAuthStateChanged,
   signInWithCredential,
   signInWithPopup,
-  signInWithRedirect,
   signOut as fbSignOut,
   type Auth,
   type User,
@@ -76,7 +75,7 @@ const MAX_DOC_CHARS = 900_000;
 let app: FirebaseApp | null = null;
 let auth: Auth;
 let db: Firestore;
-let started = false;
+let starting: Promise<void> | null = null;
 let ref: DocumentReference | null = null;
 let currentUser: User | null = null;
 let unsubDoc: (() => void) | null = null;
@@ -156,32 +155,31 @@ function onVisibility() {
   }
 }
 
-export function start(): void {
-  if (started) return;
-  started = true;
-  init();
-  onAuthStateChanged(auth, (u) => (u ? attach(u) : detach()));
-  getRedirectResult(auth).catch(fail);
+export function start(): Promise<void> {
+  if (starting) return starting;
+  starting = (async () => {
+    init();
+    // Consume redirects from older deployments even on a first sign-in (no signedIn meta yet).
+    await getRedirectResult(auth);
+    await new Promise<void>((resolve, reject) => {
+      onAuthStateChanged(auth, (u) => {
+        if (u) attach(u);
+        else detach();
+        resolve();
+      }, reject);
+    });
+  })().catch((error: unknown) => {
+    starting = null;
+    throw error;
+  });
+  return starting;
 }
 
 export async function signIn(): Promise<void> {
-  start();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  try {
-    await signInWithPopup(auth, provider);
-  } catch (e) {
-    const code = (e as { code?: string }).code ?? '';
-    if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
-      await signInWithRedirect(auth, provider);
-      return;
-    }
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      if (!auth.currentUser) set({ phase: 'signed-out' });
-      return;
-    }
-    fail(e);
-  }
+  // GitHub Pages cannot proxy /__/auth: cross-origin redirects lose state in private storage.
+  await signInWithPopup(auth, provider);
 }
 
 function toUser(u: User): CloudUser {
@@ -440,7 +438,7 @@ const withTimeout = (p: Promise<unknown> | null | undefined, ms: number) =>
   Promise.race([p ?? Promise.resolve(), new Promise((r) => setTimeout(r, ms))]);
 
 export async function signOut({ keepLocal }: { keepLocal: boolean }): Promise<void> {
-  start();
+  await start();
   await withTimeout(flush(), 4000);
   await fbSignOut(auth);
   detach();
@@ -494,7 +492,7 @@ export interface AdminPage {
 
 /** One page of learners, most recently active first (each document is one read). */
 export async function listUsers(after?: unknown): Promise<AdminPage> {
-  start();
+  await start();
   const base = query(collection(db, 'users'), orderBy('lastActive', 'desc'), limit(timing.page));
   const snap = await getDocs(after ? query(base, startAfter(after as QueryDocumentSnapshot)) : base);
   stats.reads += Math.max(1, snap.size);
@@ -517,7 +515,7 @@ export async function listUsers(after?: unknown): Promise<AdminPage> {
 
 /** Total learners, via a count aggregation (one read per 1,000 documents). */
 export async function countUsers(): Promise<number> {
-  start();
+  await start();
   const snap = await getCountFromServer(collection(db, 'users'));
   stats.reads++;
   return snap.data().count;

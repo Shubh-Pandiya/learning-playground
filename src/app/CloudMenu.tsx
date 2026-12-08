@@ -58,16 +58,25 @@ export function CloudMenu() {
 
   if (!user) {
     return (
-      <button
-        type="button"
-        onClick={() => void signIn()}
-        disabled={phase === 'loading'}
-        title="Sign in with Google to sync progress across devices (optional)"
-        className="inline-flex h-8 items-center gap-1.5 rounded px-2 font-mono text-xs text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
-      >
-        {phase === 'loading' ? <RefreshCw size={15} className="animate-spin" /> : <LogIn size={15} />}
-        <span className="hidden sm:inline">Sign in</span>
-      </button>
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => void signIn()}
+          disabled={phase === 'loading'}
+          aria-label={phase === 'loading' ? 'Connecting to Google sign-in' : 'Sign in with Google'}
+          aria-busy={phase === 'loading'}
+          title="Sign in with Google to sync progress across devices (optional)"
+          className="inline-flex h-8 items-center gap-1.5 rounded px-2 font-mono text-xs text-muted transition-colors hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+        >
+          {phase === 'loading' ? <RefreshCw size={15} className="animate-spin" /> : <LogIn size={15} />}
+          <span className="hidden sm:inline">Sign in</span>
+        </button>
+        {error && phase === 'error' && (
+          <p role="alert" className="fixed inset-x-3 top-16 z-50 rounded-lg border border-line bg-surface p-3 text-xs text-bad shadow-lift sm:absolute sm:inset-x-auto sm:right-0 sm:top-10 sm:w-[300px]">
+            {error}
+          </p>
+        )}
+      </div>
     );
   }
 

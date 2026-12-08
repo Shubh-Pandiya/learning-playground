@@ -140,8 +140,9 @@ layout requests it once there is saved progress), `storageSize(ns?)`, `hasLearni
 
 When Firebase env vars are set (see the README, "Cloud sync"), signed-in users' progress syncs
 to Firestore at `users/{uid}`. Modules don't call anything: a localStorage interceptor
-(`tracker.ts`) notices writes to sync keys, and `firebase-sync.ts` (lazy-loaded, never in the main
-bundle) uploads and applies them.
+(`tracker.ts`) notices writes to sync keys, and `firebase-sync.ts` (a separate chunk prepared on
+startup in configured builds) uploads and applies them. Auth is ready before the first sign-in
+tap so mobile pop-ups do not wait for an SDK download.
 
 - **New progress key?** If a module adds a persisted store that should follow the user across
   devices, add its key to `SYNC_KEYS` in `policy.ts`. Anything not listed stays on the device.

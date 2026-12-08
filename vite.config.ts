@@ -61,7 +61,7 @@ export default defineConfig({
             options: { cacheName: 'pglite-assets', expiration: { maxEntries: 20 } },
           },
           {
-            // Optional cloud sync's Firebase SDK: only fetched by people who sign in.
+            // Optional Firebase SDK: prepared on startup only when cloud sync is configured.
             urlPattern: /\/assets\/firebase-sync-[^/]+\.js$/,
             handler: 'CacheFirst',
             options: { cacheName: 'cloud-sync', expiration: { maxEntries: 4 } },
