@@ -5,8 +5,28 @@ A local, one-stop mastery hub of interactive, drag-and-drop playgrounds, organis
 | track | modules | route |
 | --- | --- | --- |
 | 01 · Algorithms | DSA Patterns (NeetCode) | `/dsa` |
-| 02 · Systems | Backend Engineering Mastery, System Design (incl. component internals), Kafka, Database Design & Scaling (SDE + DE) | `/backend`, `/system-design`, `/kafka`, `/databases` |
+| 02 · Systems | Backend Engineering Mastery, System Design (incl. component internals), Kafka, Database Design & Scaling (SDE + DE), DDIA | `/backend`, `/system-design`, `/kafka`, `/databases`, `/ddia` |
 | 03 · Data Engineering | Advanced SQL (real Postgres in the browser), Data Modelling | `/sql`, `/data-modeling` |
+
+### Designing Data-Intensive Applications
+
+`/ddia` is an original interactive companion to the **first edition** of Martin
+Kleppmann's book: 12 chapter sections and 48 focused lessons, covering foundations,
+distributed data and derived data. Every lesson follows eight parts: intuition,
+architecture, strategies, failures, trade-offs, tools, hands-on quantitative work
+and interview practice with five rapid-fire questions and two production scenarios.
+The concept map deep-links to explanations and concrete examples.
+
+Predict, study, reconstruct, explain, mix topics and run deterministic experiments.
+The labs cover tails, storage, schema evolution, lag, quorums, hot partitions,
+write skew, fencing, logical clocks, atomic commit, shuffle skew and event-time
+processing. They are teaching models, not live production clusters.
+Completion and 1/3/7/21-day reviews save locally, with absence-sensitive revision
+and gap repair. Drafts remain device-only under optional cloud sync.
+The PDF and book text are not distributed.
+
+Validate with `node --test src/modules/ddia/*.test.ts`,
+`npm run typecheck` and `npm run build`.
 
 The home page shows progress per module, due spaced reviews, and a **Today** plan that
 interleaves due reviews and next steps from every module.

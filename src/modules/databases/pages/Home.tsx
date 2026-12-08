@@ -38,7 +38,7 @@ export function Home() {
     </div>
     <Panel title="Where this fits">
       <p className="text-sm leading-relaxed text-muted">Databases sits between systems and data engineering. This path teaches design and scaling; the existing playgrounds let you practise the underlying queries, schemas and pipelines without duplicated courses.</p>
-      <div className="mt-3 flex flex-wrap gap-3 text-sm text-accent"><Link to="/sql" className="underline">Advanced SQL</Link><Link to="/data-modeling" className="underline">Data Modelling</Link><Link to="/de-system-design" className="underline">DE System Design</Link><Link to="/system-design/path" className="underline">System Design path</Link></div>
+      <div className="mt-3 flex flex-wrap gap-3 text-sm text-accent"><Link to="/sql" className="underline">Advanced SQL</Link><Link to="/data-modeling" className="underline">Data Modelling</Link><Link to="/de-system-design" className="underline">DE System Design</Link><Link to="/system-design/path" className="underline">System Design path</Link><Link to="/ddia" className="underline">DDIA: the underlying mechanisms</Link></div>
     </Panel>
     <div className="grid gap-4 md:grid-cols-2">{PHASES.map((phase) => <Panel key={phase.id} title={phase.title}>
       <p className="mb-3 text-sm text-muted">{phase.goal}</p><ol className="space-y-2">{LESSONS.filter((l) => l.phase === phase.id).map((l) => <li key={l.id}><Link to={`/databases/learn/${l.id}`} className="flex items-start gap-2 rounded-lg border border-line p-2 text-sm hover:border-accent">

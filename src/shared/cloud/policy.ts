@@ -22,6 +22,7 @@ export const SYNC_KEYS: readonly string[] = [
   'lp:ai:course',
   'lp:db:progress',
   'lp:backend:progress',
+  'lp:ddia:progress',
 ];
 
 /**

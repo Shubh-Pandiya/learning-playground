@@ -1,5 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
-import { Boxes, Database, ListTree, Network, Waypoints, Workflow } from 'lucide-react';
+import { BookOpen, Boxes, Database, ListTree, Network, Waypoints, Workflow } from 'lucide-react';
 import type { ModuleId, ProgressNamespace } from '@/shared/progress';
 
 export interface ModuleDef {
@@ -65,6 +65,14 @@ export const tracks: TrackDef[] = [
         unit: 'steps',
         highlights: ['36 visual lessons', '6 production capstones', 'adaptive revision'],
         Component: lazy(() => import('@/modules/backend')),
+      },
+      {
+        id: 'ddia', path: '/ddia', namespace: 'ddia',
+        title: 'Designing Data-Intensive Applications', short: 'DDIA',
+        blurb: 'Explore all 12 chapters through original visual lessons: storage, replication, transactions, consensus, batch and streams. Predict failures, run experiments and retain the mechanisms with spaced recall.',
+        icon: <BookOpen size={20} />, unit: 'lessons',
+        highlights: ['12 chapters', 'failure experiments', 'spaced recall'],
+        Component: lazy(() => import('@/modules/ddia')),
       },
       { id: 'ai', path: '/ai', namespace: 'ai', title: 'AI Engineering', short: 'AI', blurb: 'Open neural networks and transformers, train tiny models, build RAG and agent systems, and practice AI interviews from SDE-1 to SDE-3. Browser-only labs, visual code traces and spaced review.', icon: <Boxes size={20} />, unit: 'lessons', highlights: ['AI internals', '11 browser experiments', 'SDE-1 to SDE-3'], Component: lazy(() => import('@/modules/ai')) },
       {

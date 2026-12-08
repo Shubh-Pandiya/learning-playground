@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -32,6 +32,7 @@ const fadeUp = (i: number) => ({
   animate: { opacity: 1, y: 0 },
   transition: { delay: 0.05 * i, duration: 0.35, ease: 'easeOut' as const },
 });
+const DdiaProgress = lazy(() => import('@/modules/ddia/ProgressReporter'));
 
 /* ───────────────────────── stats ───────────────────────── */
 
@@ -321,6 +322,7 @@ function PrincipleGrid({ items, cols }: { items: Principle[]; cols: string }) {
 export function HomePage() {
   return (
     <div className="mx-auto max-w-6xl px-6 pb-24 pt-14">
+      {localStorage.getItem('lp:ddia:progress') !== null && <Suspense fallback={null}><DdiaProgress /></Suspense>}
       <motion.header initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} className="max-w-3xl">
         <p className="eyebrow">learning playground · mastery hub</p>
         <h1 className="mt-3 text-4xl font-semibold leading-[1.15] sm:text-5xl">

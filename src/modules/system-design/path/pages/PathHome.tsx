@@ -83,6 +83,8 @@ export function PathHome() {
           reviews, mixed practice, worked examples that fade, pictures with words, try first, explain why, and timed practice with feedback.
         </p>
 
+        <Link to="/ddia" className="mt-3 inline-block text-sm text-accent underline">DDIA companion: storage, replication, transactions and consensus</Link>
+
         <div className="mt-5 grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <section className="rounded-xl border border-line bg-surface p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
