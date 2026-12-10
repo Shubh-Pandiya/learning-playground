@@ -3,6 +3,7 @@ import { DesignPage } from './DesignPage';
 import { Gaps, MixedReview, MockPick, Resources } from './Extras';
 import { PathHome } from './PathHome';
 import { ReviewItem, UnitLoop } from './UnitLoop';
+import { RateLessonPage } from './RateLessonPage';
 
 /** Nested routes under /system-design/path (lazy-loaded as one chunk). */
 export default function PathRoutes() {
@@ -10,6 +11,7 @@ export default function PathRoutes() {
     <Routes>
       <Route index element={<PathHome />} />
       <Route path="u/:unitId" element={<UnitLoop />} />
+      <Route path="rate-limiting/:id" element={<RateLessonPage />} />
       <Route path="review/:itemId" element={<ReviewItem />} />
       <Route path="design/:id" element={<DesignPage />} />
       <Route path="mixed" element={<MixedReview />} />

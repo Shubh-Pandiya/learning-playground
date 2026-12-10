@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { LabFrame, rng, Seg, Slider, Stat, useTicker } from './kit';
 
 type Algo = 'token' | 'leaky' | 'fixed' | 'log' | 'swc';
@@ -243,6 +244,7 @@ export default function RateLimitLab() {
       }
       insight={
         <>
+          <Link className="text-accent underline" to="/system-design/path/rate-limiting/token-bucket">Study each algorithm separately with step-by-step controls and saved revision practice.</Link>{' '}
           {INSIGHT[algo]}{' '}
           {algo === 'fixed' && pattern === 'boundary' && over && <b className="text-bad">Boundary attack: {maxIn1s} requests passed within ~200 ms around the edge — {(maxIn1s / limit).toFixed(1)}× the limit, though each window individually counted ≤ {limit}. </b>}
           {deploy === 'local' && <b className="text-bad">3 gateways with local counters: each enforces the full limit on its third of the traffic, so up to 3× the limit gets through. Splitting the limit per node breaks as soon as the LB is uneven. </b>}

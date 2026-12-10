@@ -19,6 +19,7 @@ const StudyPath = lazy(() => import('./path/pages'));
 
 const HLD_LINKS = [
   { to: '/system-design/path', label: 'Study path' },
+  { to: '/system-design/path/rate-limiting/token-bucket', label: 'Rate limiting' },
   { to: '/system-design', label: 'Patterns', end: true },
   { to: '/system-design/inside', label: 'Components' },
   { to: '/system-design/practice', label: 'Judgment' },

@@ -84,6 +84,7 @@ export function PathHome() {
         </p>
 
         <Link to="/ddia" className="mt-3 inline-block text-sm text-accent underline">DDIA companion: storage, replication, transactions and consensus</Link>
+        <Link to="/system-design/path/rate-limiting/token-bucket" className="mt-3 block text-sm text-accent underline">Rate-limiting algorithms: five focused lessons with bucket & window visualizations</Link>
 
         <div className="mt-5 grid gap-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <section className="rounded-xl border border-line bg-surface p-4">

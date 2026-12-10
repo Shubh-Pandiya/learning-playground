@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ComponentKind } from '../types';
 import type { ConceptUnit, DesignProblem } from './types';
+import { RATE_LESSONS, rateConcept, rateLesson } from './data/rate-limiting';
 
 /* Metadata only; the full unit/problem content is lazy-loaded per file. */
 
@@ -31,6 +32,7 @@ export const DISTRIBUTED: ConceptMeta[] = [
   { id: 'consistency', title: 'Consistency models', minutes: 45, blurb: 'Linearizable, read-your-writes, eventual; CAP and PACELC; clocks' },
   { id: 'consensus', title: 'Consensus and coordination', minutes: 45, blurb: 'Leader election, Raft, quorums, leases and fencing tokens' },
   { id: 'transactions', title: 'Transactions across boundaries', minutes: 45, blurb: 'Isolation anomalies, 2PC, sagas, outbox, idempotency and exactly-once' },
+  ...RATE_LESSONS.map((l) => ({ id: l.id, title: l.title, minutes: 30, blurb: l.tradeoff })),
 ];
 
 /** Classic design problems, in study order. The first three are worked examples; guidance fades after that. */
@@ -74,7 +76,7 @@ export const DISTRIBUTED_COMPONENTS: Record<string, ComponentKind[]> = {
 const CONCEPTS = import.meta.glob<{ default: ConceptUnit }>('./data/concepts/*.ts');
 const PROBLEMS = import.meta.glob<{ default: DesignProblem }>('./data/designs/*.ts');
 
-export const hasConcept = (id: string) => `./data/concepts/${id}.ts` in CONCEPTS;
+export const hasConcept = (id: string) => !!rateLesson(id) || `./data/concepts/${id}.ts` in CONCEPTS;
 export const hasDesign = (id: string) => `./data/designs/${id}.ts` in PROBLEMS;
 
 const cCache = new Map<string, ConceptUnit>();
@@ -82,6 +84,12 @@ const dCache = new Map<string, DesignProblem>();
 
 export async function loadConcept(id: string): Promise<ConceptUnit | undefined> {
   if (cCache.has(id)) return cCache.get(id);
+  const rate = rateLesson(id);
+  if (rate) {
+    const unit = rateConcept(rate);
+    cCache.set(id, unit);
+    return unit;
+  }
   const l = CONCEPTS[`./data/concepts/${id}.ts`];
   if (!l) return undefined;
   const u = (await l()).default;

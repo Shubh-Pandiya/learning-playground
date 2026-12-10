@@ -262,6 +262,9 @@ export function UnitLoop() {
         <p className="mt-1 text-[13px] text-muted">
           <Rich text={v.hook} />
         </p>
+        {v.lab?.to.includes('/rate-limiting/') && (
+          <Link className="mt-3 inline-block text-sm text-accent underline" to={v.lab.to}>Open the eight-part {v.title.toLowerCase()} lesson & animated lab</Link>
+        )}
 
         <ol className="mt-4 flex gap-1 overflow-x-auto pb-1" aria-label="Study loop steps">
           {STEPS.map((s, i) => (

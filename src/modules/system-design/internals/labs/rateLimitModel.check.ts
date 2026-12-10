@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { advanceRate, boundaryRate, burstRate, newRateState, requestRate, windowEstimate, type RateAlgorithm } from './rateLimitModel.ts';
+
+const c = { capacity: 4, rate: 2, window: 2 };
+for (const algo of ['token', 'leaky', 'fixed', 'log', 'counter'] as RateAlgorithm[]) {
+  let s = burstRate(newRateState(c), algo, c, 5);
+  assert.equal(s.allowed, 4, `${algo}: capacity admitted`);
+  assert.equal(s.rejected, 1, `${algo}: excess rejected`);
+  const snapshot = JSON.stringify(s);
+  const later = advanceRate(s, algo, c, 10);
+  assert.equal(JSON.stringify(s), snapshot, `${algo}: immutable`);
+  assert.equal(requestRate(later, algo, c).allowed, 5, `${algo}: recovers after idle`);
+  assert.throws(() => advanceRate(s, algo, c, -1), RangeError);
+  assert.deepEqual(boundaryRate(algo, c), boundaryRate(algo, c), `${algo}: deterministic replay`);
+}
+let token = burstRate(newRateState(c), 'token', c);
+token = advanceRate(token, 'token', c, 0.25);
+assert.equal(requestRate(token, 'token', c).rejected, 1, 'fractional token cannot pay');
+token = advanceRate(token, 'token', c, 0.5);
+assert.equal(requestRate(token, 'token', c).level, 0, 'exact refill spends one');
+assert.equal(advanceRate(token, 'token', c, 100).level, 4, 'refill capped');
+const queued = burstRate(newRateState(c), 'leaky', c);
+assert.deepEqual(queued.queue, [0.5, 1, 1.5, 2]);
+assert.equal(queued.forwarded, 0, 'accepted is not forwarded');
+const drained = advanceRate(queued, 'leaky', c, 1);
+assert.equal(drained.forwarded, 2);
+assert.deepEqual(drained.queue, [1.5, 2]);
+assert.equal(requestRate(drained, 'leaky', c).queue.at(-1), 2.5);
+assert.equal(boundaryRate('fixed', c).allowed, 8, 'fixed window admits twice quota across boundary');
+assert.equal(boundaryRate('log', c).allowed, 4, 'log prevents boundary burst');
+let log = burstRate(newRateState(c), 'log', c);
+assert.equal(requestRate(log, 'log', c, 1.999).rejected, 1);
+assert.equal(requestRate(log, 'log', c, 2).allowed, 5, 'exact left boundary expires');
+let counter = advanceRate(burstRate(newRateState(c), 'counter', c), 'counter', c, 3);
+assert.equal(windowEstimate(counter, c), 2);
+counter = burstRate(counter, 'counter', c, 3);
+assert.equal(counter.allowed, 6, 'weighted counter checks candidate cost, not just existing count');
+assert.equal(counter.rejected, 1);
+assert.equal(advanceRate(counter, 'counter', c, 8).previous, 0, 'skipped epochs clear stale state');
+const lateBurst = burstRate(advanceRate(newRateState(c), 'counter', c, 1.99), 'counter', c);
+const approximate = burstRate(advanceRate(lateBurst, 'counter', c, 3), 'counter', c, 2);
+assert.equal(approximate.events.filter((e) => e.allowed && e.at > 1).length, 6, 'counter can underestimate a late prior burst: not an exact rolling guarantee');
+assert.throws(() => newRateState({ ...c, rate: 0 }), RangeError);
+assert.throws(() => newRateState({ ...c, capacity: 1.5 }), RangeError);
+assert.throws(() => requestRate(newRateState(c), 'log', c, NaN), RangeError);
+console.log('Rate-limit model: all five algorithms, boundaries, idle, queue, validation and replay passed.');

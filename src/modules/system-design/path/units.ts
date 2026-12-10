@@ -13,6 +13,7 @@ import type { QuizItem } from '../ui/Quiz';
 import { DISTRIBUTED, FUNDAMENTALS, loadConcept } from './index';
 import { autoKeywords, seeded } from './schedule';
 import type { ConceptUnit, Estimation, Reading, RefPoint } from './types';
+import { rateLesson } from './data/rate-limiting';
 
 export interface UnitFigure {
   diagram?: Diagram;
@@ -114,6 +115,7 @@ function conceptView(u: ConceptUnit): UnitView {
     cards: u.cards,
     estimation: u.estimation,
     numbers: u.numbers,
+    lab: rateLesson(u.id) ? { to: `/system-design/path/rate-limiting/${u.id}`, label: `${u.title}: guide & interactive lab`, detail: 'Eight-part lesson, deterministic request simulator, capacity math and interview scenarios' } : undefined,
     read: u.read,
   };
 }

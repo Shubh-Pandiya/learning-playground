@@ -35,6 +35,25 @@ The header's **Courses** menu groups every course by track instead of growing a
 row of links. It shows the current course, adapts to narrow screens, and supports
 Tab/Shift+Tab, Enter/Space and Escape (which returns focus to the trigger).
 
+### Rate-limiting algorithm lessons
+
+System Design now includes separate **token bucket, leaky bucket, fixed window,
+sliding window log and sliding window counter** lessons. Start from the HLD
+**Rate limiting** link or `/system-design/path/rate-limiting/token-bucket`.
+Each eight-part guide includes production Redis/clock/race considerations,
+capacity and memory math, five rapid-fire questions and two scenarios.
+The same lessons appear individually in the self-paced roadmap and use its
+saved drafts, completion and 1/3/7/21-day revision ladder.
+
+The virtual-time labs start paused: fire single/burst/steady traffic, adjust
+capacity/rate/window, step, play, reset or replay a boundary burst. Allowed,
+rejected and queued/forwarded requests are distinguished in accessible text;
+reduced motion removes transitions. These are deterministic teaching models,
+not live Redis clusters. Simulation state resets; lesson progress stays saved.
+
+Run `npm run test:rate-limiting` (Node 22.6+), `npm run typecheck` and
+`npm run build`.
+
 ### Backend Engineering Mastery
 
 `/backend` is an evidence-informed senior/staff competency map, not a promise of
