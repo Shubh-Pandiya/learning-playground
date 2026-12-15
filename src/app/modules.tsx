@@ -22,6 +22,8 @@ export interface TrackDef {
   id: 'algorithms' | 'systems' | 'data' | 'books';
   index: string;
   title: string;
+  /** Compact label for the header category menu. */
+  navLabel: string;
   tagline: string;
   modules: ModuleDef[];
 }
@@ -31,6 +33,7 @@ export const tracks: TrackDef[] = [
     id: 'algorithms',
     index: '01',
     title: 'Algorithms',
+    navLabel: 'DSA',
     tagline: 'Recognise the pattern, picture the loop, write it from scratch.',
     modules: [
       {
@@ -52,6 +55,7 @@ export const tracks: TrackDef[] = [
     id: 'systems',
     index: '02',
     title: 'Systems',
+    navLabel: 'Systems',
     tagline: 'Compose systems, then open each box to see how it is built inside.',
     modules: [
       {
@@ -124,6 +128,7 @@ export const tracks: TrackDef[] = [
     id: 'data',
     index: '03',
     title: 'Data Engineering',
+    navLabel: 'Data Eng',
     tagline: 'Query real Postgres in your browser, model data the way production needs it, and design pipelines that stay correct at scale.',
     modules: [
       {
@@ -171,6 +176,7 @@ export const tracks: TrackDef[] = [
     id: 'books',
     index: '04',
     title: 'Famous Books',
+    navLabel: 'Famous Books',
     tagline: 'Landmark engineering books turned into visual, self-paced lessons with experiments and spaced recall.',
     modules: [
       {
