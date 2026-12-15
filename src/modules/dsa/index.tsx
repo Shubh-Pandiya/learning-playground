@@ -105,11 +105,21 @@ function useSummary(): ProgressSummary {
   }, [prog, transfer, last]);
 }
 
-export default function DsaModule() {
+function useDsaReport() {
   const summary = useSummary();
+  useReportProgress('dsa', summary);
+  return summary;
+}
+
+export function ProgressReporter() {
+  useDsaReport();
+  return null;
+}
+
+export default function DsaModule() {
+  const summary = useDsaReport();
   const due = summary.dueForReview ?? 0;
   const location = useLocation();
-  useReportProgress('dsa', summary);
 
   return (
     <div>

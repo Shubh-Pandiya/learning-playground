@@ -57,7 +57,7 @@ function reviewsFor(m: ModuleDef, s: ProgressSummary | undefined): TodayItem[] {
  * Build today's session from what modules report via `useReportProgress`:
  * due reviews first (interleaved across modules, so you practise *choosing* the right
  * tool), then one next step per track (least-progressed module first, ties rotating
- * daily so every module gets turns), then one suggestion to start an untouched module.
+ * daily so every module gets turns), then suggestions to start untouched modules.
  */
 export function buildTodayPlan(
   modules: ModuleDef[],
@@ -76,7 +76,7 @@ export function buildTodayPlan(
     if (!s) continue;
     const step = s.nextSteps?.[0];
     if (step) candidates.push(toItem(m, step, 'learn'));
-    else if (s.resume) candidates.push(toItem(m, { label: `Continue · ${s.resume.label}`, path: s.resume.path }, 'learn'));
+    else if (!s.nextSteps && s.resume) candidates.push(toItem(m, { label: `Continue · ${s.resume.label}`, path: s.resume.path }, 'learn'));
   }
   // Least progress first; equal progress rotates by day so no module is starved.
   const day = Math.floor(now.getTime() / 86_400_000);
@@ -95,12 +95,14 @@ export function buildTodayPlan(
   for (const c of candidates) if (!ordered.includes(c)) ordered.push(c);
   const next = ordered.slice(0, MAX_NEXT);
 
-  const untouched = modules.find((m) => !summaries[m.id]?.completed && !next.some((x) => x.module.id === m.id));
-  if (untouched && next.length < MAX_NEXT) {
-    next.push(toItem(untouched, { label: `Start ${untouched.title}`, path: untouched.path, detail: 'new track — first look' }, 'learn'));
+  for (const m of modules) {
+    if (next.length >= MAX_NEXT) break;
+    if (!summaries[m.id]) {
+      next.push(toItem(m, { label: `Start ${m.title}`, path: m.path, detail: 'new course — first look' }, 'learn'));
+    }
   }
 
-  return [...reviews, ...next.slice(0, MAX_NEXT)];
+  return [...reviews, ...next];
 }
 
 function ratio(s: ProgressSummary | undefined): number {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -25,14 +25,16 @@ import { cn } from '@/shared/cn';
 import { useModuleSummary, useProgressSummaries } from '@/shared/progress';
 import { Card, ProgressBar, Tag, type Tone } from '@/shared/ui';
 import { allModules, tracks, type ModuleDef } from '../modules';
+import { selectedModules, useStudySelection } from '../studySelection';
 import { buildTodayPlan, localDay, streak, useActivity, type TodayItem } from '../today';
+import { StudyCoursePicker } from './StudyCoursePicker';
+import { StudyPlanProgress } from './StudyPlanProgress';
 
 const fadeUp = (i: number) => ({
   initial: { opacity: 0, y: 10 },
   animate: { opacity: 1, y: 0 },
   transition: { delay: 0.05 * i, duration: 0.35, ease: 'easeOut' as const },
 });
-const DdiaProgress = lazy(() => import('@/modules/ddia/ProgressReporter'));
 
 /* ───────────────────────── stats ───────────────────────── */
 
@@ -48,10 +50,10 @@ function Stat({ label, value, icon }: { label: string; value: ReactNode; icon: R
   );
 }
 
-function Stats() {
+function Stats({ studyModules }: { studyModules: ModuleDef[] }) {
   const summaries = useProgressSummaries((s) => s.summaries);
   const days = useActivity((s) => s.days);
-  const due = allModules.reduce((n, m) => n + (summaries[m.id]?.dueForReview ?? 0), 0);
+  const due = studyModules.reduce((n, m) => n + (summaries[m.id]?.dueForReview ?? 0), 0);
   const started = allModules.filter((m) => (summaries[m.id]?.completed ?? 0) > 0).length;
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -72,12 +74,12 @@ const kindTone: Record<TodayItem['kind'], Tone> = {
   challenge: 'violet',
 };
 
-function TodayPlan() {
+function TodayPlan({ modules }: { modules: ModuleDef[] }) {
   const summaries = useProgressSummaries((s) => s.summaries);
   const doneDay = useActivity((s) => s.doneDay);
   const doneList = useActivity((s) => s.done);
   const toggleDone = useActivity((s) => s.toggleDone);
-  const items = useMemo(() => buildTodayPlan(allModules, summaries), [summaries]);
+  const items = useMemo(() => buildTodayPlan(modules, summaries), [modules, summaries]);
   const done = new Set(doneDay === localDay() ? doneList : []);
   const minutes = items.filter((i) => !done.has(i.key)).reduce((n, i) => n + i.minutes, 0);
   const doneCount = items.filter((i) => done.has(i.key)).length;
@@ -101,8 +103,11 @@ function TodayPlan() {
           )}
         </div>
       </div>
+      <StudyCoursePicker modules={modules} />
       {items.length === 0 ? (
-        <p className="px-5 py-6 text-sm text-muted">Pick any track below to start — your plan builds itself as you go.</p>
+        <p className="px-5 py-6 text-sm text-muted">
+          {modules.length ? 'No next steps or reviews are due for your selected courses.' : 'Choose at least one course above to build your session plan.'}
+        </p>
       ) : (
         <ol className="divide-y divide-line">
           {items.map((it, i) => {
@@ -249,7 +254,7 @@ const learning: Principle[] = [
   {
     icon: <Shuffle size={16} />,
     title: 'Interleaving',
-    body: 'Today mixes reviews across tracks, so you practise choosing the right pattern or tool, which is exactly what an unfamiliar interview problem tests.',
+    body: 'Today mixes reviews from your selected courses, so you practise choosing the right pattern or tool, which is exactly what an unfamiliar interview problem tests.',
   },
   {
     icon: <Sparkles size={16} />,
@@ -320,9 +325,11 @@ function PrincipleGrid({ items, cols }: { items: Principle[]; cols: string }) {
 /* ───────────────────────── page ───────────────────────── */
 
 export function HomePage() {
+  const courseIds = useStudySelection((s) => s.courseIds);
+  const studyModules = useMemo(() => selectedModules(courseIds), [courseIds]);
   return (
     <div className="mx-auto max-w-6xl px-6 pb-24 pt-14">
-      {localStorage.getItem('lp:ddia:progress') !== null && <Suspense fallback={null}><DdiaProgress /></Suspense>}
+      <StudyPlanProgress modules={studyModules} />
       <motion.header initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} className="max-w-3xl">
         <p className="eyebrow">learning playground · mastery hub</p>
         <h1 className="mt-3 text-4xl font-semibold leading-[1.15] sm:text-5xl">
@@ -343,11 +350,11 @@ export function HomePage() {
       </motion.header>
 
       <div className="mt-10">
-        <Stats />
+        <Stats studyModules={studyModules} />
       </div>
 
       <div className="mt-6">
-        <TodayPlan />
+        <TodayPlan modules={studyModules} />
       </div>
 
       <div className="mt-16">

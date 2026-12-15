@@ -29,8 +29,11 @@ The PDF and book text are not distributed.
 Validate with `node --test src/modules/ddia/*.test.ts`,
 `npm run typecheck` and `npm run build`.
 
-The home page shows progress per module, due spaced reviews, and a **Today** plan that
-interleaves due reviews and next steps from every module.
+The home page shows progress per course and a self-paced **Today** plan that
+interleaves due spaced reviews and next steps from your selected courses. Use
+**Choose study courses** in the session plan to pick categories or individual courses.
+All courses are included by default. Your choices are saved in this browser without
+changing your course progress or restricting which courses you can open.
 The header's **Courses** menu groups every course by track instead of growing a
 row of links. It shows the current course, adapts to narrow screens, and supports
 Tab/Shift+Tab, Enter/Space and Escape (which returns focus to the trigger).

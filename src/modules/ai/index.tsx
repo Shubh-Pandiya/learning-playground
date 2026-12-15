@@ -14,7 +14,7 @@ import { ROLE_COURSES } from './roles/catalog';
 import { useAI } from './store';
 
 const LEVELS: Level[] = ['SDE-1', 'SDE-2', 'SDE-3'];
-function Reporter() {
+export function ProgressReporter() {
   const state = useAI();
   const done = LESSONS.filter((l) => l.quiz.every((_, i) => state.reviews[quizId(l, i)]?.correct));
   const due = LESSONS.flatMap((l) => l.quiz.map((q, i) => ({ l, q, id: quizId(l, i) }))).filter(({ id }) => state.reviews[id]?.due <= Date.now());
@@ -91,7 +91,7 @@ export default function AI() {
   const { pathname } = useLocation();
   const inRoleCourse = /^\/ai\/(?:backend|data)(?:\/|$)/.test(pathname);
   return <div className="mx-auto max-w-6xl space-y-6">
-    <Reporter /><nav aria-label="AI course" className="flex flex-wrap gap-2 border-b border-line pb-4">{[
+    <ProgressReporter /><nav aria-label="AI course" className="flex flex-wrap gap-2 border-b border-line pb-4">{[
       ['/ai', 'General course', BookOpen], ['/ai/backend', 'Backend course', BookOpen], ['/ai/data', 'Data course', BookOpen],
       ...(!inRoleCourse ? [['/ai/labs', 'Labs', FlaskConical], ['/ai/designs', 'System design', Layers], ['/ai/interviews', 'Interviews', MessagesSquare], ['/ai/review', 'Review', RotateCcw]] : []),
     ].map(([path, label, Icon]) => {

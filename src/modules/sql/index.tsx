@@ -101,11 +101,21 @@ function useSummary(): ProgressSummary {
   }, [prog, last]);
 }
 
-export default function SqlModule() {
+function useSqlReport() {
   const summary = useSummary();
+  useReportProgress('sql', summary);
+  return summary;
+}
+
+export function ProgressReporter() {
+  useSqlReport();
+  return null;
+}
+
+export default function SqlModule() {
+  const summary = useSqlReport();
   const due = summary.dueForReview ?? 0;
   const location = useLocation();
-  useReportProgress('sql', summary);
 
   return (
     <div>

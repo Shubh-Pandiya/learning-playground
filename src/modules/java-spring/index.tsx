@@ -21,7 +21,7 @@ import { dueBasics, useBasics } from './basics/store';
 const base = '/java-spring';
 const path = (topic: Topic) => `${base}/learn/${topic.id}`;
 
-function Reporter() {
+export function ProgressReporter() {
   const state = useJava();
   const basics = useBasics();
   const summary = useMemo(() => {
@@ -327,7 +327,7 @@ function NotFound() {
 
 export default function JavaSpringModule() {
   return <div className="min-h-[calc(100vh-var(--header-h))]">
-    <Reporter />
+    <ProgressReporter />
     <nav className="border-b border-line bg-surface" aria-label="Java and Spring sections">
       <div className="mx-auto flex max-w-5xl flex-wrap gap-1 px-4 py-3">{[
         ['Start', base], ['Basics', `${base}/basics`], ['SDE-2/3', `${base}/depth`], ['Interviews', `${base}/interviews`], ['Essentials', `${base}/essentials`], ['Security', `${base}/security`], ['Inside', `${base}/inside`], ['Incidents', `${base}/drills`], ['Review', `${base}/review`], ['Method', `${base}/method`],
