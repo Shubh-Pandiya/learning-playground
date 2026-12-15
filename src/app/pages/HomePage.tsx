@@ -129,10 +129,10 @@ function TodayPlan({ modules }: { modules: ModuleDef[] }) {
                   {it.kind}
                 </Tag>
                 <Link to={it.path} className={cn('group min-w-0 flex-1', isDone && 'opacity-50')}>
-                  <div className={cn('truncate font-mono text-[13px] text-ink group-hover:text-accent', isDone && 'line-through')}>
+                  <div className={cn('break-words font-mono text-[13px] text-ink group-hover:text-accent sm:truncate', isDone && 'line-through')}>
                     {it.label}
                   </div>
-                  <div className="truncate text-xs text-muted">
+                  <div className="break-words text-xs text-muted sm:truncate">
                     {it.module.title}
                     {it.detail && <span className="text-faint"> · {it.detail}</span>}
                   </div>
