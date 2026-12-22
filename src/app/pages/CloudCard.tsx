@@ -1,22 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Cloud, LogIn, RefreshCw } from 'lucide-react';
-import { deleteCloudData, signIn, signOut, syncNow, useCloud } from '@/shared/cloud';
+import { deleteCloudData, deviceOnlyItems, signIn, signOut, syncNow, syncedItems, useCloud } from '@/shared/cloud';
 import { Button, Card, CardHeader, Tag } from '@/shared/ui';
 import { phaseLabel, timeAgo } from '../CloudMenu';
-
-const syncedItems = [
-  'Completed problems, lessons and patterns',
-  'Scores, predictions and drill results',
-  'Spaced-review schedule and streak days',
-  'The per-module summary shown on the home page',
-];
-const deviceOnlyItems = [
-  'Your written notes, explanations and plans',
-  'Code drafts and SQL lab text',
-  'Saved design canvases and ADR drafts',
-  'Theme, language and other preferences',
-];
 
 /** Settings: optional Google sign-in to sync progress. Rendered only when Firebase is configured. */
 export function CloudCard() {

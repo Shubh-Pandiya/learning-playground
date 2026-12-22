@@ -54,7 +54,7 @@ test('category and course toggles retain a partial selection and persist an inte
   storage.set(key, savedEmpty);
   await useStudySelection.persist.rehydrate();
   assert.deepEqual(picked(), []);
-  assert.equal(isSyncKey(key), false);
+  assert.equal(isSyncKey(key), true);
   selectAll();
 });
 

@@ -10,6 +10,7 @@
 export const SYNC_KEYS: readonly string[] = [
   'lp:app:summaries',
   'lp:app:activity',
+  'lp:app:study-courses',
   'lp:dsa:progress',
   'lp:sd:progress',
   'lp:sd:lld',

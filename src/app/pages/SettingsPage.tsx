@@ -6,6 +6,7 @@ import { allModules } from '../modules';
 import { StorageCard } from './StorageCard';
 import { CloudCard } from './CloudCard';
 import { UpdatesCard } from './UpdatesCard';
+import { storageMode, useCloud } from '@/shared/cloud';
 
 type Status = { tone: 'ok' | 'bad'; text: string } | null;
 
@@ -27,6 +28,7 @@ function reloadSoon() {
 export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<Status>(null);
+  const synced = storageMode(useCloud((s) => s.user)) === 'synced';
   const keys = listStorageKeys();
 
   const onExport = () => {
@@ -48,9 +50,19 @@ export default function SettingsPage() {
       <p className="eyebrow">Settings</p>
       <h1 className="mt-2 text-2xl font-semibold">Your progress</h1>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-        Progress is saved automatically in this browser's localStorage for{' '}
-        <code className="font-mono text-ink">{window.location.origin}</code>, on this device only. Clearing just the
-        cache keeps it; clearing site data or cookies erases it. Export a backup to keep it safe or move it.
+        {synced ? (
+          <>
+            Progress is saved in this browser first, then synced to your account, so clearing site data or switching device
+            keeps it once you sign in again. Notes, written answers, drafts, code, SQL lab text and canvases stay only here:
+            export a backup to keep those.
+          </>
+        ) : (
+          <>
+            Progress is saved automatically in this browser's localStorage for{' '}
+            <code className="font-mono text-ink">{window.location.origin}</code>, on this device only. Clearing just the
+            cache keeps it; clearing site data or cookies erases it. Export a backup to keep it safe or move it.
+          </>
+        )}
       </p>
 
       {status && (

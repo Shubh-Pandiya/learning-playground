@@ -71,9 +71,17 @@ export function ProgressMenu() {
         >
           <p className="eyebrow">{mod.short} progress</p>
           <p className="mt-2 leading-relaxed text-muted">
-            Saved automatically in <strong className="text-ink">this browser on this device</strong> ({keys} keys,{' '}
-            {kb(storageSize(mod.namespace))}).{' '}
-            {cloud === 'off' ? 'No account, no server.' : user ? 'Also synced to your account.' : 'Sign in to sync it.'}
+            {user ? (
+              <>
+                Saved in this browser and <strong className="text-ink">synced to your account</strong> ({keys} keys,{' '}
+                {kb(storageSize(mod.namespace))}). Notes, drafts and code stay on this device only.
+              </>
+            ) : (
+              <>
+                Saved automatically in <strong className="text-ink">this browser on this device</strong> ({keys} keys,{' '}
+                {kb(storageSize(mod.namespace))}). {cloud === 'off' ? 'No account, no server.' : 'Sign in to sync it.'}
+              </>
+            )}
           </p>
           <p className="mt-2 font-mono text-[11px] text-faint">Last backup: {ago(lastExportAt)}</p>
           <div className="mt-3 flex flex-wrap gap-2">

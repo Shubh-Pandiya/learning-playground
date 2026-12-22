@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { useModuleSummary, useProgressSummaries } from '@/shared/progress';
+import { storageMode, storageNotice, useCloud } from '@/shared/cloud';
 import { Card, ProgressBar, Tag, type Tone } from '@/shared/ui';
 import { allModules, tracks, type ModuleDef } from '../modules';
 import { selectedModules, useStudySelection } from '../studySelection';
@@ -327,6 +328,7 @@ function PrincipleGrid({ items, cols }: { items: Principle[]; cols: string }) {
 export function HomePage() {
   const courseIds = useStudySelection((s) => s.courseIds);
   const studyModules = useMemo(() => selectedModules(courseIds), [courseIds]);
+  const mode = storageMode(useCloud((s) => s.user));
   return (
     <div className="mx-auto max-w-6xl px-6 pb-24 pt-14">
       <StudyPlanProgress modules={studyModules} />
@@ -341,10 +343,9 @@ export function HomePage() {
           matters.
         </p>
         <p className="mt-3 max-w-2xl text-xs leading-relaxed text-faint">
-          Your progress is saved only in this browser on this device. Clearing the cache keeps it; clearing cookies and
-          site data, using incognito, or uninstalling the app erases it.{' '}
+          {storageNotice(mode)}{' '}
           <Link to="/settings#storage" className="text-muted underline hover:text-ink">
-            Export a backup or reset progress →
+            {mode === 'synced' ? 'What syncs and what stays here →' : 'Export a backup or reset progress →'}
           </Link>
         </p>
       </motion.header>

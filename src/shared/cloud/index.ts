@@ -5,6 +5,7 @@ import { createSignInFlow } from './sign-in-flow';
 
 export { isCloudConfigured, isAdminEmail } from './firebase-config';
 export { SYNC_KEYS, DEVICE_ONLY_FIELDS, isSyncKey } from './policy';
+export * from './storage-copy';
 
 /**
  * off: no Firebase config (local-only build). signed-out: guest. loading: SDK/session starting.

@@ -146,8 +146,11 @@ free Firebase project, a **Sign in** button appears. Signing in with Google sync
 devices and gives the owner an **/admin** page with every learner's progress.
 
 **What gets synced:** only the progress keys listed in `SYNC_KEYS` (`src/shared/cloud/policy.ts`):
-completions, scores, review schedules, streaks and module summaries. Notes, code drafts, SQL lab
-text and saved canvases are stripped before upload and **stay on the device**.
+completions, scores, review schedules, streaks, module summaries and the home study-plan course
+selection. Notes, code drafts, SQL lab text and saved canvases are stripped before upload and
+**stay on the device**. Settings, the home page and the backup reminder switch their storage
+wording when you're signed in (`src/shared/cloud/storage-copy.ts`; validate with
+`node --test src/shared/cloud/storage-copy.test.ts`).
 
 **How it behaves:**
 - localStorage stays the source of truth, so the app works offline. Every change is saved locally

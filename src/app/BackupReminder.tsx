@@ -3,12 +3,14 @@ import { Link, useLocation } from 'react-router-dom';
 import { HardDrive, X } from 'lucide-react';
 import { downloadProgressBackup, shouldRemindBackup, useBackup } from '@/shared/progress';
 import { Button } from '@/shared/ui';
+import { storageMode, useCloud } from '@/shared/cloud';
 
 /** Occasional, dismissible "back up your progress" nudge (every ~14 days without an export). */
 export function BackupReminder() {
   const { pathname } = useLocation();
   const snoozeUntil = useBackup((s) => s.snoozeUntil);
   const lastExportAt = useBackup((s) => s.lastExportAt);
+  const synced = storageMode(useCloud((s) => s.user)) === 'synced';
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -34,10 +36,12 @@ export function BackupReminder() {
         <X size={14} />
       </button>
       <p className="flex items-center gap-2 font-mono text-[13px] font-semibold">
-        <HardDrive size={14} className="text-accent" /> Back up your progress
+        <HardDrive size={14} className="text-accent" /> {synced ? 'Back up your notes and drafts' : 'Back up your progress'}
       </p>
       <p className="mt-1.5 pr-3 leading-relaxed text-muted">
-        It lives only in this browser. Clearing site data or switching device would lose it.{' '}
+        {synced
+          ? 'Progress syncs to your account, but notes, written answers, drafts and code live only in this browser. Clearing site data or switching device would lose them.'
+          : 'It lives only in this browser. Clearing site data or switching device would lose it.'}{' '}
         {lastExportAt ? 'Your last backup was a while ago.' : "You haven't exported a backup yet."}
       </p>
       <div className="mt-3 flex items-center gap-2">
