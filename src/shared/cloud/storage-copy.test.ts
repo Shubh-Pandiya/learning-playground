@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEVICE_ONLY_FIELDS, isSyncKey } from './policy.ts';
-import { DEVICE_ONLY_LABELS, deviceOnlyItems, storageMode, storageNotice, storageRows, storageSummary } from './storage-copy.ts';
+import { DEVICE_ONLY_LABELS, deviceOnlyItems, deviceOnlyWarning, storageMode, storageNotice, storageRows, storageSummary } from './storage-copy.ts';
 
 test('every stripped field is named in the device-only list shown to signed-in users', () => {
   for (const field of DEVICE_ONLY_FIELDS) {
@@ -31,6 +31,10 @@ test('signed out keeps local-only wording; signed in says progress survives clea
   }
   assert.ok(synced.every((r) => r.outcome !== 'erased'));
   assert.match(storageNotice(mode), /synced to your account/);
+  for (const item of [/notes/, /written answers/, /code/, /SQL lab text/, /canvases/, /loses them/]) {
+    assert.match(deviceOnlyWarning, item);
+    assert.match(storageNotice(mode), item);
+  }
 });
 
 test('study plan selection follows the account', () => {

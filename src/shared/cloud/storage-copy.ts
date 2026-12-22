@@ -46,6 +46,9 @@ export interface StorageRow {
 
 const deviceOnlyShort = 'notes, written answers, drafts, code, SQL lab text and canvases';
 
+/** Signed-in warning that device-only work is not synced and would be lost. */
+export const deviceOnlyWarning = `Your ${deviceOnlyShort} stay only in this browser and are not synced: clearing site data or switching devices loses them, so export a backup to keep them.`;
+
 export function storageRows(mode: StorageMode): StorageRow[] {
   const always: StorageRow[] = [
     { action: 'Clear "Cached images and files"', outcome: 'kept', note: 'The browser cache is separate from saved site data.' },
@@ -112,6 +115,6 @@ export function storageSummary(mode: StorageMode, cloudConfigured: boolean): { t
 /** One-line notice for the home page, settings intro and backup reminder. */
 export function storageNotice(mode: StorageMode): string {
   return mode === 'synced'
-    ? `Your progress is synced to your account, so clearing browser data or switching devices keeps it. Your ${deviceOnlyShort} stay only in this browser.`
+    ? `Your progress is synced to your account, so clearing browser data or switching devices keeps it. ${deviceOnlyWarning}`
     : 'Your progress is saved only in this browser on this device. Clearing the cache keeps it; clearing cookies and site data, using incognito, or uninstalling the app erases it.';
 }
