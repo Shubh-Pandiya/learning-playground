@@ -48,6 +48,8 @@ export interface UnitView {
   /** Step 6: this unit's own questions (mixed with others at render time). */
   quiz: QuizItem[];
   cards: { q: string; a: string }[];
+  /** Production scenarios (transfer practice) for the Practise step; concept units only. */
+  scenarios?: { q: string; a: string }[];
   /** Step 7. */
   estimation?: Estimation;
   capacity?: { question: string; steps: string[]; answer: string };
@@ -113,6 +115,7 @@ function conceptView(u: ConceptUnit): UnitView {
     explain: u.explain,
     quiz: u.mcq.map((m, i) => ({ id: `${u.id}:m${i}`, q: m.q, options: m.options, answer: m.answer, why: m.why, source: u.title })),
     cards: u.cards,
+    scenarios: u.scenarios,
     estimation: u.estimation,
     numbers: u.numbers,
     lab: rateLesson(u.id) ? { to: `/system-design/path/rate-limiting/${u.id}`, label: `${u.title}: guide & interactive lab`, detail: 'Eight-part lesson, deterministic request simulator, capacity math and interview scenarios' } : undefined,

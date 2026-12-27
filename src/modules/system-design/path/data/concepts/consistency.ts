@@ -152,6 +152,16 @@ const u: ConceptUnit = {
       why: 'Networks do partition, so a distributed system cannot opt out; it must pick consistency or availability during one. "CA" only describes a single-node system, which is the tempting but misleading reading.',
     },
   ],
+  scenarios: [
+    {
+      q: 'Your chat app replicates messages between two regions asynchronously, each region accepting writes. When cross-region lag spikes to about 2 s, users in the other region sometimes see a reply such as "yes, ship it" appear before the message it answers. What is going wrong, and what is the cheapest correct fix?',
+      a: 'The system is only eventually consistent, so the reply and its parent travel separately and can arrive in either order; it lacks causal consistency. Attach a dependency to each message (the parent ID, or a version vector or Lamport timestamp) and have each region hold back a message until everything it depends on is visible. That costs some metadata per message and can delay a reply by up to the lag, about 2 s here, which is far cheaper than linearizable writes paying a cross-region round trip every time. Monitor how many messages are held back and for how long, and alert if any wait longer than the normal lag.',
+    },
+    {
+      q: 'An API key service runs in 3 regions about 80 ms apart. Security wants a revoked key rejected everywhere "immediately", so the team proposes sending every auth check to the leader region for a linearizable read. At 20,000 checks/s, what does that cost, and what would you do instead?',
+      a: 'Every check from a remote region pays at least one 80 ms round trip, and during a partition the cut-off regions cannot check keys at all, so they must fail closed or fail open; this is the CP and latency-over-consistency side of PACELC. Instead, read from a local replica and set a staleness target, for example revocations visible in every region within 2 s, which keeps checks at about 1 ms. The trade-off is a short window where a revoked key still works, so security must agree to it, and you still decide in advance what happens during a partition. Monitor per-region replication lag and alert if it exceeds the 2 s target.',
+    },
+  ],
   explain:
     'Explain to a new teammate what CAP really says, why "pick 2 of 3" is misleading, and how PACELC describes the trade-off on a normal day.',
   kinds: ['replica'],

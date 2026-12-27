@@ -156,6 +156,16 @@ const u: ConceptUnit = {
       why: 'A long max-age lets the CDN and browser reuse the image without asking; versioned URLs or ETags handle changes. no-store sounds safe but forces every request back to the origin.',
     },
   ],
+  scenarios: [
+    {
+      q: 'A backend behind your API gateway slows down, and the 504 rate climbs from 0.1% to 20%. User traffic is flat, yet the backend now receives about three times its normal request rate and never recovers. What is happening and how do you fix it?',
+      a: 'Clients and possibly the gateway retry every 504 immediately, so each slow request turns into several more, and the extra load keeps the backend slow: a retry storm. Retry with exponential backoff and jitter, cap retries with a budget (for example at most 10% extra requests), only retry idempotent requests or POSTs that carry an idempotency key, and have the overloaded backend shed load with 503 plus Retry-After. The trade-off is that some requests fail fast instead of eventually succeeding. Monitor backend requests divided by user requests; it should drop back near 1.',
+    },
+    {
+      q: 'Two million mobile clients poll `GET /config` every 60 s. The response is 50 KB and changes about once a day. Estimate the load and say how you would cut it with HTTP features.',
+      a: 'That is 2,000,000 ÷ 60 ≈ 33,000 requests per second and 33,000 × 50 KB ≈ 1.7 GB/s (about 13 Gbps) of mostly identical bytes. Return an ETag so clients send `If-None-Match` and get a 304 with no body, which at roughly 300 bytes of headers is about 10 MB/s, and add `Cache-Control: max-age=60` so a CDN answers most requests without touching the origin. The trade-off is that a config change can take up to about a minute (plus CDN freshness) to reach clients. Watch the 304 share, CDN hit ratio and origin QPS after the change.',
+    },
+  ],
   explain:
     'Explain to a new teammate why a client may safely retry a GET or PUT after a timeout but not a plain POST, and how an idempotency key fixes it.',
   kinds: ['api-gateway', 'cdn', 'ws-gateway'],

@@ -74,6 +74,8 @@ export interface ConceptUnit {
   cards: { q: string; a: string }[];
   /** 3–5 "which one and why" multiple-choice items, used in mixed (interleaved) sessions. */
   mcq: Mcq[];
+  /** Exactly 2 production scenarios (transfer practice), shown in the Practise step with the answer hidden until revealed. */
+  scenarios: { q: string; a: string }[];
   /** Feynman prompt: "Explain to a new teammate why…". */
   explain: string;
   /** Optional reference numbers (label them approximate when they are). */

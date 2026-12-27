@@ -8,6 +8,8 @@ export interface RateLesson {
   analogy: string;
   mechanism: string[];
   state: string;
+  /** Per-algorithm request flow: 4 steps from caller to decision, where the state lives, and where admission is decided. */
+  architecture: { flow: string[]; stateLives: string; decides: string };
   failures: string[];
   tradeoff: string;
   tools: { title: string; url: string; note: string }[];
@@ -22,6 +24,16 @@ export const RATE_LESSONS: RateLesson[] = [
     id: 'token-bucket', algorithm: 'token', title: 'Token bucket',
     analogy: 'A cafe gives you a jar of prepaid coffee tickets. Tickets appear steadily, but the jar has a lid: unused tickets cannot pile up forever. A group can spend the saved tickets together.',
     state: 'Available tokens + last refill time, O(1) per identity.',
+    architecture: {
+      flow: [
+        'Caller: authenticated user, API key or tenant, plus the route.',
+        'Gateway: build the key (for example `rl:{tenant:user}:route`) and look up the policy: capacity B and refill rate r.',
+        'Redis Lua script: refill from elapsed time, check tokens >= cost, deduct, and refresh an idle TTL of at least B/r.',
+        'Forward to the service, or return 429 with Retry-After = ceil((cost - tokens)/r).',
+      ],
+      stateLives: 'One small record per identity in shared Redis: the token count and the last refill time, both based on the Redis server clock. Nothing runs between requests; the state changes only when a request arrives, so idle users cost memory but no CPU.',
+      decides: 'Synchronously, in the gateway request path, inside one Redis script, before the service sees the request. A per-gateway in-memory bucket is a useful cheap pre-filter, but on its own it gives each gateway the full quota.',
+    },
     mechanism: [
       'Choose capacity B and refill rate r tokens per second. Start full. Before each request, refill tokens = min(B, tokens + elapsed seconds x r).',
       'A request costs one token: accept only if tokens >= 1, then subtract one. Weighted operations can spend more than one; a cost greater than B can never pass.',
@@ -55,6 +67,16 @@ export const RATE_LESSONS: RateLesson[] = [
     id: 'leaky-bucket', algorithm: 'leaky', title: 'Leaky bucket',
     analogy: 'People join a small boarding queue. A gate releases exactly one passenger per beat. The queue absorbs a short rush; when it is full, new people must come back later.',
     state: 'FIFO pending queue + next release time, O(B) buffered requests. A virtual-schedule policer can use O(1), but does not store work.',
+    architecture: {
+      flow: [
+        'Caller sends work for an identity.',
+        'Ingress: try to enqueue into that identity\'s bounded FIFO of size B; if it is full, reject immediately.',
+        'Releaser: one owner per key dequeues one item every 1/r seconds.',
+        'Backend receives evenly spaced requests; the caller waits, or gets 202 and a later completion.',
+      ],
+      stateLives: 'The queue itself (up to B buffered requests per key) plus the next release time. It must have exactly one owner per key, such as a single node or a broker partition keyed by identity. If each gateway keeps its own queue, the fleet releases at r per gateway, not r overall.',
+      decides: 'Twice. Admission into the queue is decided at the edge (is there room?), but forwarding is decided later by the releaser\'s schedule. Caller timeouts must exceed the worst queue wait B/r, or callers give up on work that will still run.',
+    },
     mechanism: [
       'This lesson models the queueing/shaping variant. Accept into a bounded FIFO of capacity B; schedule each accepted request at max(now, last release) + 1/r seconds.',
       'Release work at evenly spaced service slots. Acceptance into the queue is not completion or immediate forwarding. A full queue rejects without adding work.',
@@ -87,6 +109,16 @@ export const RATE_LESSONS: RateLesson[] = [
     id: 'fixed-window', algorithm: 'fixed', title: 'Fixed window counter',
     analogy: 'A gym gives you four entries per calendar hour. The receptionist starts a new sheet at the top of each hour, even if you used every entry in the final minute.',
     state: 'Window ID + admitted count, O(1) per identity.',
+    architecture: {
+      flow: [
+        'Caller: authenticated identity plus the route.',
+        'Gateway: window ID = floor(now/W) from the shared clock; key `rl:{tenant:user:route}:windowId`.',
+        'Redis Lua script: INCR, set an expiry on the first increment, return the new count.',
+        'Forward if count <= L; otherwise return 429 with Retry-After = time until the window ends.',
+      ],
+      stateLives: 'One integer per identity per window in Redis, expiring shortly after the window ends. Because the window ID is part of the key, a stale counter can only leak memory; it never blocks the next window.',
+      decides: 'At the gateway, from the single value the script returns, in one round trip with no separate read-then-write race. Rejected attempts still increment the stored count, which is harmless because any count above L means reject until the window changes.',
+    },
     mechanism: [
       'Choose quota L and window W seconds. The window ID is floor(now/W). Reset count when the ID changes; admit if count+1 <= L.',
       'Redis can use a key such as rl:{tenant:user:route}:windowId. Execute INCR and conditional EXPIRE in one Lua script so a crash cannot leave an immortal counter. Rejected INCR attempts may increase the stored count; enforce by comparing the result to L.',
@@ -119,6 +151,16 @@ export const RATE_LESSONS: RateLesson[] = [
     id: 'sliding-window-log', algorithm: 'log', title: 'Sliding window log',
     analogy: 'A security guard keeps the exact entry time of every visitor. For each new visitor, the guard erases entries older than one hour and counts the remaining names.',
     state: 'One timestamp per admitted request in (now-W, now], O(L) per identity.',
+    architecture: {
+      flow: [
+        'Caller: authenticated identity plus the route.',
+        'Gateway: key `rl:{tenant:user:route}`, a sorted set of admitted request timestamps.',
+        'Redis Lua script: remove entries older than now - W, count the rest, and if count < L add now with a unique member.',
+        'Forward, or return 429 with Retry-After = oldest timestamp + W - now.',
+      ],
+      stateLives: 'A sorted set per identity holding up to L admitted timestamps. Members must be unique (timestamp plus request ID) so two requests in the same millisecond are not merged. Memory grows with the limit: L = 1,000 means up to 1,000 entries per active key.',
+      decides: 'Inside one script at the gateway; if trim, count and add run as separate commands, two gateways can both see L-1 and both admit. The cost per decision grows with L, so keep the log for low-limit, high-value quotas such as logins or payouts.',
+    },
     mechanism: [
       'Remove timestamps <= now-W. If fewer than L remain, add this request timestamp; otherwise reject. Rejected requests do not extend the log in this policy.',
       'Redis uses ZREMRANGEBYSCORE, ZCARD and conditional ZADD in one Lua script. Give each member a unique request ID: equal timestamps must not overwrite one another.',
@@ -151,6 +193,16 @@ export const RATE_LESSONS: RateLesson[] = [
     id: 'sliding-window-counter', algorithm: 'counter', title: 'Sliding window counter',
     analogy: 'A shop has only this hour and last hour on two tally sheets. Halfway through this hour, it guesses half of last hour still belongs in the last 60 minutes.',
     state: 'Previous count + current count + window ID, O(1) per identity.',
+    architecture: {
+      flow: [
+        'Caller: authenticated identity plus the route.',
+        'Gateway: current window ID = floor(now/W); keys for the previous and current counts share one cluster hash slot.',
+        'Redis Lua script: rotate on rollover, estimate previous x (1 - f) + current, check estimate + cost <= L, then increment current.',
+        'Forward, or return 429 with an estimated Retry-After.',
+      ],
+      stateLives: 'Two counters plus the window ID per identity: constant memory no matter how high the limit. Each counter expires only once it can no longer be weighted, about 2W after its window starts.',
+      decides: 'Inside one script, using the Redis server clock so every gateway computes the same elapsed fraction f. The result is an estimate, so document the quota as approximate and expose remaining quota as approximate too.',
+    },
     mechanism: [
       'Let f be the fraction of the current window elapsed. Estimate rolling usage as previous x (1-f) + current. Admit only if estimate + request cost <= L.',
       'At one window rollover, move current to previous and clear current. If two or more windows were skipped, clear both. The simulator uses this conservative candidate-cost check; some implementations check only estimate < L and can overshoot by nearly one extra request.',
@@ -192,9 +244,9 @@ export function rateConcept(l: RateLesson): ConceptUnit {
     figures: [{ diagram: { type: 'layers', layers: [
       { name: 'Caller', items: ['identity + route'], tone: 'info' },
       { name: 'Gateway', items: ['authenticate', l.title], tone: 'accent' },
-      { name: 'Shared Redis', items: ['atomic decision', 'authoritative clock'], tone: 'neutral' },
+      { name: l.algorithm === 'leaky' ? 'Per-key queue owner' : 'Shared Redis', items: l.algorithm === 'leaky' ? ['bounded FIFO', 'paced releaser'] : ['atomic decision', 'authoritative clock'], tone: 'neutral' },
       { name: 'Result', items: ['allowed to backend', '429 + Retry-After'], tone: 'ok' },
-    ], caption: 'One atomic decision per identity across the gateway fleet.' }, words: [l.state, l.mechanism[2]] }],
+    ], caption: l.algorithm === 'leaky' ? 'One queue owner per identity paces work for the whole gateway fleet.' : 'One atomic decision per identity across the gateway fleet.' }, words: [l.architecture.stateLives, l.architecture.decides] }],
     keyPoints: [l.mechanism[0], l.state, l.tradeoff, ...l.failures.slice(0, 2)].map((text) => ({ text, why: 'Explain the mechanism, its bound and the failure it prevents.', kw: text.toLowerCase().match(/[a-z]{5,}/g)?.slice(0, 4) ?? [] })),
     cards: l.rapid,
     mcq: [
@@ -202,6 +254,7 @@ export function rateConcept(l: RateLesson): ConceptUnit {
       { q: 'How should multiple gateways share a quota?', options: ['Read then update in separate calls', 'Atomic check and update on shared state', 'Give every gateway the entire quota independently'], answer: 1, why: 'Separate read/check/update operations race; independent full quotas multiply the effective limit.' },
       { q: l.scenarios[0].q, options: ['Choose solely on memory usage', 'Ignore request identity', 'Specify semantics, state, atomicity and outage policy'], answer: 2, why: l.scenarios[0].a },
     ],
+    scenarios: l.scenarios,
     explain: `Explain ${l.title.toLowerCase()} to a new teammate: use the analogy, a worked example and one reason to choose a different algorithm.`,
     numbers: [{ label: 'Worked capacity estimate', value: 'Try the numbers in the guide', note: l.math }],
     kinds: ['rate-limiter'], read: l.tools.map((t) => ({ ...t, free: true })),

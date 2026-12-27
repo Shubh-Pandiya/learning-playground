@@ -47,7 +47,7 @@ A self-paced resource, not a course: an ordered roadmap with no start date, week
 
 Revision recommender (`revisionQueue` / `revisionPlan` in `path/schedule.ts`, mirroring DSA's `dueQueue`): the list is driven by how long you have been away and by each topic's history, not by dates. It scores due reviews and 7-day design redos by days overdue; topics and designs untouched for 42+ days come back as refreshers; lapses, a low last score and weak rubric dimensions (for example weak *estimates* also suggests the Estimation unit) raise priority. Ties break in roadmap order, so the list is stable across reloads. It is capped at 5 items (6 after a week away, 8 after three weeks) so a long break does not flood you; the rest show as "N more waiting". The roadmap's next unfinished step always follows the revision list.
 
-Unit loop (component and concept units): Predict → Learn → See it → Recall (+ drag-and-drop rebuild for components) → Explain why → Mix → Practise (estimation/capacity math, lab link, flashcards, readings).
+Unit loop (component and concept units): Predict → Learn → See it → Recall (+ drag-and-drop rebuild for components) → Explain why → Mix → Practise (estimation/capacity math, lab link, 2 production scenarios for concept units — write first, then reveal — flashcards, readings).
 
 Storage: inside the existing `lp:sd:progress` store under `path`; free-text answers live in `path.drafts`, which is device-only and never synced. Older saves load with an empty path, so no existing progress changes.
 

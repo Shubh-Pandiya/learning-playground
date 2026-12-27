@@ -143,6 +143,16 @@ const u: ConceptUnit = {
       why: 'Consistent hashing or fixed partitions move only the share of keys the new nodes take over. hash mod N is the tempting simple choice but changing N remaps nearly every key, emptying the cache.',
     },
   ],
+  scenarios: [
+    {
+      q: 'Orders are hash-partitioned by `order_id` over 32 shards, with a local index on `customer_id`. The "My orders" page has a p99 of 900 ms, yet every shard reports a p99 of only 40 ms. What explains the gap, and how do you fix it?',
+      a: 'The page is a scatter-gather over all 32 shards and must wait for the slowest one; if each shard is slow 1% of the time, the chance at least one is slow is 1 - 0.99^32, about 27%, so the page p99 is set by rare per-shard outliers. Since most reads are by customer, partition orders by `customer_id` (and embed the shard in the order ID so lookups by order still hit one shard), or add a global index on `customer_id`. Re-keying makes very large customers potential hot spots, and a global index adds a lagging second write. Track fan-out per query and page p99 after the change; it should drop to roughly a single-shard p99.',
+    },
+    {
+      q: 'Your store has 2 TB spread over 10 nodes using 1,000 fixed partitions, and you are adding 2 nodes. Roughly how much data moves, how long does it take if rebalancing is throttled to 200 MB/s, and how would that compare with `hash(key) mod N`?',
+      a: 'With 1,000 partitions on 12 nodes each node ends up with about 83, so the 2 new nodes take about 167 partitions, one sixth of the data, about 333 GB, which takes about 333,000 MB / 200 MB/s ≈ 1,670 s, under 30 minutes. With mod N, a key stays put only when `k mod 10` equals `k mod 12`, which is 1 key in 6, so about 5/6 of the data (about 1.7 TB) would move. The trade-off of fixed partitions is that the count is chosen up front, which caps how many nodes you can ever spread over, and throttling keeps foreground latency safe but makes the move slower. Watch per-node partition counts, disk use and requests sent to the wrong node while the partition map updates.',
+    },
+  ],
   explain:
     'Explain to a new teammate why choosing a partition key is the most important sharding decision, using a hot spot and a range query as examples.',
   kinds: ['shard', 'hash-ring', 'shard-router'],

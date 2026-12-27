@@ -138,6 +138,16 @@ const u: ConceptUnit = {
       why: 'One Raft group funnels writes through a single leader, which limits throughput, so bulk data is sharded into many groups or kept elsewhere. "Raft does not survive failures" is false; it survives a minority failing.',
     },
   ],
+  scenarios: [
+    {
+      q: 'Your 3-node etcd cluster runs with 2 nodes in zone A and 1 in zone B. Zone A loses power for 20 minutes and the control plane rejects all writes, although the zone B node is healthy. Why, and how do you lay out the cluster instead? Would adding a fourth node in zone B help?',
+      a: 'A 3-node cluster needs 2 votes for a majority, and the zone B node alone has 1, so it cannot elect a leader or commit anything. Put one node in each of 3 zones, or use 5 nodes spread 2-2-1 across 3 zones, so losing any single zone still leaves a majority (2 of 3, or at least 3 of 5). A fourth node in zone B does not help: a 2-2 split leaves 2 of 4 after losing either zone, which is not a majority. The cost is a cross-zone round trip, usually 1 to 2 ms, on every commit; monitor quorum health, leader changes and commit latency, and test by shutting down one zone.',
+    },
+    {
+      q: 'A Raft cluster spans regions with about 150 ms round trip time. It uses a 50 ms heartbeat and a 150 to 300 ms election timeout. You see dozens of leader changes per hour, the term number climbing quickly, and write latency spikes. What is happening, and how do you tune it?',
+      a: 'Heartbeats routinely take longer to arrive than the election timeout, so healthy followers believe the leader is dead and start elections, each one raising the term and pausing writes until a new leader is chosen. Set the heartbeat near the round trip time and the election timeout to about 10 times it, for example 1.5 to 3 s, still randomized so nodes do not start elections together. The trade-off is that a real leader crash now takes a few seconds to detect, so writes are unavailable for longer during a true failure. Monitor leader changes per hour and term growth, which should drop to near zero when nothing has failed.',
+    },
+  ],
   explain:
     'Explain to a new teammate why a distributed lock with a timeout is not enough on its own, and how a fencing token makes it safe.',
   kinds: ['coordinator'],

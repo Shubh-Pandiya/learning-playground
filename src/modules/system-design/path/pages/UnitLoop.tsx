@@ -19,7 +19,7 @@ const STEPS = [
   { id: 'recall', label: 'Recall', why: 'Close the lesson and explain it from memory. Then compare. This is the step that builds memory.' },
   { id: 'explain', label: 'Explain why', why: 'Teach it in plain words. If you cannot explain it simply, you found a gap.' },
   { id: 'mixed', label: 'Mix', why: 'Questions from this and earlier topics, mixed. It trains choosing the right tool.' },
-  { id: 'practice', label: 'Practise', why: 'Numbers, a lab and flashcards. Finishing schedules your first review for tomorrow.' },
+  { id: 'practice', label: 'Practise', why: 'Numbers, a lab, production scenarios and flashcards. Finishing schedules your first review for tomorrow.' },
 ] as const;
 type StepId = (typeof STEPS)[number]['id'];
 
@@ -190,6 +190,28 @@ function Practice({ v }: { v: UnitView }) {
           </div>
           <ArrowRight size={14} className="text-faint" />
         </Link>
+      )}
+      {v.scenarios && v.scenarios.length > 0 && (
+        <div data-scenarios>
+          <div className="eyebrow mb-1.5">Production scenarios · write your answer, then reveal</div>
+          <div className="space-y-2">
+            {v.scenarios.map((s, i) => (
+              <div key={s.q} className="rounded-xl border border-line bg-surface p-3 text-[12.5px] leading-snug">
+                <p className="text-ink">
+                  <span className="mr-1.5 font-mono text-[10.5px] uppercase text-violet">Scenario {i + 1}</span>
+                  <Rich text={s.q} />
+                </p>
+                <DraftBox k={`u:${v.id}:scenario${i}`} rows={3} className="mt-2" placeholder="Cause or design, the trade-off, and what you would monitor." />
+                <details className="mt-2">
+                  <summary className="cursor-pointer font-mono text-[11px] text-accent">Reveal a strong answer</summary>
+                  <p className="mt-1.5 border-t border-line pt-1.5 text-muted">
+                    <Rich text={s.a} />
+                  </p>
+                </details>
+              </div>
+            ))}
+          </div>
+        </div>
       )}
       {v.cards.length > 0 && (
         <div>

@@ -4,6 +4,7 @@ import AlgorithmRateLab from '../../internals/labs/AlgorithmRateLab';
 import { H, P, Table } from '../../internals/deep/Guide';
 import { useSd } from '../../store';
 import { RATE_LESSONS, rateLesson } from '../data/rate-limiting';
+import { Rich } from '../../ui/Rich';
 import { DraftBox } from '../ui';
 import { Back } from './UnitLoop';
 
@@ -38,10 +39,11 @@ export function RateLessonPage() {
             <H n={String(i + 1)} title={title} />
             {i === 0 && <P t={l.analogy} />}
             {i === 1 && <>
-              <div className="grid gap-2 sm:grid-cols-4" aria-label="Request architecture">
-                {['Caller: user / API key / IP', 'Gateway: authenticate + select policy', 'Redis: atomic state + time', 'Admit to service or return 429'].map((text, n) => <div key={text} className="rounded-lg border border-line bg-surface p-3 text-xs"><strong className="mr-2 text-accent">{n + 1}</strong>{text}</div>)}
-              </div>
-              <P t={l.state} />
+              <ol className="grid gap-2 sm:grid-cols-4" aria-label={`${l.title} request flow`}>
+                {l.architecture.flow.map((text, n) => <li key={text} className="rounded-lg border border-line bg-surface p-3 text-xs"><strong className="mr-2 text-accent">{n + 1}</strong><Rich text={text} /></li>)}
+              </ol>
+              <P t={`**Where the state lives.** ${l.architecture.stateLives}`} />
+              <P t={`**Where admission is decided.** ${l.architecture.decides}`} />
               <P t="Choose keys from trusted authentication: tenant + user/API key + route + policy version. Do not trust a caller-supplied user header. Per-IP limits are coarse: NATs share addresses and attackers rotate them. Combine per-user fairness, tenant budgets and a separate global safety cap; bound cardinality and expire idle keys." />
               <P t="One local limiter per gateway multiplies the fleet allowance. A shared Redis script serializes one key's decision. In Redis Cluster, related keys must share a hash slot; atomically enforcing several unrelated limits needs explicit coordination or documented partial consumption. Cross-region budgets trade accuracy for latency and availability." />
             </>}

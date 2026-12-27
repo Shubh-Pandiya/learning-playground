@@ -115,6 +115,16 @@ const u: ConceptUnit = {
       why: '1 M × 1 MB is 1 TB per day, 365 TB per year, about 1.1 PB with 3 copies. 365 GB is the trap of mixing up MB and KB.',
     },
   ],
+  scenarios: [
+    {
+      q: 'A teammate sized a log-shipping cluster for 50,000 events per second at 2 KB each, said that is 100 MB/s, and bought 1 Gbps network cards \'with 10x headroom\'. Every evening the shippers drop packets and fall behind. What went wrong in the estimate and what do you change?',
+      a: '100 MB/s is 800 Mbps, because a byte is 8 bits, so a 1 Gbps card has about 1.25x headroom, not 10x. With a peak factor of 3, the evening load is about 300 MB/s, or 2.4 Gbps, well beyond one card. Spread shipping over more nodes or use 10 Gbps cards, and compress the logs, since text compresses well, at the cost of extra CPU on every shipper. Verify by tracking NIC utilization and drops at the evening peak, not the daily average.',
+    },
+    {
+      q: 'You are designing a chat service with 50 M DAU, each sending about 40 messages a day at about 200 bytes each, kept for a year with 3 replicas and a peak factor of 3. Estimate write QPS and storage, and say what the numbers imply for the database.',
+      a: 'Messages per day are 50 M × 40 = 2 billion, so average writes are 2e9 ÷ 86,400 ≈ 23,000 per second and peak is about 70,000. Storage is 2e9 × 200 B = 400 GB a day, about 146 TB a year, and about 440 TB raw with 3 replicas. That write rate and size are too much for one primary, so partition by conversation ID on a write-friendly store, accepting that queries across conversations become harder. Check that one hot group chat cannot overload a single partition by watching per-partition write rates.',
+    },
+  ],
   explain:
     'Explain to a new teammate how you would go from "10 million daily users" to a rough count of servers, storage and bandwidth, and which numbers you would round.',
   estimation: {

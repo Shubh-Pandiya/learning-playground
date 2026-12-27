@@ -138,6 +138,16 @@ const u: ConceptUnit = {
       why: 'W + R must exceed N, and 2 + 2 = 4 > 3, so every read set overlaps every write set. W = 1, R = 2 is tempting because it is fast, but 1 + 2 = 3 is not greater than 3, so a read can miss the write.',
     },
   ],
+  scenarios: [
+    {
+      q: 'Your order database uses async streaming replication. The primary crashes, a follower is promoted within 20 s, and afterwards about 3 s of orders that customers were told succeeded are gone. Some new orders also reuse order IDs that were already emailed to customers. What happened, and what do you change?',
+      a: 'The promoted follower was about 3 s behind, so every write acked in that window existed only on the dead primary and was lost; its ID sequence was also behind, so it handed out IDs again. Make at least one follower synchronous (for example "any 1 of 2 standbys" so one slow standby does not block writes), always promote the most caught-up follower, and stop depending on a sequence that can rewind, for example by using UUIDs. The cost is roughly one extra in-region round trip (about 1 ms) on every commit, and writes stall if no sync standby is reachable. Monitor replication lag in bytes and seconds per follower, alert well before it reaches your data-loss budget, and rehearse failover to confirm no acked write goes missing.',
+    },
+    {
+      q: 'A leaderless store with N = 3 (one replica per availability zone) holds seat holds for a ticketing site. Today it runs W = 1, R = 1 and users sometimes see a seat as free right after someone held it. You must pick W = 3, R = 1 or W = 2, R = 2. Which do you choose, and what does each cost?',
+      a: 'Both fix the overlap, since 3 + 1 = 4 > 3 and 2 + 2 = 4 > 3, so every read set shares a replica with the latest acked write. W = 3, R = 1 keeps reads fast but any one replica or zone being down blocks all writes, so holds fail during a routine outage. W = 2, R = 2 keeps both reads and writes working with one replica down, at the price of each read waiting for the slower of two replies, so read p99 rises. For seat holds, choose W = 2, R = 2, and watch read p99, read-repair counts and how often requests fail to reach a quorum.',
+    },
+  ],
   explain:
     'Explain to a new teammate why a user can post a comment, refresh, and not see it, and two ways to fix that without making every write slow.',
   kinds: ['replica', 'db'],

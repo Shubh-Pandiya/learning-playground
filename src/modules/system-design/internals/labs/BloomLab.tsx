@@ -105,9 +105,10 @@ export default function BloomLab() {
   const ones = bits.reduce((a, b) => a + b, 0);
   const fill = ones / m;
   const stats = useMemo(() => {
-    const fp = PROBES.filter((p) => !members.includes(p) && positions(p, k, m).every((i) => bits[i])).length;
+    const negatives = PROBES.filter((p) => !members.includes(p));
+    const fp = negatives.filter((p) => positions(p, k, m).every((i) => bits[i])).length;
     const fn = members.filter((it) => !positions(it, k, m).every((i) => bits[i])).length;
-    return { fpr: fp / PROBES.length, fn };
+    return { fpr: negatives.length ? fp / negatives.length : 0, fn, tested: negatives.length };
   }, [bits, members, k, m]);
   const theory = n ? Math.pow(1 - Math.exp((-k * n) / m), k) : 0;
   const kOpt = n ? (m / n) * Math.LN2 : 0;
@@ -174,7 +175,7 @@ export default function BloomLab() {
       stats={
         <>
           <Stat label="Items n · fill" value={`${n} · ${Math.round(fill * 100)}%`} sub={`${ones}/${m} bits set · ${n ? (m / n).toFixed(1) : '–'} bits/key`} tone={fill > 0.7 ? 'bad' : fill > 0.5 ? 'warn' : undefined} />
-          <Stat label="Measured FPR" value={`${(stats.fpr * 100).toFixed(1)}%`} sub="200 non-members tested" tone={stats.fpr > 0.2 ? 'bad' : stats.fpr > 0.05 ? 'warn' : 'ok'} />
+          <Stat label="Measured FPR" value={`${(stats.fpr * 100).toFixed(1)}%`} sub={`${stats.tested} non-members tested`} tone={stats.fpr > 0.2 ? 'bad' : stats.fpr > 0.05 ? 'warn' : 'ok'} />
           <Stat label="Theory (1−e^(−kn/m))^k" value={`${(theory * 100).toFixed(1)}%`} sub={`optimal k = (m/n)·ln2 ≈ ${n ? kOpt.toFixed(1) : '–'}`} />
           <Stat label="Memory" value={`${Math.ceil(m / 8)} B`} sub={`vs ~${setBytes} B as a hash set`} tone={stats.fn ? 'bad' : 'info'} />
         </>

@@ -151,6 +151,16 @@ const u: ConceptUnit = {
       why: 'TLS 1.3 needs about one extra round trip when a connection is first opened. After that, every request on the same connection reuses the keys. The idea that every request re-handshakes is a common mistake.',
     },
   ],
+  scenarios: [
+    {
+      q: 'After a new cloud load balancer is placed in front of an internal service, clients see bursts of `connection reset` errors, almost always on the first request after a quiet minute. The load balancer closes idle connections after 60 s, and the client pool keeps idle connections for 300 s. What is happening and what do you change?',
+      a: 'The load balancer drops connections that sat idle for 60 s, but the pool still thinks they are open and hands one out, so the first request on it hits a dead socket and gets a reset. Set the pool idle timeout below the load balancer limit (for example 50 s), or send TCP keep-alives more often than every 60 s, and retry idempotent requests once on a reset. The trade-off is a few more fresh TCP and TLS handshakes after quiet periods. Watch the reset error rate and new connections per second to confirm the errors are gone without a handshake spike.',
+    },
+    {
+      q: 'A checkout service in Frankfurt calls a fraud-scoring partner in Singapore, about 150 ms RTT away, opening a fresh HTTPS connection with TLS 1.2 for every call. Roughly how long does each call spend on the network, and what would you change?',
+      a: 'A fresh connection pays 1 RTT for TCP, about 2 for TLS 1.2 and 1 for the request itself: 4 × 150 = 600 ms before any server time. Moving to TLS 1.3 cuts that to 3 RTTs (450 ms), and reusing pooled keep-alive connections cuts it to 1 RTT (150 ms), so pooling is the big win. The trade-off is idle sockets and memory held on both sides, plus pool limits to tune. Track the share of calls that open a new connection and p99 call latency; if 150 ms is still too much, ask for a partner endpoint closer to Frankfurt.',
+    },
+  ],
   explain:
     'Explain to a new teammate why opening a new HTTPS connection per request to a server in another continent is slow, and what you would change.',
   kinds: ['dns', 'lb'],

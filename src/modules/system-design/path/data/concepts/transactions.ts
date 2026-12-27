@@ -154,6 +154,16 @@ const u: ConceptUnit = {
       why: 'Recording the event ID together with the effect makes the handler idempotent, so redeliveries are harmless. Turning off retries is tempting but then crashes lose payments instead of duplicating them.',
     },
   ],
+  scenarios: [
+    {
+      q: 'A meeting-room service runs PostgreSQL at its default Read Committed level. To book, it counts overlapping bookings for the room and inserts a new row if the count is zero. Every Monday at 9:00 about 0.3% of bookings end up double-booked. What is the anomaly, and why does adding `FOR UPDATE` to the count not fix it?',
+      a: 'Two transactions both see zero overlapping rows and each inserts its own new row, so together they break the rule; this is write skew caused by a phantom, and `FOR UPDATE` cannot lock rows that do not exist yet. Fix it with a database rule that rejects overlaps (a PostgreSQL exclusion constraint on room and time range), or lock a row that does exist, such as the room row, before checking, or run the booking at Serializable and retry on serialization failure. Each option makes concurrent bookings of the same room wait or fail and retry, which adds latency on busy rooms at 9:00. Monitor constraint violations or serialization retries, and run a periodic query that looks for overlapping bookings to confirm the count is zero.',
+    },
+    {
+      q: 'Your payments API takes 2,000 requests/s. Mobile clients time out and retry after 3 s, but the card processor p99.9 is about 4 s, so some retries arrive while the first attempt is still running. How do you design idempotency keys to handle that, and how much storage do keys need if kept for 24 hours?',
+      a: 'Atomically insert the key with status "in progress" (a unique constraint) before calling the processor; a retry that finds it in progress gets a "still processing" reply instead of charging again, and once done you store the response so later retries get that exact result. Pass the same key to the processor too, so a crash between charging and recording the result cannot cause a second charge. Storage is 2,000 × 86,400 ≈ 173 million keys per day, about 35 GB at 200 bytes each; the trade-off is an extra write per request and no protection for retries after the 24 h window. Monitor the duplicate-key hit rate and alert on keys stuck "in progress" for minutes, which point to crashed requests to reconcile with the processor.',
+    },
+  ],
   explain:
     'Explain to a new teammate why "update the database, then publish an event" can lose events, and how the outbox pattern and idempotent consumers fix it.',
   kinds: ['saga', 'idem-store', 'cdc', 'queue'],

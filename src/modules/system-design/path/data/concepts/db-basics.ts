@@ -142,6 +142,16 @@ const u: ConceptUnit = {
       why: 'With reads far above writes, copying the seller name avoids a join on every read. Full normalization is cleaner but pays the join cost on each of those thousand reads.',
     },
   ],
+  scenarios: [
+    {
+      q: 'During a flash sale of 500 units, checkout reads the stock count, checks it is above zero in app code and then writes back stock minus one, all at Read Committed. About 3,000 checkouts per second arrive and the system records 512 sales. What is happening and how do you fix it?',
+      a: 'Two transactions can both read the same stock value, both pass the check and both write the same new value, so one decrement is lost: a lost update that Read Committed does not prevent. Make the check and the write one atomic statement, `UPDATE items SET stock = stock - 1 WHERE id = ? AND stock > 0`, and treat zero rows updated as sold out, or lock the row with `SELECT ... FOR UPDATE`. The trade-off is that every buyer of the hot item now queues on one row lock, which caps throughput for that item. Monitor lock waits and reconcile sold count against starting stock after the sale.',
+    },
+    {
+      q: 'An admin page runs `WHERE status = \'PENDING\' AND created_at > now() - interval \'1 day\' ORDER BY created_at` on a 200 M row orders table taking 5,000 inserts per second, and it takes 9 s. A teammate proposes a separate index on each of 8 columns. What do you propose instead?',
+      a: 'One composite B-tree index on (status, created_at) matches this query: it jumps to the PENDING rows and reads only the last day in order, so no scan or sort is needed. Eight single-column indexes would make every one of the 5,000 inserts per second update 8 more B-trees, while the planner can combine only a few of them well and `status` alone has few distinct values. The trade-off is still one extra index to maintain per insert and more disk. Verify with `EXPLAIN` that the index is used, and watch insert p99 and index size after adding it.',
+    },
+  ],
   explain:
     'Explain to a new teammate why adding an index makes one query fast but can make the whole system slower, and how B-trees and LSM trees differ.',
   kinds: ['db', 'nosql'],

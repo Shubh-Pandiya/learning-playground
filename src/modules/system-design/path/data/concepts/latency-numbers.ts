@@ -116,6 +116,16 @@ const u: ConceptUnit = {
       why: 'Independent calls can run at once, so latency is about the slowest one. Calling them in sequence is the simple default but it adds up to four times the cost.',
     },
   ],
+  scenarios: [
+    {
+      q: 'After a refactor, the p50 of a product page went from 30 ms to about 130 ms. Traces show the handler now makes 120 sequential cache GETs, each about 0.8 ms, one per item on the page. What is happening and what do you change?',
+      a: 'Each GET is a separate in-region round trip, and 120 × 0.8 ms ≈ 96 ms, which explains almost all of the extra 100 ms; the cache itself is fast, the number of sequential trips is the problem. Fetch all keys in one batched call (for example Redis `MGET` or a pipeline), which costs about one round trip, roughly 1–2 ms. The trade-off is one larger response, and a single slow batch now delays every item at once. Track calls per request and p99 latency to confirm the fix and catch the pattern coming back.',
+    },
+    {
+      q: 'To survive a region loss, the business asks that every order commit in Virginia also wait for a synchronous copy in Frankfurt, about 90 ms RTT away. Checkout currently does 3 sequential commits inside a 300 ms budget. What happens to latency, and what design would you propose?',
+      a: 'Each commit now waits at least one cross-ocean round trip, so 3 × 90 = 270 ms is added and the budget is nearly gone before any real work. Merge the writes into one transaction so only one 90 ms wait is paid, or replicate synchronously to a nearby data center in the same region (a few ms) and copy to Frankfurt asynchronously. The trade-off with asynchronous cross-region copies is that a whole-region loss can drop the last few seconds of orders. Monitor commit p99 and cross-region replication lag, since lag is exactly the data you would lose.',
+    },
+  ],
   explain:
     'Explain to a new teammate why making two sequential calls to another continent can break a 200 ms latency budget, while dozens of in-region cache reads do not.',
   numbers: [
