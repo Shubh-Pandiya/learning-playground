@@ -214,6 +214,40 @@ const d: DesignProblem = {
     'Serving images through the API servers instead of object storage and a CDN.',
     'Skipping the numbers, so the fan-out multiplier (posts × followers) never appears.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'Why is a threshold around 100k followers sensible rather than 10M?',
+        a: 'One post to 100k followers is 100k feed writes, about 0.4 s of the fleet\'s 230k/s average throughput, which is easy to absorb. A 10M-follower post would be about 43 s of that whole capacity from a single post, delaying everyone else\'s feeds.',
+      },
+      {
+        q: 'How do you merge pushed feed IDs with pulled celebrity posts without slowing the read?',
+        a: 'Keep a cached recent-posts list per celebrity, multi-get them in parallel, and k-way merge with the user\'s feed by time-sortable `post_id`. Cap each author at a few dozen candidates so merge cost stays bounded.',
+      },
+      {
+        q: 'A fan-out worker crashes and the event is redelivered. Do followers see the post twice?',
+        a: 'Not if the feed is a Redis sorted set with `post_id` as the member, because `ZADD` of an existing member just updates it. A plain list with `LPUSH` would duplicate, so you would need a dedup check.',
+      },
+      {
+        q: 'A user unfollows someone. What happens to that author\'s posts already pushed into their feed?',
+        a: 'Filter at read time by checking each author against the current following set during hydration, and let old entries age out of the 500-item list. Trimming every pushed entry asynchronously also works but costs extra writes.',
+      },
+      {
+        q: 'An account crosses the 100k threshold. How do you switch it from push to pull safely?',
+        a: 'Flip a flag on the author so new posts skip fan-out and readers start pulling them; already-pushed posts stay valid, so nothing needs backfilling. Add hysteresis, such as switching back only below 80k, so accounts near the line do not flap.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'During a major sports final, posting triples and fan-out queue lag climbs to 5 minutes. What do you do right now?',
+        a: 'Shed fan-out work: temporarily lower the celebrity threshold (for example to 10k) and skip users inactive for several days, since the read path already merges pulled posts and stays fresh. This moves cost to reads, so watch feed p99 and post-cache hit rate while lag drains, and autoscale workers on lag rather than CPU.',
+      },
+      {
+        q: 'A feed-cache shard holding about 4M users\' feeds is lost at peak. What happens to the post store, and how do you protect it?',
+        a: 'Every miss rebuilds by pulling from about 200 followed accounts; if 10% of those users open the app within a minute, that is 400k rebuilds × 200 = 80M reads, about 1.3M reads/s. Coalesce concurrent rebuilds per user, serve a short partial feed from the most-engaged authors first, and rate-limit rebuilds. Monitor post-store latency and rebuild backlog, and consider a replica per feed-cache shard so a single node loss does not trigger this.',
+      },
+    ],
+  },
   kinds: ['lb', 'service', 'stream', 'worker', 'cache', 'nosql', 'object-store', 'cdn'],
   patterns: ['notification-fanout', 'caching', 'cdn', 'blob-storage', 'hot-keys', 'distributed-ids', 'sharding'],
   read: [

@@ -253,6 +253,40 @@ const d: DesignProblem = {
     'Ignoring the stampede on expiry of a popular key, so the database falls over every TTL period.',
     'Treating the cache as a durable store and losing data on the first failover.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'Why about 150 virtual nodes per server instead of one point per server on the ring?',
+        a: 'With one point each, arc sizes vary widely, so some servers own several times the average share of keys. Many vnodes average this out to within roughly 10% and spread a dead server\'s keys across many survivors instead of dumping them all on one neighbour.',
+      },
+      {
+        q: 'During resharding, how does a client discover that its cluster map is out of date?',
+        a: 'The node that no longer owns the slot replies with a wrong-owner redirect carrying the current epoch (like Redis `MOVED`), and the client refetches the map and retries. While a slot is mid-migration, a one-off redirect (like `ASK`) sends just that request to the new owner without changing the map yet.',
+      },
+      {
+        q: 'Why delete the key after a database write instead of setting the new value in the cache?',
+        a: 'Two writers can commit to the database in order A then B but reach the cache in order B then A, leaving the older value A cached until TTL. A delete is idempotent and order-independent: whichever arrives last, the next read refills from the database.',
+      },
+      {
+        q: 'How do you detect hot keys without logging every request?',
+        a: 'Each node samples a small fraction of requests (say 1 in 1,000) into a heavy-hitters structure such as a space-saving top-k and reports keys over a threshold every few seconds. Clients then turn on the short-TTL local cache only for those keys.',
+      },
+      {
+        q: 'An `mget` of 100 keys fans out to up to 100 nodes. What does that do to tail latency?',
+        a: 'The batch is as slow as its slowest node, so if each call has a 1% chance of being slow, about 63% of batches are slow (1 - 0.99^100). Co-locate related keys with a shared hash tag, keep batches small, or hedge slow sub-requests.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'A primary holding 1% of keys dies at peak, and failure detection plus promotion takes about 5 seconds. What do callers see, and what can go wrong after the replica takes over?',
+        a: 'At about 30k ops/s per node, roughly 150k requests time out or miss in that window, so clients need a short timeout (a few ms) and must fall back to the database instead of queueing. After promotion, any writes or deletes the old primary acknowledged but had not yet replicated are lost; a lost delete means a stale value is served until its TTL, which is why TTL is the real staleness bound. Monitor replication lag, failover duration, client error rate and the database QPS spike during the event.',
+      },
+      {
+        q: 'A product launch sends 200k reads/s to one 10 KB key. The owning node is near 100% CPU and its NIC is saturated. What do you do?',
+        a: 'That is 200k x 10 KB = 2 GB/s, about 16 Gbps, more than a typical 10 Gbps NIC, and adding nodes does not help because one key lives on one node. Turn on the in-process L1 cache for that key with a 1-second TTL: with 500 app servers the node then sees at most about 500 refreshes per second, at the cost of up to 1 s of staleness. Verify with the hot-key sampler, per-node NIC throughput and the L1 hit rate, and consider splitting the key into `key#1..key#n` copies if L1 alone is not enough.',
+      },
+    ],
+  },
   kinds: ['cache', 'hash-ring', 'coordinator', 'replica', 'db', 'shard-router'],
   patterns: ['consistent-hashing', 'hot-keys', 'cache-consistency', 'caching'],
   read: [

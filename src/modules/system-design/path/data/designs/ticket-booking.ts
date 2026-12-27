@@ -248,6 +248,40 @@ const d: DesignProblem = {
     'Letting the full on-sale spike hit the inventory database instead of metering it with a waiting room.',
     'Calling the payment provider without an idempotency key, so a client retry charges the card twice.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'Two users race for the same seat with the conditional update. What does the database actually do with the loser?',
+        a: 'The second update waits on the row lock; once the first commits, PostgreSQL in READ COMMITTED re-checks the `WHERE` against the new row version, which no longer matches. Its row count comes back short, so the hold rolls back and returns 409.',
+      },
+      {
+        q: 'Can two multi-seat holds deadlock, and how do you prevent it?',
+        a: 'Yes, if they lock overlapping seats in different orders, each waits for the other until the database aborts one. Lock rows in a fixed order (for example `ORDER BY seat_id ... FOR UPDATE`) and treat a deadlock abort as a retryable conflict.',
+      },
+      {
+        q: 'Back-of-envelope: what write rate does one hot event put on its primary once the waiting room admits 3,000 users per minute?',
+        a: 'That is 50 users/s; even at three hold attempts plus a checkout each, it is roughly 200 small transactions per second. A single relational primary handles that easily, which is why one event can live on one primary.',
+      },
+      {
+        q: 'How do you serve the seat map at tens of thousands of reads per second while keeping it only 1–2 s stale?',
+        a: 'One refresher per event reads seat status every 1–2 s and writes a compact snapshot (about 2 bits per seat, so 20k seats is about 5 KB) to the cache. Every reader hits the snapshot, so database load is about one query per second per event, no matter how many people watch.',
+      },
+      {
+        q: 'A user holds 8 seats, lets the hold expire, and repeats to block others. How do you stop it?',
+        a: 'Allow one active hold per account per event, add a cooldown after an expired hold, and shorten the hold window during hot on-sales. Alert on accounts with many holds and no purchases, which is the same signal used for bots.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'During an on-sale, 70% of hold attempts in the front sections return 409 even though the seat map shows those seats as free. What do you change?',
+        a: 'With thousands of admitted users chasing the same best seats, a 1–2 s old map is almost always wrong for those sections, so users burn their time on conflicts. Offer a "best available" option where the server picks seats atomically with `SELECT ... FOR UPDATE SKIP LOCKED LIMIT n`, and push seat deltas so taken seats grey out sooner. Users lose some choice but finish faster; monitor 409 rate per section and time to first successful hold.',
+      },
+      {
+        q: 'Mid on-sale, the payment provider\'s latency jumps from 2 s to 30 s. What happens to the checkout path?',
+        a: 'By Little\'s law, 50 checkouts/s x 30 s is 1,500 calls in flight instead of 100, which exhausts connection pools and threads if they were sized for normal latency. Cap concurrent provider calls with a bulkhead, keep holds in `paying` so seats are not resold, and lower the waiting room admit rate until latency recovers. Watch provider p99, in-flight calls, the number of `paying` holds, and refunds issued for payments that land after release.',
+      },
+    ],
+  },
   kinds: ['db', 'rate-limiter', 'idem-store', 'saga', 'api-gateway', 'cdn', 'cache', 'worker'],
   patterns: ['idempotency', 'rate-limiting', 'saga', 'caching'],
   read: [

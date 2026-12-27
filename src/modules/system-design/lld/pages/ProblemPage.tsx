@@ -63,7 +63,7 @@ export function ProblemPage() {
               key={mid}
               to={`/system-design/lld/p/${p.id}/${mid}`}
               title={title}
-              className={cn('flex items-center gap-1 rounded-md px-2.5 py-1 font-mono text-[11.5px] transition', mid === m.id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
+              className={cn('flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1 font-mono text-[11.5px] transition', mid === m.id ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
             >
               <Icon size={12} /> {label}
               {doneOf[mid] && <span className="ml-0.5 h-1.5 w-1.5 rounded-full bg-ok" />}

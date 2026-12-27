@@ -107,6 +107,8 @@ export interface DesignProblem {
   decisions: { decision: string; gain: string; lose: string; wrongWhen: string }[];
   /** 2–4 common mistakes candidates make on this problem. */
   pitfalls: string[];
+  /** Interviewer follow-ups: exactly 5 rapid-fire probes and 2 production scenarios, answered before reveal. */
+  followUps: { rapid: { q: string; a: string }[]; scenarios: { q: string; a: string }[] };
   /** Existing component guides and HLD patterns this design uses. */
   kinds: ComponentKind[];
   patterns: string[];

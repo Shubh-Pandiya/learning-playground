@@ -215,6 +215,40 @@ const d: DesignProblem = {
     'Forgetting the 301 vs 302 trade-off and its impact on analytics and takedowns.',
     'Ignoring abuse, so the design has no rate limit on creates and no way to disable a phishing link.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'How do you guarantee two create servers never lease the same block of 1M IDs?',
+        a: 'The allocator advances a high-water mark with an atomic conditional update (a single-row transaction or compare-and-set in a store like etcd), so every lease returns a disjoint range. A server that crashes just leaves a gap, which is harmless.',
+      },
+      {
+        q: 'If you scramble the counter to make codes unguessable, how do you know codes stay unique?',
+        a: 'Use a keyed bijection over the ID space, such as a small Feistel cipher with cycle-walking to stay below 62^7. A permutation maps distinct inputs to distinct outputs, so no collision check is needed and codes stay 7 characters.',
+      },
+      {
+        q: 'Roughly how much Redis memory does the redirect cache need?',
+        a: 'Size it by the hot working set, not the full 3 TB: if about 10M links receive most clicks, 10M × ~500 bytes is about 5 GB plus overhead, which fits a small cluster.',
+      },
+      {
+        q: 'With 302 redirects, can a CDN still absorb some of the load?',
+        a: 'Yes. A 302 is only cached when you send explicit freshness, so a short edge TTL such as `Cache-Control: s-maxage=60` lets the CDN serve repeats while edge logs still capture clicks. The cost is that a takedown can take up to that TTL to apply at the edge.',
+      },
+      {
+        q: 'What stops a generated code from colliding with a custom alias someone already claimed?',
+        a: 'Both paths write with put-if-absent on `code`, so a generated code that hits an existing alias fails and the server simply takes its next ID. Giving aliases a disjoint format, for example 8 or more characters, removes even that retry.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'One link goes viral at 50k redirects/s, more than twice your planned 20k/s peak, and every request for it hits the same Redis shard. What do you do?',
+        a: 'A single key always lives on one shard, so adding shards does not help; add a small in-process cache in each redirect server with a 5–30 s TTL, which turns 50k/s into roughly one Redis read per server per TTL. Optionally let the CDN cache that code briefly too. The trade-off is that disabling the link takes up to the TTL to apply, so watch per-key request rate, shard CPU and local cache hit ratio.',
+      },
+      {
+        q: 'Security flags a phishing link and you set its `status` to disabled, yet users are still being redirected 10 minutes later. Why, and how do you fix it?',
+        a: 'The mapping is still in Redis and any local caches until their TTLs expire, and if you ever served it with a 301, browsers may keep it cached with no way for you to recall it. On a status change, update the DB first, then delete the cache key and broadcast an invalidation to local caches, and keep 302 for exactly this reason. Verify by measuring time from takedown to the first 410 response and alert if it exceeds your target.',
+      },
+    ],
+  },
   kinds: ['lb', 'rate-limiter', 'app', 'cache', 'nosql', 'coordinator', 'stream'],
   patterns: ['distributed-ids', 'caching', 'read-replicas', 'rate-limiting'],
   read: [

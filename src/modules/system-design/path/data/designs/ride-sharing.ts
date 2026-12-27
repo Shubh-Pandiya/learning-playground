@@ -257,6 +257,40 @@ const d: DesignProblem = {
     'Matching by straight-line distance and ignoring road ETA.',
     'Forgetting a driver lock, so two riders get the same driver.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'Location updates arrive out of order on a flaky mobile link. How do you stop a driver jumping backwards on the map?',
+        a: 'Store the last applied `seq` per driver and apply an update only if its `seq` is higher; older ones are dropped. This makes the index update idempotent and order-safe without any locking.',
+      },
+      {
+        q: 'Downtown at rush hour, the first ring already holds 2,000 idle drivers. What does matching do with them?',
+        a: 'Stop expanding rings once enough candidates are found and pre-filter by straight-line distance to about 20 before asking for ETAs. Road ETA calls are the expensive step, so the cheap filter must cap how many reach it.',
+      },
+      {
+        q: 'Back-of-envelope: how much load does matching put on the ETA service at peak?',
+        a: 'About 700 requests/s x 15 candidates is roughly 10.5k driver-to-pickup routes per second. Sending one one-to-many matrix call per request cuts that to about 700 calls/s, each computing 15 routes.',
+      },
+      {
+        q: 'If the `available -> offered` lock lives in the in-memory index and that node crashes mid-offer, can a driver be double-booked?',
+        a: 'After the rebuild the driver can look available and get a second offer, but the real guard is the accept: a conditional update in the trips DB that assigns the driver only if they have no active trip. At worst a driver sees an extra offer; two trips can never both commit.',
+      },
+      {
+        q: 'How does a driver\'s location update reach the one gateway holding that rider\'s WebSocket?',
+        a: 'The location service publishes to a per-trip channel such as `trip:{id}`, and the rider\'s gateway subscribes to it when the rider connects. After a reconnect to a different gateway, the new gateway subscribes and the client resyncs state with a GET.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'A stadium concert ends: 40k riders request within 10 minutes while only 300 drivers are nearby. How does the system behave?',
+        a: 'Request QPS is fine (about 67/s), but demand is over 100x supply, so one-at-a-time offers with 10–15 s timeouts mostly create waiting and cancels. Switch those cells to batch matching every 1–2 s, let surge raise prices and pull in drivers from nearby cells, and give riders an honest wait estimate or a fixed pickup zone. Monitor match rate, p95 time-to-match, offer decline rate and rider cancellations in those cells.',
+      },
+      {
+        q: 'One mega-city shard is CPU-bound at about 40k location updates/s (160k drivers every 4 s) while other shards idle. How do you split it?',
+        a: 'Split the city into sub-shards by a coarse parent H3 cell and route each update by its parent cell; when a driver crosses a boundary, remove them from the old sub-shard and add them to the new one. Searches near a border must fan out to neighbouring sub-shards, which costs extra latency, so keep boundaries away from dense hotspots when possible. Watch per-shard update rate, p99 search latency and the share of searches that span shards.',
+      },
+    ],
+  },
   kinds: ['ws-gateway', 'shard', 'stream', 'db', 'cache', 'pubsub', 'service', 'api-gateway', 'shard-router'],
   patterns: ['sharding', 'pub-sub', 'multi-region', 'idempotency'],
   read: [

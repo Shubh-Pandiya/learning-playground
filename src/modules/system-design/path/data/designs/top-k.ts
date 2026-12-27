@@ -242,6 +242,40 @@ const d: DesignProblem = {
     'Keeping only the top k per partition or per bucket and merging, which silently drops true winners.',
     'Using processing time instead of event time, so late mobile events land in the wrong window.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'Why can a count-min sketch alone not give you the top k?',
+        a: 'It only answers "about how many for this item?" and cannot list which items it has seen. You still need a candidate set or heap of item IDs, updated with each item\'s estimate as its events arrive.',
+      },
+      {
+        q: 'Can you build the 1-hour sketch by combining sixty 1-minute sketches?',
+        a: 'Yes, if they share width, depth and hash seeds: adding them cell by cell gives exactly the sketch of the combined stream, with the error bound scaling with the hour\'s total N. Heaps do not merge that way, so the candidate set must be the union of each bucket\'s candidates.',
+      },
+      {
+        q: 'What does stage 1 pre-aggregation cost you in latency and correctness?',
+        a: 'It adds up to one flush interval (about 1 s) of delay. A crash between flushing partial sums and committing offsets can double-send them, so emit and commit atomically or tag sums with `(partition, window, flushSeq)` so stage 2 can drop repeats.',
+      },
+      {
+        q: 'Should the 1-day view sum 1,440 one-minute buckets every few seconds?',
+        a: 'That is wasteful; roll minute buckets up into hourly ones. The sliding day is then 23 full hourly buckets plus minute buckets for the two partial hours at its edges, under 150 buckets per refresh instead of 1,440.',
+      },
+      {
+        q: 'Product adds 10 regions and 50 categories. What happens to live state?',
+        a: 'At about 5.4 MB per sketch, 10 x 50 segments x 3 windows = 1,500 sketches, about 8.1 GB, plus a heap each. That is fine spread across stage 2, but compute only segments someone actually reads, or key one larger sketch by `(segment, itemId)`.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'An item gets 2M views in one minute and tops the list, then the bot classifier finds 60% of them were bots. What do users see, and how do you correct it?',
+        a: 'The live list already counted about 1.2M bot views, and the sketch cannot cleanly remove them after the fact. Apply a denylist or demotion at the merger so the item leaves published lists within one refresh, add cheap per-user and per-IP rate caps before stage 1 to stop the next attack, and let the nightly batch recount with the full classifier. Alert when a top item\'s ratio of unique users to views falls sharply.',
+      },
+      {
+        q: 'At a 350k events/s peak, consumer lag reaches 5 minutes. How long until it recovers, and what do you do meanwhile?',
+        a: 'The backlog is 300 s x 350k = 105M events; if consumers can process 400k/s, they drain only 50k/s net, which takes about 2,100 s, roughly 35 minutes. The API keeps serving the last list with its old `computedAt`, and because windows use event time, counts become correct once caught up. Scale consumers up to the 64-partition limit, check stage 2 for a skewed key, and if needed shed the 1-minute view temporarily; monitor lag per partition and events in versus events processed.',
+      },
+    ],
+  },
   kinds: ['stream', 'worker', 'cache', 'object-store', 'nosql'],
   patterns: ['hot-keys', 'sharding', 'message-queues', 'caching'],
   read: [

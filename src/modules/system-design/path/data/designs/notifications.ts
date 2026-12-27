@@ -204,6 +204,40 @@ const d: DesignProblem = {
     'Claiming exactly-once delivery without explaining dedup and idempotency keys.',
     'Forgetting user preferences, opt-out and provider rate limits.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'A worker claims the dedup key and then crashes before calling the provider. Is the message lost?',
+        a: 'It would be if the claim were permanent, so the claim is written as `in_progress` with a short TTL longer than the provider timeout. When it expires the redelivered message can claim again, and only a confirmed send writes `sent` with the 24 h TTL.',
+      },
+      {
+        q: 'How can you make a rare duplicate push invisible to the user?',
+        a: 'Send it with a collapse identifier derived from `notification_id`, such as `apns-collapse-id` on iOS or a notification `tag` on Android. A duplicate then replaces the first notification on the device instead of showing twice.',
+      },
+      {
+        q: 'Where do you enforce quiet hours, and do OTPs respect them?',
+        a: 'Check at send time in the user\'s local time zone and move non-urgent messages to a delayed queue until the window ends. OTPs and security alerts bypass quiet hours because the user is waiting for them or must see them.',
+      },
+      {
+        q: 'An OTP SMS was accepted by the provider but the user says it never arrived. How would you know?',
+        a: 'Provider delivery-report webhooks move the log status from `sent` to `delivered` or `failed`. If no delivered status arrives within about 30 s, let the user resend and route the retry through a backup provider or another channel.',
+      },
+      {
+        q: 'How do you enforce a per-user marketing frequency cap across many service instances?',
+        a: 'Keep a shared counter per user, category and day in Redis, incremented atomically with a TTL, and check it before enqueue. Messages over the cap are dropped or deferred, never sent and counted afterwards.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'A 2M-SMS campaign runs over 20 minutes and OTP p99 jumps from 2 s to 40 s, even though OTPs have their own queue. What is likely shared, and how do you fix it?',
+        a: 'The campaign is about 1.7k SMS/s, and both lanes probably share the same provider account rate limit or worker connection pool, so OTPs wait behind campaign sends in the per-provider token bucket. Reserve capacity for the high-priority lane, for example a separate sender account or a guaranteed share of the bucket, and have campaign workers back off when OTP queue age rises. Monitor OTP queue age and provider 429s split by lane.',
+      },
+      {
+        q: 'Your primary SMS provider starts timing out on 30% of requests. How do failover and dedup interact so users are not spammed?',
+        a: 'A timeout is ambiguous because the provider may have sent the message, so retrying on a backup provider can duplicate it. For OTPs, fail over after one timeout and resend the same code, since a duplicate is harmless; for marketing, wait for delivery reports before resending. Let a circuit breaker move all traffic to the backup once the error rate crosses a threshold, and monitor delivery rate per provider and OTP login success.',
+      },
+    ],
+  },
   kinds: ['service', 'queue', 'dlq', 'worker', 'idem-store', 'db', 'nosql', 'circuit-breaker'],
   patterns: ['notification-fanout', 'message-queues', 'idempotency', 'rate-limiting', 'circuit-breaker'],
   read: [

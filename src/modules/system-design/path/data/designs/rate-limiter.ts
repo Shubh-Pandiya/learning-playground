@@ -211,6 +211,40 @@ const d: DesignProblem = {
     'Picking fixed window without noting the about 2x burst at window boundaries.',
     'Never deciding fail open vs fail closed, so a Redis outage takes down the whole API.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'For a limit of 100 requests/min with token bucket, how do you pick capacity and refill rate?',
+        a: 'Refill at 100/60, about 1.67 tokens/s, and let capacity set the allowed burst. In the worst case a client can get capacity + 100 requests in any 60 s window, so a capacity of 100 allows about 200 while a capacity of 20 keeps it near 120.',
+      },
+      {
+        q: 'With a fixed window counter, what goes wrong if you call `INCR` and then `EXPIRE` as two separate commands?',
+        a: 'If the gateway dies between them, the key has no TTL; when the key is not stamped with the window, the count never resets and that user stays blocked. Run both in one Lua script or `MULTI`, or put the window number in the key.',
+      },
+      {
+        q: 'A request must pass both a per-minute and a per-hour rule. How do you check both atomically in Redis Cluster?',
+        a: 'A Lua script can only touch keys in one hash slot, so use a hash tag such as `rl:{user42}:min` and `rl:{user42}:hour` to co-locate them. Then one script checks both and takes tokens only if both allow.',
+      },
+      {
+        q: 'What are the risks of limiting by client IP?',
+        a: 'Carrier-grade NAT and corporate proxies put many users behind one IP, so you block innocent users, while attackers rotate IPs cheaply. Prefer API key or user ID, and when you must use IP, read it from your trusted proxy hop rather than a client-supplied `X-Forwarded-For` value.',
+      },
+      {
+        q: 'When Redis is down and you fall back to local limits, how do you size them?',
+        a: 'Divide the global limit by the current number of healthy gateways from service discovery, since the load balancer spreads a client roughly evenly. It is approximate and drifts with uneven routing, which is acceptable for a fail-open mode.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'An enterprise tenant with a 50k requests/s limit runs at full speed, and its Redis shard reaches 90% CPU, slowing every other key on that shard. How do you fix it?',
+        a: 'Have each gateway lease tokens in batches, for example 50 per script call, and spend them locally; that cuts Redis calls for this tenant from 50k/s to about 1k/s. The trade-off is accuracy: with 100 gateways, up to 100 × 50 = 5,000 leased tokens can be in flight, about 10% of one second of quota, so keep leases short-lived. Monitor per-key op rate, shard CPU and the tenant\'s observed rate versus its limit.',
+      },
+      {
+        q: 'After expanding to 3 regions with a static split of each limit, a customer with 900 requests/min complains of 429s at about 300 requests/min. What happened and what do you change?',
+        a: 'Geo-routing sends all of that customer\'s traffic to one region, which only owns a third of the quota. Rebalance shares based on observed per-region usage, synced asynchronously every few seconds, or home each tenant\'s limit in the region that serves most of its traffic. Async sync allows a short overshoot between syncs, so monitor 429 rate per region against global usage per tenant.',
+      },
+    ],
+  },
   kinds: ['api-gateway', 'rate-limiter', 'cache', 'lb', 'circuit-breaker', 'monitor'],
   patterns: ['rate-limiting', 'api-gateway', 'circuit-breaker', 'hot-keys', 'multi-region'],
   read: [

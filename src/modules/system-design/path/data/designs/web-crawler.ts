@@ -206,6 +206,40 @@ const d: DesignProblem = {
     'No protection against spider traps, so workers loop on infinite URLs.',
     'Detecting only exact duplicates and missing near-duplicate pages.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'What should the crawler do when fetching robots.txt returns a 404, or a 503?',
+        a: 'A 4xx means there is no robots.txt, so the host may be crawled without restrictions; a 5xx or network error means treat the host as fully disallowed until it recovers. RFC 9309 also says not to rely on a cached copy for more than 24 hours, so refresh it about daily.',
+      },
+      {
+        q: 'With one connection per host and about 2 s between fetches, how many hosts must be active to hit 800 pages/s?',
+        a: 'Each host yields about 0.5 pages/s, so you need at least 1,600 hosts ready at any moment. The frontier must keep enough distinct hosts due for fetching, or workers sit idle no matter how many you add.',
+      },
+      {
+        q: 'How can URL normalization go wrong in either direction?',
+        a: 'Too aggressive, such as dropping all query parameters, merges distinct pages and loses content; too weak, such as keeping session IDs and tracking parameters, floods the frontier with duplicates. Apply safe rules (lowercase scheme and host, drop the fragment and default port, sort parameters, strip known tracking parameters) plus per-host parameter rules learned from duplicate content.',
+      },
+      {
+        q: 'How do you find simhash near-duplicates among billions of pages without comparing every pair?',
+        a: 'Split each 64-bit fingerprint into four 16-bit blocks; if two fingerprints differ in at most 3 bits, at least one block matches exactly. Index fingerprints by each block and compare fully only against candidates that share a block.',
+      },
+      {
+        q: 'What happens if the Bloom filter sized for 10B URLs ends up holding 20B?',
+        a: 'With the same bits and hash count, the false-positive rate climbs from about 1% to roughly 15%, so many genuinely new URLs are silently skipped. Size for growth or rebuild a larger filter from the URL table, and track the observed false-positive rate by sampling.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'One site has 50M pages and its owner allows up to 10 requests/s, but your one-connection-per-host worker manages about 5 pages/s. How long will a full crawl take, and what do you change?',
+        a: 'At 5 pages/s, 50M pages take 10M seconds, about 116 days. Split this host into sub-queues by path prefix across a few workers that share one token bucket for the host, so the total stays under 10 requests/s, which halves the time to about 58 days. This trades simple local politeness for a small shared rate limiter for big hosts only; watch the host\'s latency and 429/503 rates and back off if they rise.',
+      },
+      {
+        q: 'The frontier grows by 500M URLs a day while you fetch only about 33M pages a day. What is going on, and what do you do?',
+        a: 'At 1B pages a month you fetch about 33M a day, so discovery is outpacing fetching about 15x, usually because of traps or parameter explosions on a few hosts. Cap queued URLs per host relative to its importance, drop the lowest-priority URLs on admission, and flag hosts whose fetched pages are mostly near-duplicates. Monitor frontier size per host, top hosts by queued URLs and the duplicate ratio per host.',
+      },
+    ],
+  },
   kinds: ['queue', 'worker', 'bloom', 'dns', 'cache', 'nosql', 'object-store', 'stream', 'hash-ring'],
   patterns: ['message-queues', 'consistent-hashing', 'blob-storage', 'sharding', 'search-indexing'],
   read: [

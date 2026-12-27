@@ -199,6 +199,40 @@ const d: DesignProblem = {
     'Writing to the index on every search request instead of aggregating offline.',
     'No client debounce or caching, so every keystroke hits the servers.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'How do you swap in a new snapshot without running out of memory on a serving node?',
+        a: 'An in-place atomic swap needs the old and new tables loaded together, so budget about 2x the shard size in RAM. If that is too costly, drain the node from the load balancer, load the new snapshot, pass readiness, and roll through replicas one at a time.',
+      },
+      {
+        q: 'How is the trending overlay merged with a prefix\'s batch top 10 at serve time?',
+        a: 'The overlay is small (thousands of terms), so it keeps its own prefix map; the service takes the union of overlay matches and the batch list, rescores with a weighted blend of batch score and recent rate, and cuts back to 10. Overlay entries expire once the next batch build has absorbed them.',
+      },
+      {
+        q: 'What CDN hit ratio would you expect, and why?',
+        a: 'High for short prefixes and low for long ones: there are only 26^3 = 17,576 three-letter Latin prefixes per locale, yet they carry a large share of keystrokes. Long prefixes are a long tail that mostly misses and reaches the suggest service.',
+      },
+      {
+        q: 'The user types "amazn". How do you still return useful suggestions?',
+        a: 'A pure prefix table returns nothing, so on zero or few results fall back to a fuzzy index (edit distance 1 or 2) at a somewhat higher latency. Cheaper still, mine common misspelling-to-correction pairs from query logs offline and map them during the build.',
+      },
+      {
+        q: 'How do you stop a small group, or a single user, from pushing a query into suggestions?',
+        a: 'Rank by distinct users per query rather than raw searches, cap each user and IP contribution, and require a minimum number of distinct users before a query is eligible. The threshold also protects privacy, so a rare query such as someone\'s phone number never surfaces.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'A breaking news name starts trending. The streaming overlay picks it up within 2 minutes, but users still do not see it for a while. Why, and what do you change?',
+        a: 'Short prefixes are cached in browsers and at the CDN with a `max-age` of a few minutes, so with a 5-minute TTL users can see the old list for up to 5 more minutes. When a term is flagged as trending, purge just its few short prefixes at the CDN (around 10 keys) instead of lowering TTLs everywhere, which would raise origin load for every prefix. Measure time from first spike to visible suggestion, CDN hit ratio and origin QPS after purges.',
+      },
+      {
+        q: 'A nightly build silently loses 30% of its prefix entries because one log partition was truncated. How do you catch it before users do?',
+        a: 'Validate each snapshot against the previous one before swapping: entry count, total size, and overlap of the top 10 for the 1,000 most popular prefixes, rejecting the build if any moves beyond a set threshold such as 5%. Roll it to a canary set of nodes first and watch the zero-result rate and suggestion click-through rate. If anything slips through, swap back to the retained previous version and alert on snapshot age while the pipeline is fixed.',
+      },
+    ],
+  },
   kinds: ['cdn', 'lb', 'cache', 'service', 'stream', 'worker', 'object-store', 'search'],
   patterns: ['caching', 'cdn', 'sharding', 'search-indexing', 'hot-keys'],
   read: [

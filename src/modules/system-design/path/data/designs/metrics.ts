@@ -253,6 +253,40 @@ const d: DesignProblem = {
     'Running the alerting path on the same overloaded cluster it is meant to watch, with no meta-monitoring.',
     'Downsampling to averages only, so spikes and maximums disappear from historical charts.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'A service restarts and its request counter drops back to zero. Why doesn\'t `rate()` show a huge negative spike?',
+        a: '`rate()` treats any decrease in a counter as a reset and adjusts for it, so the result stays correct. That only works for counters that otherwise only go up, which is why request totals must be counters, not gauges.',
+      },
+      {
+        q: 'How do you get a correct p99 latency across 500 pods?',
+        a: 'You cannot average per-pod percentiles. Export histogram bucket counters, sum the buckets across pods by `le`, then apply `histogram_quantile(0.99, ...)`; accuracy is limited by how the bucket boundaries are chosen.',
+      },
+      {
+        q: 'Each series is written to 3 ingesters. How do writes succeed and reads avoid counting it three times?',
+        a: 'A write succeeds once a quorum of 2 of 3 replicas acknowledge it. Reads fetch from the replicas and merge samples by series and timestamp, so the copies collapse into one.',
+      },
+      {
+        q: 'Back-of-envelope: how much RAM do ingesters need for 100M active series?',
+        a: 'Assuming about 4 KB per active series for labels, index entry and open chunk, that is about 400 GB, or about 1.2 TB with 3 replicas. That is roughly 20 ingesters with 64 GB each before headroom, so plan for more.',
+      },
+      {
+        q: 'If the stream falls 2 minutes behind, what happens to alerts?',
+        a: 'Rules only see ingested data, so alerts fire late or not at all, and `absent()` rules may fire falsely. Alert on ingest lag through the independent meta-monitor so on-call knows alerting is degraded.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'During a major incident, 300 engineers open the same 30-day dashboard and query latency goes from 1 s to 40 s. What do you do?',
+        a: 'Align query ranges to the step so the frontend can cache results and dedupe identical in-flight queries, and serve 30-day ranges from 1-hour rollups: 720 points per series instead of 259,200 raw 10 s samples. Add per-user and per-tenant concurrency limits so a few heavy queries cannot starve the rest. Watch query queue wait time, cache hit ratio and series scanned per query.',
+      },
+      {
+        q: 'One of three availability zones fails and takes a third of the ingesters with it. Do writes and alerts keep working?',
+        a: 'With zone-aware placement each series has one replica per zone, so the two survivors still meet the 2-of-3 quorum and per-ingester load does not change. There is no slack left: one more ingester failure drops some series below quorum, and the stream has to buffer until it recovers. Run rule evaluators and the alert manager in more than one zone, and watch quorum write failures and consumer lag.',
+      },
+    ],
+  },
   kinds: ['monitor', 'stream', 'nosql', 'object-store', 'worker'],
   patterns: ['sharding', 'message-queues', 'caching'],
   read: [

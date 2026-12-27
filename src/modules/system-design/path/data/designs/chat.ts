@@ -215,6 +215,40 @@ const d: DesignProblem = {
     'Sending one receipt per message per member in large groups.',
     'Ignoring reconnect storms and multi-device sync.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'The owner of a conversation fails over mid-stream. How do you avoid two owners assigning the same `seq`?',
+        a: 'Ownership is a lease with a fencing token, and the message write is conditional on that token and on `seq` not already existing. The new owner resumes from the last stored `seq` + 1, and a stale owner\'s writes are rejected.',
+      },
+      {
+        q: 'How does a client on a live socket notice it missed a message?',
+        a: 'Because `seq` is contiguous per conversation, receiving 42 right after 40 reveals a gap, so the client calls sync with `after_seq=40`. If allocation can ever skip numbers, the client treats a gap as a hint and accepts whatever sync returns.',
+      },
+      {
+        q: 'How do you compute unread counts across 200 conversations cheaply?',
+        a: 'Unread is the conversation\'s latest `seq` minus the user\'s `last_read_seq`, so one multi-get of both values gives every badge without counting messages.',
+      },
+      {
+        q: 'A message goes to a 500-member group. How do you keep the session registry and gateways from becoming the bottleneck?',
+        a: 'Look up all members in one pipelined multi-get, group online members by gateway, and send one frame per gateway carrying the recipient list. Work then scales with gateways touched rather than with members.',
+      },
+      {
+        q: 'A user reads a chat on their laptop. How does the badge clear on their phone?',
+        a: 'The read receipt advances `last_read_seq` in inbox state, and the server pushes that cursor change to the user\'s other online devices. An offline phone picks it up on its next sync.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'A gateway node holding 50k connections crashes. Walk through the next minute and what you would watch.',
+        a: 'Clients detect the drop via TCP reset or missed heartbeats and reconnect with jittered backoff over about 30 s, roughly 1.7k reconnects/s spread across the other nodes instead of 50k at once. Messages sent to them meanwhile were already persisted, so failed forwards are harmless and each client syncs from its last `seq`. Watch reconnect rate, auth token-validation load, and registry entries still pointing at the dead node until their TTL expires.',
+      },
+      {
+        q: 'A 500-member group hits 200 messages/s during a live event. What strains first, and how do you handle it?',
+        a: 'The single sequencer copes with 200/s, but delivery is 200 × 500 = 100k forwards/s, so batch several messages per frame per gateway. Receipts must stay as debounced "up to seq" updates, about one per member per second (500/s) instead of one per message. The partition grows by 200 × 200 bytes = 40 KB/s, about 3.5 GB/day, so time-bucket it; monitor partition size, delivery p99 and gateway egress.',
+      },
+    ],
+  },
   kinds: ['ws-gateway', 'lb', 'service', 'registry', 'cache', 'nosql', 'pubsub', 'object-store'],
   patterns: ['pub-sub', 'notification-fanout', 'sharding', 'idempotency', 'distributed-ids'],
   read: [

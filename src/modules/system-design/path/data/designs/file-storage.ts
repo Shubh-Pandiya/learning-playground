@@ -200,6 +200,40 @@ const d: DesignProblem = {
     'Last-writer-wins on conflicts, silently discarding one device\'s edit.',
     'Forgetting metadata scale and sync cursors, focusing only on blob storage.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'At commit time, how does the service know every referenced chunk really exists?',
+        a: 'A chunk is marked present in the chunk index only after the object store confirms its PUT and the hash is verified. Commit checks every hash in the chunk list against that index and rejects with the missing list if any are absent, so metadata never points at missing bytes.',
+      },
+      {
+        q: 'If the server skips chunks it already has, how could an attacker abuse that?',
+        a: 'Anyone who learns a chunk hash could claim it and get the content attached to their account without ever owning the bytes. Limit the skip to chunks already in the same namespace; across users, make the client upload anyway and dedup on the server side afterwards, so a hash alone never grants access.',
+      },
+      {
+        q: 'A user renames a folder containing 100k files. How expensive is that?',
+        a: 'No bytes move because chunks are keyed by content. If rows store full paths, it means 100k row updates and journal entries; if files point to a `parent_id`, it is a single row update and one journal entry, which is why tree-shaped metadata is preferred.',
+      },
+      {
+        q: 'A laptop comes back after six months and its cursor is older than the retained journal. What happens?',
+        a: 'The server rejects the cursor with a reset error, and the client does a full listing of the namespace and diffs it against its local index by content hash. Unchanged files are not re-downloaded, so the cost is mostly metadata.',
+      },
+      {
+        q: 'How large is the chunk list for a 40 GB file, and why does it matter?',
+        a: 'At 4 MB chunks that is 10,000 chunks x 32-byte SHA-256 hashes, about 320 KB per version. Copying that per small edit bloats metadata, so store the list out of row or as a diff against the previous version.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'A company shares one folder with 20,000 employees, each with 2 devices, and someone drops 1,000 files into it. What load does this create, and how do you keep it under control?',
+        a: 'Notifying per file would mean 1,000 x 40,000 = 40M signals, and the namespace shard would then see a burst of change-list reads from 40,000 devices. Coalesce signals per namespace so each device gets one "changed" hint every few seconds, page and cache change-list responses by cursor range, and serve the immutable chunks from a CDN since they are keyed by hash. Watch the shard QPS, notification fan-out delay and CDN hit ratio; a namespace this large may need its own dedicated shard.',
+      },
+      {
+        q: 'A user restores a 3-month-old version and the download fails with missing chunks. How could that happen, and how do you prevent it?',
+        a: 'Most likely garbage collection deleted chunks that a retained version still referenced, for example because a retried, non-idempotent decrement drove a refcount to zero early. Make refcount changes idempotent per `(version_id, chunk)`, move "unreferenced" chunks to a soft-delete tier for about 30 days before hard delete, and run a periodic mark-and-sweep over version tables to cross-check the refcounts. Alert on any chunk-not-found error during download and on any drift between refcounts and the sweep.',
+      },
+    ],
+  },
   kinds: ['lb', 'service', 'db', 'shard', 'object-store', 'pubsub', 'cache'],
   patterns: ['blob-storage', 'sharding', 'idempotency', 'pub-sub', 'cdn'],
   read: [

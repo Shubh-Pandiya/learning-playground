@@ -247,6 +247,40 @@ const d: DesignProblem = {
     'Updating a balance column in place with no ledger, so there is no audit trail when numbers disagree.',
     'Skipping reconciliation and trusting that webhooks always arrive.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'Two requests with the same idempotency key arrive at the same moment. What does the second one get?',
+        a: 'Only one unique insert succeeds; the other finds the row still in progress (`locked_until` in the future) and gets a 409 "retry later" instead of running the payment again. Once the first finishes, any retry gets the stored response.',
+      },
+      {
+        q: 'How long do you keep idempotency keys, and what goes wrong if they expire too early?',
+        a: 'Keep them longer than any client\'s retry window, typically 24 hours to several days. If a key expires first, a late retry looks new, so also enforce a unique constraint allowing only one successful payment per `order_id`.',
+      },
+      {
+        q: 'With an append-only ledger growing by 40M rows a day, how do you read an account balance quickly?',
+        a: 'Keep a balance row updated in the same transaction as the ledger entries, or take periodic checkpoints and add only the entries since the last one. A nightly job checks that each stored balance equals the sum of its entries.',
+      },
+      {
+        q: 'The marketplace fee account gets an entry on every payment. Is that a hot row at 1,200 TPS?',
+        a: 'Yes: updating one balance row 1,200 times a second serialises on its row lock. Split it into N sub-accounts chosen by hash and sum them on read, or skip a running balance for that account and derive it from entries in batches.',
+      },
+      {
+        q: 'Do integer minor units always mean cents (amount / 100)?',
+        a: 'No. The ISO 4217 exponent varies: JPY has 0 decimals, USD has 2, and KWD or BHD have 3. Store the integer amount with its currency and look up the exponent; never hard-code 100.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'Reconciliation finds 312 payments the PSP settled but your database marks `failed`. What happened and what do you do?',
+        a: 'The usual cause is code that moved a payment to `failed` on a PSP timeout, so the later success webhook was rejected because `failed` was treated as final. Fix the rule so a timeout only ever leads to `unknown`, then correct each case with an explicit, audited transition plus balancing ledger entries, and either fulfil the order or refund. Alert on the daily mismatch count and on how long payments sit in `unknown`.',
+      },
+      {
+        q: 'During a flash sale at 1,200 TPS, PSP p99 latency climbs from 2 s to 8 s. How does the system cope?',
+        a: 'By Little\'s law in-flight calls jump from about 2,400 to about 9,600, which drains connection pools and stalls unrelated requests. Cap concurrent PSP calls with a bulkhead, return `pending` to the client after a short wait and finish via webhook, and trip the circuit breaker on latency as well as errors so new payments can go to a backup PSP. Watch in-flight count, pool saturation and the age of `pending` payments.',
+      },
+    ],
+  },
   kinds: ['idem-store', 'db', 'saga', 'queue', 'circuit-breaker', 'api-gateway', 'worker'],
   patterns: ['idempotency', 'outbox', 'saga', 'circuit-breaker'],
   read: [

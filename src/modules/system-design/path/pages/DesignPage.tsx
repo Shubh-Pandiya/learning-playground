@@ -151,6 +151,36 @@ function Related({ p }: { p: DesignProblem }) {
   );
 }
 
+/** Interviewer probes after the presentation: each answer stays hidden until the learner has tried it. */
+function FollowUps({ p }: { p: DesignProblem }) {
+  const items = [
+    ...p.followUps.rapid.map((x, i) => ({ ...x, label: `Rapid ${i + 1}` })),
+    ...p.followUps.scenarios.map((x, i) => ({ ...x, label: `Scenario ${i + 1}` })),
+  ];
+  return (
+    <div data-followups>
+      <SectionTitle
+        title="Interviewer follow-ups"
+        why={`${p.followUps.rapid.length} rapid-fire probes and ${p.followUps.scenarios.length} production scenarios. Answer aloud or jot a line first, then reveal and compare.`}
+      />
+      <div className="space-y-2">
+        {items.map((x) => (
+          <details key={x.label} className="group rounded-xl border border-line bg-surface p-3 text-[12.5px] leading-snug">
+            <summary className="cursor-pointer list-none text-ink marker:hidden">
+              <span className={cn('mr-1.5 font-mono text-[10.5px] uppercase', x.label.startsWith('Scenario') ? 'text-violet' : 'text-accent')}>{x.label}</span>
+              <Rich text={x.q} />
+              <span className="ml-1.5 whitespace-nowrap font-mono text-[10.5px] text-faint group-open:hidden">· reveal</span>
+            </summary>
+            <p className="mt-2 border-t border-line pt-2 text-muted">
+              <Rich text={x.a} />
+            </p>
+          </details>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Faded guidance: what each part needs, without giving the answer away. */
 function hintFor(p: DesignProblem, dim: Dim): string[] {
   if (dim === 'hld') return [`Layers to think about: ${p.diagram.layers.map((l) => l.name).join(' → ')}.`];
@@ -429,6 +459,7 @@ function Attempt({ p, mode }: { p: DesignProblem; mode: 'faded' | 'timed' }) {
         <SectionTitle title="Compare with the reference" why="Try first, then compare: the comparison is where most of the learning happens." />
         <Reference p={p} />
       </div>
+      <FollowUps p={p} />
       <div className="flex flex-wrap gap-2">
         <Link to={`${BASE}/gaps`}>
           <Button size="sm">Open gap log</Button>
@@ -467,6 +498,7 @@ function Worked({ p }: { p: DesignProblem }) {
         </ul>
       </div>
       <Reference p={p} />
+      <FollowUps p={p} />
       <div>
         <div className="eyebrow mb-1">Self-explain (one line)</div>
         <DraftBox k={`d:${p.id}:self`} rows={2} placeholder={`Why does this design choose: ${p.decisions[0]?.decision ?? 'its main approach'}?`} />

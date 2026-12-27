@@ -262,6 +262,40 @@ const d: DesignProblem = {
     'Incrementing a view counter column synchronously on every view, creating a hot row on viral videos.',
     'Forgetting to align keyframes across renditions, so quality switches cause visible glitches.',
   ],
+  followUps: {
+    rapid: [
+      {
+        q: 'A viewer jumps to minute 40. How does the player find the right bytes without downloading everything before it?',
+        a: 'The media playlist lists every segment with its duration, so the player adds durations to find the segment index and fetches that one URL. Because each segment starts on a keyframe, decoding can begin right there.',
+      },
+      {
+        q: 'If every playback URL is signed per viewer, how do you stop each viewer from getting their own cache entry?',
+        a: 'Authorise with a signed cookie or a token scoped to the `hls/{videoId}/` prefix, and configure the CDN to validate the token but leave it out of the cache key. All viewers then share one cached copy of each segment.',
+      },
+      {
+        q: 'Back-of-envelope: what byte hit ratio must the CDN reach to keep origin egress under 1 Tbps?',
+        a: 'Total egress is about 21 Tbps, so misses may be at most 1/21, about 4.8% of bytes. The CDN needs a byte hit ratio of roughly 95% or better, counting the origin shield as part of the cache.',
+      },
+      {
+        q: 'Which rendition does the player request first, before it has measured any throughput?',
+        a: 'It starts on a conservative low or middle rung, or on the bandwidth it saw last session, then steps up after timing the first few segment downloads. A slightly soft first few seconds is the price of meeting the 2 s startup target.',
+      },
+      {
+        q: 'How do you stop bots or replay loops from inflating view counts?',
+        a: 'Count a view only after a minimum watch time, dedupe by `sessionId` within a window, and apply per-IP and per-account rate checks in the stream job before aggregation. Because counting is async, suspicious events can be dropped before they ever reach the public number.',
+      },
+    ],
+    scenarios: [
+      {
+        q: 'A channel with 50M subscribers publishes a video and 2M people press play within the first minute. What breaks first, and how do you protect it?',
+        a: 'Two things get hot: cold segments at every edge, and one metadata key taking about 33k reads/s (2M / 60 s). Pre-warm the manifests and first segments of every rendition on the shield and the big edges at publish time, rely on request collapsing so each PoP fetches an object once, and serve the hot metadata from a local in-process cache with a 1–5 s TTL or a key copied across several cache shards. Watch origin requests/s, shield hit ratio, per-shard cache CPU and p95 startup time.',
+      },
+      {
+        q: 'An encoder fleet outage leaves a 6-hour upload backlog and creators see "processing" for hours. How do you recover?',
+        a: 'At about 5.8 uploads/s, 6 hours is roughly 125k queued videos, so draining them in arrival order with the full ladder keeps everyone waiting. Encode one low rung (for example 360p) first for every queued video so each becomes watchable quickly, prioritise by age and channel size, and burst extra workers; deterministic output keys keep any retried chunk safe. Track age of the oldest queued task, time-to-first-playable and per-rendition completion until the backlog clears.',
+      },
+    ],
+  },
   kinds: ['object-store', 'cdn', 'queue', 'worker', 'db', 'cache', 'stream', 'api-gateway'],
   patterns: ['blob-storage', 'cdn', 'message-queues', 'caching'],
   read: [
