@@ -14,6 +14,7 @@
     "test:rate-limiting": "node --experimental-strip-types src/modules/system-design/internals/labs/rateLimitModel.check.ts",
     "test:designs": "node --experimental-strip-types src/modules/system-design/path/data/designs.check.ts",
     "test:concepts": "node --experimental-strip-types src/modules/system-design/path/data/concepts.check.ts",
+    "test:databases": "node --experimental-strip-types --test src/modules/databases/course.test.ts",
     "preview": "vite preview"
   },
   "dependencies": {

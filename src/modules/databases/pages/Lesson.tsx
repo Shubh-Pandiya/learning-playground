@@ -33,14 +33,15 @@ function Content({ lesson: l }: { lesson: LessonData }) {
     </Panel>}
     {stage === 'study' && <div className="space-y-4">
       {!u?.steps.includes('predict') ? <Panel title="Try first"><p className="text-sm text-muted">Save a prediction before opening the worked explanation.</p><Button className="mt-3" onClick={() => setStage('predict')}>Make a prediction</Button></Panel> : <>
-        <Panel title="1. Intuition"><p className="text-sm leading-relaxed">{l.analogy}</p><p className="mt-3 text-sm text-muted">{l.use}</p></Panel>
+        <Panel title="1. Intuition"><p className="text-sm leading-relaxed">{l.analogy}</p><p className="mt-3 text-sm text-muted">{l.use}</p>
+          <div className="mt-4" data-terms><h3 className="text-xs font-semibold uppercase tracking-wide text-faint">Words to know</h3><dl className="mt-2 grid gap-2 sm:grid-cols-2">{l.terms.map((t) => <div key={t.term} className="rounded-lg border border-line p-2.5 text-sm"><dt className="font-semibold">{t.term}</dt><dd className="mt-0.5 leading-relaxed text-muted">{t.means}</dd></div>)}</dl></div></Panel>
         <Panel title="2. Architecture"><Figure data={l.figure} /></Panel>
         <Panel title="3. Strategies and mechanism"><div className="space-y-3">{l.points.map((point) => <div key={point.q}><h3 className="text-sm font-semibold">{point.q}</h3><p className="mt-1 text-sm leading-relaxed text-muted">{point.a}</p><p className="mt-1 text-xs text-accent">Why: {point.why}</p></div>)}</div><ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted">{l.strategies.map((s) => <li key={s}>{s}</li>)}</ul></Panel>
         <Panel title="4. Failures"><p className="text-sm leading-relaxed text-muted">{l.failure}</p></Panel>
         <Panel title="5. Trade-offs"><p className="text-sm leading-relaxed text-muted">{l.tradeoff}</p></Panel>
         <Panel title="6. Real-world tools"><p className="text-sm leading-relaxed text-muted">{l.tools}</p><a className="mt-3 inline-block text-sm text-accent underline" href={l.source.url} target="_blank" rel="noreferrer">{l.source.title} · free reference</a></Panel>
         <Panel title="7. Hands-on lab and capacity math"><p className="text-sm text-muted">{l.lab.task}</p><p className="mt-2 text-sm">{l.math.question}</p><p className="mt-2 text-xs text-faint">You will attempt the lab and calculation in the lab step. Browser playgrounds demonstrate selected mechanisms, not a running distributed production cluster.</p></Panel>
-        <Panel title="8. Interview mastery"><p className="mb-2 text-sm text-muted">Five rapid-fire prompts: answer aloud before revealing.</p><div className="space-y-2">{l.points.map((point) => <details key={point.q} className="rounded-lg border border-line p-3 text-sm"><summary className="cursor-pointer font-semibold">{point.q}</summary><p className="mt-2 text-muted">{point.a} {point.why}</p></details>)}</div>
+        <Panel title="8. Interview mastery"><p className="mb-2 text-sm text-muted">Five new rapid-fire follow-ups, not covered above: answer aloud before revealing.</p><div className="space-y-2" data-rapid>{l.rapid.map((r, i) => <details key={r.q} className="rounded-lg border border-line p-3 text-sm"><summary className="cursor-pointer font-semibold"><span className="mr-1.5 font-mono text-xs text-accent">Rapid {i + 1}</span>{r.q}</summary><p className="mt-2 text-muted">{r.a}</p></details>)}</div>
           <div className="mt-4 space-y-4">{l.scenarios.map((s, i) => <Scenario key={s.q} id={key(`scenario-${i}`)} {...s} />)}</div>
         </Panel>
         <Button onClick={() => mark('study')}>Hide reference and reconstruct from memory</Button>
@@ -67,7 +68,7 @@ function Content({ lesson: l }: { lesson: LessonData }) {
       {u?.steps.includes('mix') && <Button className="mt-4" onClick={() => setStage('lab')}>Continue to the lab</Button>}
     </Panel>}
     {stage === 'lab' && <Panel title="Hands-on transfer and capacity">
-      <p className="text-sm">{l.lab.task}</p><Link target="_blank" to={l.lab.to} className="mt-2 inline-block text-sm text-accent underline">Open existing playground (new tab)</Link>
+      <p className="text-sm">{l.lab.task}</p><Link target="_blank" to={l.lab.to} className="mt-2 inline-block text-sm text-accent underline">Open the related playground (new tab)</Link>
       <p className="mt-2 text-xs text-faint">Complete the task using suitable seed data or the described model. These are browser exercises; external cluster, restore and vendor operations are design rehearsals unless you run them in your own safe environment.</p>
       <div className="mt-4"><Draft id={key('lab')} label="What did you observe? Explain the result and its production limitation." /></div>
       <details className="mt-3 text-sm"><summary className="cursor-pointer text-accent">Expected observation after your attempt</summary><p className="mt-2 text-muted">{l.lab.expect}</p></details>

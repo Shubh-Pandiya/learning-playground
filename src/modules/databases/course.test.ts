@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { LESSONS, LOOP, PHASES } from './curriculum.ts';
 import { CAPSTONES, DIMS } from './capstones.ts';
 import { completeStep, emptyProgress, emptyUnit, interleave, nextStep, recordAttempt, review, revisionPlan, scoreAttempt, type Attempt } from './schedule.ts';
@@ -7,6 +8,19 @@ import { QUESTIONS } from './questions.ts';
 import { graftDeviceOnly, isSyncKey, stripForCloud } from '../../shared/cloud/policy.ts';
 
 const DAY = 86400000, NOW = Date.parse('2026-10-01T12:00:00Z');
+// Unknown ids under these routes silently fall back to a course home, so check them against the source data.
+const src = (dir: string) => readdirSync(new URL(`../${dir}/`, import.meta.url)).filter((f) => f.endsWith('.ts')).map((f) => readFileSync(new URL(`../${dir}/${f}`, import.meta.url), 'utf8')).join('\n');
+const ID_SOURCES: [RegExp, string, (id: string) => RegExp][] = [
+  [/^\/system-design\/p\/([a-z-]+)$/, 'system-design/data/patterns', (id) => new RegExp(`^  id: '${id}',`, 'm')],
+  [/^\/system-design\/inside\/([a-z-]+)$/, 'system-design/internals/data', (id) => new RegExp(`kind: '${id}',`)],
+  [/^\/de-system-design\/inside\/([a-z-]+)$/, 'de-system-design/internals/data', (id) => new RegExp(`kind: '${id}',`)],
+  [/^\/data-modeling\/t\/([a-z-]+)$/, 'data-modeling/data', (id) => new RegExp(`'${id}'`)],
+];
+const labTargetExists = (to: string) => {
+  const path = to.split('?')[0];
+  for (const [re, dir, idRe] of ID_SOURCES) { const m = path.match(re); if (m) return idRe(m[1]).test(src(dir)); }
+  return ['/sql/lab', '/sql/indexes', '/sql/isolation', '/de-system-design/practice'].includes(path);
+};
 const learned = (now = NOW) => LOOP.reduce((u, s) => completeStep(u, s, now), emptyUnit());
 const attempt = (at = NOW, covered: Attempt['covered'] = {}): Attempt => ({ id: 'test', at: new Date(at).toISOString(), seconds: 2100, mode: 'solo', covered, score: scoreAttempt(covered, CAPSTONES[0]) });
 
@@ -19,12 +33,23 @@ test('all seven phases have complete eight-part lessons and nine specific capsto
   for (const l of LESSONS) {
     assert.equal(l.points.length, 5, l.id);
     assert.equal(l.scenarios.length, 2, l.id);
+    assert.ok(l.terms.length >= 3 && l.terms.length <= 6, `${l.id}: 3-6 terms`);
+    const body = JSON.stringify([l.use, l.points, l.strategies, l.failure, l.tradeoff, l.scenarios, l.figure, l.tools, l.lab]).toLowerCase();
+    for (const t of l.terms) {
+      assert.ok(body.includes(t.term.toLowerCase()), `${l.id}: term "${t.term}" is used in the lesson`);
+      assert.ok(t.means.split(/\s+/).length <= 25, `${l.id}: "${t.term}" defined in at most 25 words`);
+    }
+    assert.equal(l.rapid.length, 5, `${l.id}: 5 rapid-fire`);
+    const pointQs = new Set(l.points.map((x) => x.q));
+    for (const r of l.rapid) assert.ok(!pointQs.has(r.q) && r.a.length > 20, `${l.id}: rapid-fire differs from study points`);
     for (const text of [l.analogy, l.use, l.failure, l.tradeoff, l.tools, l.lab.task, l.lab.expect, l.math.caveat]) assert.ok(text.length > 30, l.id);
     assert.ok(l.strategies.length >= 2, l.id);
     assert.ok(l.figure.steps.length >= 3 && l.figure.steps.length <= 5, l.id);
     for (const point of l.points) assert.ok(point.q && point.a.length > 25 && point.why.length > 15, l.id);
     for (const s of l.figure.steps) assert.ok(s.label && s.words.length > 20, l.id);
     assert.ok(l.lab.to.startsWith('/') && new URL(l.source.url).protocol === 'https:', l.id);
+    assert.ok(!['/system-design/path', '/de-system-design', '/de-system-design/inside'].includes(l.lab.to), `${l.id}: lab links to a specific playground, not a course home`);
+    assert.ok(labTargetExists(l.lab.to), `${l.id}: lab target ${l.lab.to} resolves to a real page`);
     assert.ok(Number.isFinite(l.math.value) && l.math.value > 0 && l.math.unit, l.id);
   }
   for (const c of CAPSTONES) {
