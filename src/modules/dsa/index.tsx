@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { BookOpen, CalendarClock, Compass, GraduationCap, LayoutDashboard, ListChecks, Target } from 'lucide-react';
+import { BookOpen, CalendarClock, Compass, GraduationCap, LayoutDashboard, ListChecks, Play, Target } from 'lucide-react';
 import { useReportProgress, type PlanItem, type ProgressSummary } from '@/shared/progress';
 import { cn } from '@/shared/cn';
 import { patternById, patterns } from './data/patterns';
@@ -18,8 +18,11 @@ import { ErrorBoundary } from './components/common';
 import { LangPicker, LangSwitch } from './components/LangSwitch';
 import './lang/prism-java';
 
+const VisualLab = lazy(() => import('./pages/VisualLab'));
+
 const NAV = [
   { to: '/dsa', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/dsa/visual-lab', label: 'Visual Lab', icon: Play },
   { to: '/dsa/patterns', label: 'Patterns', icon: BookOpen },
   { to: '/dsa/problems', label: 'Problems', icon: ListChecks },
   { to: '/dsa/drill', label: 'Drill', icon: Target },
@@ -120,6 +123,7 @@ export default function DsaModule() {
   const summary = useDsaReport();
   const due = summary.dueForReview ?? 0;
   const location = useLocation();
+  const inVisualLab = location.pathname.replace(/\/$/, '') === '/dsa/visual-lab';
 
   return (
     <div>
@@ -144,14 +148,15 @@ export default function DsaModule() {
             </NavLink>
           ))}
           </div>
-          <LangSwitch className="ml-2 shrink-0" />
+          {!inVisualLab && <LangSwitch className="ml-2 shrink-0" />}
         </div>
       </nav>
-      <LangPicker />
+      {!inVisualLab && <LangPicker />}
       <div className="mx-auto max-w-[1600px] px-5 py-6">
         <ErrorBoundary resetKey={location.pathname}>
         <Routes>
           <Route index element={<Dashboard />} />
+          <Route path="visual-lab" element={<Suspense fallback={<p role="status">Loading Visual Lab...</p>}><VisualLab /></Suspense>} />
           <Route path="patterns" element={<PatternList />} />
           <Route path="patterns/:id" element={<PatternDetail />} />
           <Route path="problems" element={<ProblemList />} />

@@ -14,6 +14,7 @@ export interface DsaState {
   problems: Record<string, ProblemProgress>;
   patterns: Partial<Record<PatternId, PatternProgress>>;
   transfer: Record<string, { correct: boolean; at: string; plan?: string }>;
+  visualLessons: Record<string, true>;
   /** YYYY-MM-DD days with any learning activity */
   activity: string[];
   lastProblem: string | null;
@@ -30,6 +31,7 @@ export interface DsaState {
   setCompleted: (id: string, done: boolean) => void;
   recordDrill: (pattern: PatternId, correct: boolean) => void;
   recordTransfer: (variantId: string, pattern: PatternId, correct: boolean, plan?: string) => void;
+  finishVisualLesson: (id: string) => void;
   setPatternNote: (pattern: PatternId, note: string) => void;
   grade: (id: string, grade: RecallGrade) => void;
   setPredictMode: (v: boolean) => void;
@@ -54,6 +56,7 @@ export const useDsa = createPersistedStore<DsaState>(
       problems: {},
       patterns: {},
       transfer: {},
+      visualLessons: {},
       activity: [],
       lastProblem: null,
       predictMode: true,
@@ -100,6 +103,10 @@ export const useDsa = createPersistedStore<DsaState>(
             },
           };
         }),
+      finishVisualLesson: (id) => set((s) => s.visualLessons[id] ? s : ({
+        visualLessons: { ...s.visualLessons, [id]: true },
+        activity: withActivity(s.activity),
+      })),
       setPatternNote: (pattern, note) =>
         set((s) => ({ patterns: { ...s.patterns, [pattern]: { ...(s.patterns[pattern] ?? {}), note } } })),
       grade: (id, g) => upd(id, (x) => ({ ...x, card: review(x.card ?? newCard(), g) })),
@@ -113,6 +120,7 @@ export const useDsa = createPersistedStore<DsaState>(
       problems: s.problems,
       patterns: s.patterns,
       transfer: s.transfer,
+      visualLessons: s.visualLessons,
       activity: s.activity,
       lastProblem: s.lastProblem,
       predictMode: s.predictMode,

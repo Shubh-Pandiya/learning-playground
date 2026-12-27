@@ -1,5 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
-import { BookOpen, Boxes, Database, ListTree, Network, Waypoints, Workflow } from 'lucide-react';
+import { BookOpen, Boxes, Database, ListTree, Network, Play, Waypoints, Workflow } from 'lucide-react';
 import type { ModuleId, ProgressNamespace } from '@/shared/progress';
 
 export interface ModuleDef {
@@ -15,6 +15,7 @@ export interface ModuleDef {
   /** Default unit when the module hasn't reported yet. */
   unit: string;
   highlights: string[];
+  menuPages?: { path: string; title: string; icon: ReactNode }[];
   Component: LazyExoticComponent<ComponentType>;
 }
 
@@ -47,6 +48,7 @@ export const tracks: TrackDef[] = [
         icon: <ListTree size={20} />,
         unit: 'problems',
         highlights: ['loop traces', 'pattern drills', 'backend use-cases'],
+        menuPages: [{ path: '/dsa/visual-lab', title: 'Visual Lab', icon: <Play size={16} /> }],
         Component: lazy(() => import('@/modules/dsa')),
       },
     ],

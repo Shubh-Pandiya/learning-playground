@@ -4,10 +4,18 @@ A local, one-stop mastery hub of interactive, drag-and-drop playgrounds, organis
 
 | track | modules | route |
 | --- | --- | --- |
-| 01 · Algorithms | DSA Patterns (NeetCode) | `/dsa` |
+| 01 · Algorithms | DSA Patterns (NeetCode) and Visual Lab | `/dsa`, `/dsa/visual-lab` |
 | 02 · Systems | Backend Engineering Mastery, System Design (incl. component internals), Kafka, Database Design & Scaling (SDE + DE) | `/backend`, `/system-design`, `/kafka`, `/databases` |
 | 03 · Data Engineering | Advanced SQL (real Postgres in the browser), Data Modelling | `/sql`, `/data-modeling` |
 | 04 · Famous Books | Designing Data-Intensive Applications (Kleppmann) | `/ddia` |
+
+### DSA Visual Lab
+
+Open **DSA → Visual Lab** to step through core data structures and algorithms.
+Each lesson includes editable examples, diagrams, step narration, complexity, and
+links to related patterns and problems. Use **Predict before stepping** to guess
+the next action before revealing it. Finishing a trace saves lesson completion,
+not your input, with the rest of your DSA progress.
 
 ### Designing Data-Intensive Applications
 

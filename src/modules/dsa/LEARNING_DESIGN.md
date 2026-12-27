@@ -2,6 +2,14 @@
 
 The goal is not to memorise 150 solutions. It is to recognise and adapt about 27 **patterns** under interview pressure, including on problems you have never seen. Each mechanic below rests on a learning-science finding. The in-app page `/dsa/method` (data in `data/learning.ts`) shows the same material to the learner.
 
+## Visual Lab
+
+`/dsa/visual-lab` lets learners explore the core ideas before attempting a problem.
+The simulations in `lab/` are pure functions that return diagram snapshots and
+plain-language narration. Each supports its own bounded inputs and links back to
+practice. Lesson completion lives in `lp:dsa:progress`; simulation inputs are not
+persisted. Run `node --test src/modules/dsa/lab/*.test.ts` to check the models.
+
 ## The per-problem loop
 
 `pages/Playground.tsx` runs every problem through five steps, then a self-marked completion:

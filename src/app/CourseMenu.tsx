@@ -6,15 +6,24 @@ import { allModules, tracks, type ModuleDef, type TrackDef } from './modules';
 
 type OpenMenu = TrackDef['id'] | 'mobile' | null;
 
-function CourseLink({ course, active, onNavigate }: { course: ModuleDef; active: boolean; onNavigate: () => void }) {
-  return <NavLink to={course.path} onClick={onNavigate} className={({ isActive }) => cn(
+function CourseLink({ course, exact, onNavigate }: { course: Pick<ModuleDef, 'path' | 'title' | 'icon'>; exact?: boolean; onNavigate: () => void }) {
+  return <NavLink to={course.path} end={exact} onClick={onNavigate} className={({ isActive }) => cn(
     'flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-sm transition-colors',
     isActive ? 'border-accent/30 bg-accent/10 text-accent' : 'border-transparent text-ink hover:border-line hover:bg-surface',
-  )}>
+  )}>{({ isActive }) => <>
     <span aria-hidden className="shrink-0 opacity-70">{course.icon}</span>
     <span className="min-w-0 flex-1 leading-snug">{course.title}</span>
-    {active && <Check size={16} className="shrink-0" aria-label="Current course" />}
-  </NavLink>;
+    {isActive && <Check size={16} className="shrink-0" aria-hidden />}
+  </>}</NavLink>;
+}
+
+function CourseLinks({ track, pathname, onNavigate }: { track: TrackDef; pathname: string; onNavigate: () => void }) {
+  return track.modules.map((course) => <li key={course.id}>
+    <CourseLink course={course} exact={course.menuPages?.some((page) => pathname.replace(/\/$/, '') === page.path)} onNavigate={onNavigate} />
+    {course.menuPages?.length ? <ul className="ml-5 space-y-1 border-l border-line pl-2">
+      {course.menuPages.map((page) => <li key={page.path}><CourseLink course={page} onNavigate={onNavigate} /></li>)}
+    </ul> : null}
+  </li>);
 }
 
 /** Category dropdowns on wide screens; a hamburger with collapsible categories below `lg`. */
@@ -77,9 +86,7 @@ export function CourseMenu() {
           {isOpen && <div id={`course-menu-${track.id}`} role="region" aria-label={`${track.title} courses`}
             className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-paper p-2 shadow-lift">
             <p className="eyebrow px-3 pb-1 pt-2">{track.title}</p>
-            <ul className="space-y-1">{track.modules.map((course) => <li key={course.id}>
-              <CourseLink course={course} active={active?.id === course.id} onNavigate={close} />
-            </li>)}</ul>
+            <ul className="space-y-1"><CourseLinks track={track} pathname={pathname} onNavigate={close} /></ul>
           </div>}
         </div>;
       })}
@@ -115,9 +122,9 @@ export function CourseMenu() {
                   <ChevronDown size={14} aria-hidden className={cn('transition-transform motion-reduce:transition-none', isExpanded && 'rotate-180')} /></span>
               </button>
             </h2>
-            {isExpanded && <ul id={`course-group-${track.id}`} className="space-y-1 pb-2">{track.modules.map((course) => <li key={course.id}>
-              <CourseLink course={course} active={active?.id === course.id} onNavigate={close} />
-            </li>)}</ul>}
+            {isExpanded && <ul id={`course-group-${track.id}`} className="space-y-1 pb-2">
+              <CourseLinks track={track} pathname={pathname} onNavigate={close} />
+            </ul>}
           </section>;
         })}
       </nav>}
