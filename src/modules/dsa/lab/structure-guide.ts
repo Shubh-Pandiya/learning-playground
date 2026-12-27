@@ -1,0 +1,228 @@
+import type { LabStudy } from './model.ts';
+
+type Guide = Omit<LabStudy, 'methods' | 'cases'>;
+
+function guide(
+  theory: string[], storage: string, scenario: string, choose: string,
+  question: string, options: string[], answer: number, why: string,
+): Guide {
+  return { theory, storage, scenario, choose, check: { question, options, answer, why } };
+}
+
+export const linearOrder = [
+  'arrays', 'dynamic-array', 'strings', 'linked-list', 'doubly-linked-list', 'circular-linked-list',
+  'stack', 'queue', 'queue-deque', 'circular-queue', 'matrix',
+];
+
+export const nonLinearOrder = [
+  'hash-map', 'hash-set', 'binary-tree', 'bst', 'avl', 'red-black-tree', 'heap', 'trie',
+  'segment-tree', 'fenwick-tree', 'graph', 'union-find', 'lru',
+];
+
+export const guides: Record<string, Guide> = {
+  arrays: guide(
+    ['An index is a position, not the value at that position. With fixed-width slots, the address is base + index × slot size.',
+      'Moving a value in the middle leaves a gap or needs a gap. The values after it must shift unless you are allowed to change their order.'],
+    'One contiguous block, with fixed capacity. The trace shows a packed prefix; inserting into it needs a free slot.',
+    'A connection pool keeps a fixed array of worker slots. Given a worker ID, it can read or replace the slot directly.',
+    'Use a fixed array for direct access and a known capacity. Use a resizable array if you rarely know the final size.',
+    'If you delete the first value and must preserve order, what happens?', ['The whole suffix shifts left', 'Only the last value shifts', 'Nothing shifts'], 0,
+    'Every later value moves left to close the gap. Reading index 0 by itself does not move anything.'),
+  'dynamic-array': guide(
+    ['Size counts live elements. Capacity counts available slots. Do not confuse being empty with having no allocated storage.',
+      'With geometric growth, expensive copies are separated by many cheap appends. Amortized cost averages across a sequence, not over random inputs.'],
+    'A contiguous backing block and a size counter. On growth the old and new blocks can exist together temporarily.',
+    'An API builds a response from a stream of matches without knowing how many rows it will receive.',
+    'Use for random reads and frequent appends. Use a deque for frequent front removals.',
+    'What does appending to a full backing block require?', ['Only changing size', 'Allocating a larger block and copying', 'Reversing the old block'], 1,
+    'There is no free slot. Growing the backing block copies the live values, then writes the new one.'),
+  strings: guide(
+    ['An immutable string cannot overwrite a character in place. Combining slices or editing a character creates a new value.',
+      'Bytes, code units, code points, and user-perceived characters can have different counts. This lab looks at Unicode code points, not grapheme clusters.'],
+    'Encoded text occupies storage proportional to its encoded length. This trace materializes code points so you can see their boundaries.',
+    'A notification service masks part of a display name; it must avoid splitting a surrogate pair or assuming an emoji always has length one.',
+    'Use strings for text. Build many small edits in a buffer or builder instead of repeatedly copying full strings.',
+    'Is a single visible emoji guaranteed to be one Unicode code point?', ['Yes, always', 'Yes, once you use UTF-8', 'No; it may be a sequence'], 2,
+    'Some flags, skin tones, and joined emoji are made from several code points.'),
+  'linked-list': guide(
+    ['A node stores a value and the next node’s address. To see the item at index k, follow k links from the head.',
+      'Removing a middle node changes its predecessor’s next link. Keeping the predecessor saves another walk.'],
+    'Nodes can live apart in memory; the head reference is the entry point. Each value needs one next link.',
+    'A free list in a small allocator chains reusable blocks; allocation can take the head and return can prepend a block.',
+    'Use when your operations mostly start from a known head or predecessor. Use an array for indexed reads and compact storage.',
+    'You already hold a reference to the predecessor. What do you change to delete the next node?', ['The predecessor’s next link', 'Every node’s index', 'The target’s value alone'], 0,
+    'Set predecessor.next to the target’s next node; the rest of the chain is unchanged.'),
+  'doubly-linked-list': guide(
+    ['Every node links both ways. After a splice, if A.next is B then B.prev must be A.',
+      'Known-node removal does not need a walk to find the predecessor. Searching for a value still does.'],
+    'Nodes hold prev and next references, usually with head and tail references or sentinels.',
+    'An LRU cache stores a pointer in a hash map so a recent entry can move to the front without scanning.',
+    'Use when you have stable node handles and move or remove nodes frequently. A singly linked list uses one less link per node.',
+    'Does a prev pointer make searching for an arbitrary value constant time?', ['Yes for any value', 'No, it only helps when you already have a node handle', 'Only if there are duplicates'], 1,
+    'Both links show which neighbors to visit. Neither tells you where an arbitrary key is.'),
+  'circular-linked-list': guide(
+    ['The tail points back to the head rather than to null. After one complete lap, stop at the starting node.',
+      'An empty list has no head. A one-node circular list points to itself.'],
+    'Separate nodes in a ring; a tail handle can identify the head through tail.next.',
+    'A scheduler can walk round-robin over tasks and wrap from the last task back to the first.',
+    'Use for cycling through live nodes. A ring buffer gives better locality when a fixed capacity is acceptable.',
+    'What ends a single traversal when there is no null link?', ['The smallest value', 'The first null slot', 'Returning to the starting node'], 2,
+    'Traversal uses node identity or a known count, not the value, because values can repeat.'),
+  stack: guide(
+    ['Last in, first out (LIFO): push adds to the top, pop removes the top, and peek only reads it.',
+      'Underflow means trying to pop or peek when the stack is empty. It never exposes the next free slot as a value.'],
+    'Often a contiguous array with a size/top index, or a chain whose head is the top.',
+    'A request parser tracks nested delimiters; the most recent unmatched opener is the first one it can close.',
+    'Use for undo, nested work, or returning to a previous state. Use a FIFO queue to process oldest work first.',
+    'Push A, then B. Which value does the first pop return?', ['B', 'A', 'Neither'], 0,
+    'The last pushed value is at the top. A stays until the next pop.'),
+  queue: guide(
+    ['First in, first out (FIFO): add at the rear, remove at the front. Peek reads the next item without serving it.',
+      'Avoid shifting a packed array on every removal. Keep head and tail links or use a ring buffer.'],
+    'Head and tail identify the ends of a linked queue. A ring buffer instead keeps indices in one backing block.',
+    'A worker drains waiting jobs in arrival order when all jobs have the same priority.',
+    'Use a queue for FIFO service. Use a heap when urgency matters more than arrival order.',
+    'If A enters before B, which does dequeue return first?', ['B', 'A', 'The item with the larger ID'], 1,
+    'FIFO service removes the oldest enqueued item first.'),
+  'queue-deque': guide(
+    ['A deque (double-ended queue) can add and remove on both ends. A plain queue only adds at the rear and removes at the front.',
+      'Both end pointers can move without rebuilding the order; a resizable ring only copies when capacity changes.'],
+    'Common implementations are a doubly linked chain or a circular array with head, length, and capacity.',
+    'A bounded log buffer appends new entries at the rear and evicts stale entries from the front.',
+    'Use for a sliding history or when callers need both ends. Use a queue to make FIFO a rule of the API.',
+    'Which operation is available on a deque but not required on a FIFO queue?', ['Remove front', 'Add back', 'Add front'], 2,
+    'A deque allows edits at both ends, while a FIFO queue exposes fewer operations.'),
+  'circular-queue': guide(
+    ['After advancing past the last physical slot, an index wraps to 0. Physical order can differ from logical FIFO order.',
+      'This design tracks length separately, so equal head and tail indices are not ambiguous. Full and empty are different states.'],
+    'Fixed backing array with indices and a count; capacity bounds memory even when positions repeatedly wrap.',
+    'A telemetry producer writes into a bounded buffer. When full, the application must choose to block, drop, or overwrite; this demo rejects.',
+    'Use when memory must be bounded. Use a growing queue when the caller cannot discard or backpressure work.',
+    'A buffer has 4 slots; the next write index is 3. Where does the write index move after a successful enqueue?', ['0', '4', '2'], 0,
+    'The index wraps using (index + 1) modulo capacity.'),
+  matrix: guide(
+    ['A matrix location needs a row and column. A dense rectangular matrix can be flattened using row × columnCount + column.',
+      'Transposing exchanges the two coordinates; a rectangular 2 × 3 result becomes 3 × 2.'],
+    'One dense flat block or an array of rows. Here the shape is explicit and every position has a value.',
+    'A request-volume heatmap uses service IDs as rows and time buckets as columns.',
+    'Use a dense matrix when most cells exist. Use a sparse map or sparse matrix when most cells are empty.',
+    'Where does a value at (row 1, column 2) move on transpose?', ['(1, 2)', '(2, 1)', '(2, 2)'], 1,
+    'Transpose swaps row and column, not the values themselves.'),
+  'hash-map': guide(
+    ['A hash maps a key to a bucket; equality confirms the key. Two different keys can share a bucket, so equal hashes are not proof of equal keys.',
+      'This demo chains collisions. Production tables may use probing or other layouts. Keeping the load factor bounded usually involves resizing.'],
+    'An array of buckets is only the storage. Lookup is by key, not by position; keys have no required sorted order.',
+    'An API gateway stores the current request count for each customer ID.',
+    'Use for fast exact lookups without order. Use a balanced search tree for ordered iteration or range queries.',
+    'Two unequal keys hash to the same bucket. Should putting the second replace the first?', ['Always', 'Only if the bucket is non-empty', 'No; compare keys inside the bucket'], 2,
+    'The bucket locates candidates. Only an equal key replaces an existing value.'),
+  'hash-set': guide(
+    ['A set stores membership, not a separate value for each key. Adding an existing key leaves membership unchanged.',
+      'With chaining, members with the same bucket index can coexist. A poor hash can put many keys on the same chain.'],
+    'Bucket slots point at keys or chains. It has hash-table layout but no user-facing index or sort order.',
+    'An ingestion worker records event IDs it already processed to suppress duplicate deliveries.',
+    'Use for exact membership and deduplication. Use a bitmap when the key universe is small and dense.',
+    'What happens when the same key is added twice?', ['It still appears once', 'It appears twice', 'Both copies are deleted'], 0,
+    'Membership is a yes/no fact. A second add is not a second element.'),
+  'binary-tree': guide(
+    ['At most two children per node does not mean values are ordered. Searching by value may need to visit every node.',
+      'Breadth-first uses a queue to visit by depth. In-order DFS uses a stack of pending calls and visits left subtree, node, then right subtree.'],
+    'Each node has two child references or empty links. The lab’s level-order slots are input notation, not a requirement of pointer-based storage.',
+    'A rules engine can represent a nested decision as a binary tree; a specialized evaluator follows the chosen branch.',
+    'Use for hierarchy or expressions. Add the search-tree invariant when you need predictable ordered lookup.',
+    'Does in-order traversal always return sorted values?', ['Yes, for every binary tree', 'Only if the tree has the search-tree ordering rule', 'Only if the tree is full'], 1,
+    'In-order describes a visit sequence; the BST rule is what makes that sequence sorted.'),
+  bst: guide(
+    ['In this unique-key BST, everything left is smaller than the node and everything right is larger.',
+      'When deleting a node with two children, its in-order successor can replace it. If sorted keys are inserted with no balancing, the tree can become a chain.'],
+    'One node per key and two child links. No balance metadata or balancing invariant is assumed here.',
+    'An ordered in-memory registry supports sorted iteration and looking up the next key after a cursor.',
+    'Use a self-balancing tree if path length must stay logarithmic. If you need no order, hash lookup is usually simpler.',
+    'What can happen if you insert 1, 2, 3, 4 into an unbalanced BST?', ['A perfect tree always forms', 'The last two keys are ignored', 'All new nodes go down the right side'], 2,
+    'Each successive key is larger than the entire tree. Without rotations, height can grow to the number of keys.'),
+  avl: guide(
+    ['Each node checks left height minus right height. An absolute difference above one means the AVL rule is broken.',
+      'A rotation changes links while preserving sorted order. An inner bend can require two rotations rather than one.'],
+    'Search-tree nodes keep child links plus height metadata. Balance is a property of every node, not just the root.',
+    'A service needs an in-memory sorted index with predictable lookup latency despite receiving keys in increasing order.',
+    'Choose AVL for tightly bounded height. Red-black trees use a different balance rule; a hash table is an option without ordered reads.',
+    'What property must a rotation preserve?', ['The sorted in-order sequence', 'The exact root node', 'The depth of every leaf'], 0,
+    'Rotations rearrange local links but do not change the keys’ in-order sequence.'),
+  'red-black-tree': guide(
+    ['A red-black tree does not let a red node have a red child. All paths from a node to empty leaves have the same number of black nodes.',
+      'Recoloring fixes some insertions without changing shape; other insertions need rotations. The balance rule bounds height even though paths need not have equal length.'],
+    'BST nodes store child links and one color. Empty leaves count as black for the invariant.',
+    'Java’s TreeMap provides navigation such as lower and higher keys and guaranteed logarithmic basic lookups.',
+    'Use an ordered map when adjacent keys or ranges matter. For exact lookup without order, prefer the simpler hash-table interface.',
+    'A new red node whose parent is black creates which violation?', ['Always a red-red violation', 'No red-red violation at its parent', 'It duplicates every black node'], 1,
+    'A red-red conflict requires both a red child and a red parent. A new red node also does not add to the black count.'),
+  heap: guide(
+    ['In a min-heap the parent is no larger than either child. Siblings are not necessarily sorted.',
+      'A complete binary tree fits in an array without child pointers. Insert swims up, extract-min replaces the root with the final item and sinks it.'],
+    'A contiguous array represents complete tree levels. Child indices are 2i + 1 and 2i + 2.',
+    'A job runner picks the earliest deadline next, while new jobs may arrive out of order.',
+    'Use for repeated min/max retrieval. Use an ordered tree when you also need ordered ranges or fast search for arbitrary keys.',
+    'Does a min-heap expose the smallest item without scanning?', ['No, both subtrees must be searched', 'Only if the input was sorted', 'Yes, it is at the root'], 2,
+    'The parent rule applies along every path, so nothing below the root is smaller.'),
+  trie: guide(
+    ['A path from the root spells a prefix. A terminal marker tells you whether the prefix is also a complete stored word.',
+      'Delete removes unused branches only; a node shared by another word must remain. Child maps allow sparse branching.'],
+    'Each node stores child links keyed by symbols and a terminal marker. Shared prefixes reuse nodes.',
+    'An autocomplete service lands on a prefix and enumerates suggestions below that node.',
+    'Use for prefix lookup. Use a hash set for exact membership when prefix queries do not matter.',
+    'If only `card` was added, is `car` stored as a complete word?', ['No; the path exists but has no terminal marker', 'Yes, every prefix is a stored word', 'Yes, because d can be skipped'], 0,
+    'The path for car exists, but exact search must also check its terminal marker.'),
+  'segment-tree': guide(
+    ['Each node covers an interval. A range query takes a whole node’s aggregate when its interval fits, or skips branches that do not overlap.',
+      'Changing one leaf changes only the ancestors containing that position. This model uses sums; min or max can also work.'],
+    'O(n) interval aggregates, stored as linked nodes or indexed slots representing a binary tree.',
+    'A monitoring dashboard updates individual buckets and still needs fast sums or maxima for arbitrary time windows.',
+    'For static sums a prefix array is simpler. For mutable sums a Fenwick tree is smaller; a segment tree supports more kinds of aggregates.',
+    'An update changes one leaf. Which other cached sums become stale?', ['All sums', 'Only its ancestors', 'Only adjacent leaves'], 1,
+    'Only ancestors include the updated position in their ranges.'),
+  'fenwick-tree': guide(
+    ['Index i in the one-based tree covers a block of length equal to its lowest set bit. Prefix queries subtract this bit; updates add it.',
+      'An inclusive range sum is the prefix through the right end minus the prefix before the left end.'],
+    'A compact array representing overlapping summary blocks; relationships follow index arithmetic instead of physical links.',
+    'An analytics service keeps mutable per-hour counts and answers aggregate totals without scanning every hour.',
+    'Use for compact mutable prefix sums. Use a segment tree for richer aggregates such as interval minimum with arbitrary point updates.',
+    'How do you compute the sum from l through r?', ['Only read the cell at r', 'Add the two prefixes', 'Prefix(r) minus prefix(l − 1)'], 2,
+    'The subtraction cancels exactly the values before l.'),
+  graph: guide(
+    ['Vertices can have any number of neighbors. An edge can be directed or undirected, and cycles or isolated vertices are allowed.',
+      'An adjacency list stores neighbors per vertex. A matrix uses one slot per possible vertex pair, even if most pairs do not have an edge.'],
+    'Per-vertex neighbor lists store O(V + E) entries. The drawing and list show the same edges in different forms.',
+    'A service dependency graph maps callers to dependencies; it helps identify affected downstream services during an outage.',
+    'Use an adjacency list for sparse graphs. A matrix is worth considering when the graph is dense or direct edge checks dominate.',
+    'Do you lose an isolated vertex if its adjacency list is empty?', ['No; it is a vertex with zero neighbors', 'Yes, every vertex must have an edge', 'Only in a directed graph'], 0,
+    'The vertex still has its own record even with no incident edges.'),
+  'union-find': guide(
+    ['Every item belongs to exactly one group. The root of its parent tree is that group’s representative.',
+      'Union by size attaches the smaller root to the larger. Path compression points visited nodes closer to the root. Standard union–find does not split groups.'],
+    'Parent and size arrays encode a forest. The displayed parent links are not the original graph edges.',
+    'When services join a network, a monitor answers whether two endpoints already belong to the same connected group.',
+    'Use for many connectivity queries as edges are added. Use graph traversal when you need the actual route or need to handle arbitrary deletions.',
+    'What can a regular union–find answer without keeping original edges?', ['The shortest route', 'Whether two items currently share a group', 'Which original edge to remove to split a group'], 1,
+    'It stores group membership via roots, not paths through the original network.'),
+  lru: guide(
+    ['Reads and updates refresh recency. When full, inserting a new key evicts the least recently used entry.',
+      'A hash map plus a doubly linked list avoids scanning for either the key or the eviction victim. A cache miss is not a read of zero.'],
+    'A hybrid: the map finds nodes in constant expected time; a linked order chooses the eviction victim.',
+    'A gateway caches resolved profile rows; recently used profiles stay closer to the front of the eviction order.',
+    'Use when recent access predicts reuse. Consider TTL for expiry requirements or LFU if frequent items should survive long gaps.',
+    'At capacity, which key should a new insertion evict?', ['The oldest insertion, even if just read', 'The key with the smallest value', 'The key whose last use was longest ago'], 2,
+    'LRU tracks the last use, not just insertion order or numeric value.'),
+};
+
+export const structureReferences = [
+  { title: 'Open Data Structures — Pat Morin', detail: 'Textbook: arrays, lists, hash tables, trees, heaps, and graphs.', href: 'https://opendatastructures.org/ods-java/' },
+  { title: 'Princeton Algorithms — Sedgewick and Wayne', detail: 'Reference tables for priority queues, symbol tables, and graph operations.', href: 'https://algs4.cs.princeton.edu/cheatsheet/' },
+  { title: 'MIT OpenCourseWare 6.006', detail: 'Video lectures: sequence structures, hashing, heaps, trees, and graph traversal.', href: 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/resources/lecture-videos/' },
+  { title: 'VisuAlgo — National University of Singapore', detail: 'Independent animations for comparing alternative implementations.', href: 'https://visualgo.net/en' },
+  { title: 'Oracle Java API — ArrayList', detail: 'What a real library guarantees about indexed access, appends, and capacity.', href: 'https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/ArrayList.html' },
+  { title: 'Oracle Java API — TreeMap', detail: 'A real red-black tree with ordered lookup and navigation.', href: 'https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/util/TreeMap.html' },
+  { title: 'MIT OpenCourseWare — AVL trees', detail: 'A video walkthrough of height balance and rotations.', href: 'https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2020/resources/lecture-7-binary-trees-part-2-avl/' },
+  { title: 'CP-Algorithms — Fenwick Tree', detail: 'Index blocks and prefix sums.', href: 'https://cp-algorithms.com/data_structures/fenwick.html' },
+  { title: 'CP-Algorithms — Segment Tree', detail: 'Range queries and interval aggregates.', href: 'https://cp-algorithms.com/data_structures/segment_tree.html' },
+  { title: 'CP-Algorithms — Disjoint Set Union', detail: 'Union by size and path compression.', href: 'https://cp-algorithms.com/data_structures/disjoint_set_union.html' },
+];

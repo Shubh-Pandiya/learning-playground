@@ -6,6 +6,36 @@ export interface LabStep {
   prediction?: Prediction;
 }
 
+export type Growth = 'constant' | 'log' | 'linear' | 'nlogn' | 'quadratic' | 'inverseAckermann';
+
+export interface LabMethod {
+  name: string;
+  time: string;
+  space: string;
+  growth: Growth;
+  operation?: string;
+  input?: string;
+}
+
+export interface LabCase {
+  label: string;
+  input: string;
+  operation?: string;
+  note: string;
+}
+
+export interface LabStudy {
+  theory: string[];
+  methods: LabMethod[];
+  cases: LabCase[];
+  scenario: string;
+  choose: string;
+  storage: string;
+  check: Prediction;
+}
+
+export type LabPractice = Record<string, Pick<LabStudy, 'methods' | 'cases'>>;
+
 export interface LabLesson {
   id: string;
   title: string;
@@ -17,6 +47,7 @@ export interface LabLesson {
   example: string;
   inputLabel: string;
   operations?: readonly string[];
+  study?: LabStudy;
   run: (input: string, operation: string) => LabStep[];
 }
 

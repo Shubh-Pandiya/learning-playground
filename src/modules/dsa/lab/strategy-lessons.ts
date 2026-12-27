@@ -1,5 +1,5 @@
 import type { DecisionViz, Tone, TreeViz } from '../engine/types';
-import { array, grid, integers, LabInputError, mapping, partsAt, queue, step, type LabLesson, type LabStep } from './model.ts';
+import { array, grid, integers, LabInputError, mapping, partsAt, queue, step, type LabLesson, type LabPractice, type LabStep } from './model.ts';
 
 function recursion(input: string): LabStep[] {
   const [n] = integers(input, 1, 1, 0, 8);
@@ -189,11 +189,16 @@ function lru(input: string): LabStep[] {
   );
   const frames = [show('The cache starts empty. The left end of the order is the first to go when space runs out.')];
   for (const command of commands) {
-    const match = /^(get|put)\s+([A-Za-z][A-Za-z0-9]{0,5})(?:\s*=\s*(-?\d{1,2}))?$/i.exec(command);
-    if (!match) throw new LabInputError('Use commands like "put A=3" or "get A", separated by commas.');
+    const match = /^(get|put|delete)\s+([A-Za-z][A-Za-z0-9]{0,5})(?:\s*=\s*(-?\d{1,2}))?$/i.exec(command);
+    if (!match) throw new LabInputError('Use commands like "put A=3", "get A", or "delete A", separated by commas.');
     const [, action, key, value] = match;
     if ((action.toLowerCase() === 'put') !== (value !== undefined)) {
-      throw new LabInputError('Give "put" a value, as in "put A=3". For "get", provide just the key.');
+      throw new LabInputError('Give "put" a value, as in "put A=3". For "get" or "delete", provide just the key.');
+    }
+    if (action.toLowerCase() === 'delete') {
+      const removed = cache.delete(key);
+      frames.push(show(removed ? `Remove ${key}. The other keys keep their order.` : `${key} is not cached. Nothing to remove.`));
+      continue;
     }
     const previous = cache.get(key);
     if (value === undefined && previous === undefined) {
@@ -216,9 +221,13 @@ function lru(input: string): LabStep[] {
   return frames;
 }
 
+const treeModes = ['Level order (BFS)', 'In-order (DFS)', 'Search by value', 'Update slot', 'Insert at slot', 'Delete leaf'] as const;
+
 function binaryTree(input: string, operation: string): LabStep[] {
-  const labels = input.split(',').map((part) => part.trim());
-  if (labels.length > 15 || labels[0] === '-') throw new LabInputError('Use up to 15 level-order slots with a number at the root.');
+  const [slots, args, ...extra] = input.split(';').map((part) => part.trim());
+  if (extra.length) throw new LabInputError('Separate slots and any operation arguments with a single semicolon.');
+  const labels = slots.split(',').map((part) => part.trim());
+  if (labels.length > 15) throw new LabInputError('Use up to 15 level-order slots.');
   const nodes = labels.flatMap((label, i) => {
     if (label === '-') return [];
     const [value] = integers(label, 1, 1);
@@ -226,6 +235,57 @@ function binaryTree(input: string, operation: string): LabStep[] {
     const children = [2 * i + 1, 2 * i + 2].map((child) => labels[child] && labels[child] !== '-' ? String(child) : null);
     return [{ id: String(i), label: String(value), children }];
   });
+  const isTraversal = operation === treeModes[0] || operation === treeModes[1];
+  if (!isTraversal) {
+    const snapshot = (note: string, id?: string) => step(note, {
+    kind: 'tree', name: 'Binary tree', binary: true, root: nodes.some((node) => node.id === '0') ? '0' : null,
+    nodes: nodes.map((node) => ({ ...node, children: [...node.children] })),
+    badges: Object.fromEntries(nodes.map((node) => [node.id, `#${node.id}`])),
+    pointers: id === undefined ? {} : { here: id }, tones: id === undefined ? {} : { [id]: 'active' },
+    });
+    const frames = [snapshot('Each numbered slot identifies a position in the tree, not the value at that position.')];
+    if (operation === treeModes[2]) {
+    const [value] = integers(args ?? '', 1, 1);
+    for (const node of nodes) {
+      frames.push(snapshot(`Check slot ${node.id}: ${node.label}.`, node.id));
+      if (node.label === String(value)) return [...frames, snapshot(`Found ${value} at slot ${node.id}.`, node.id)];
+    }
+    return [...frames, snapshot(`No node contains ${value}.`)];
+    }
+    const needsValue = operation !== treeModes[5];
+    const [slot, value] = integers(args ?? '', needsValue ? 2 : 1, needsValue ? 2 : 1);
+    if (slot < 0 || slot > 14) throw new LabInputError('Choose a slot from 0 to 14.');
+    const id = String(slot);
+    const node = nodes.find((n) => n.id === id);
+    const parent = slot > 0 ? nodes.find((n) => n.id === String(Math.floor((slot - 1) / 2))) : undefined;
+    const side = slot % 2 === 1 ? 0 : 1;
+    if (operation === treeModes[4]) {
+    if (node) return [...frames, snapshot(`Slot ${slot} is occupied. Update it or pick an empty child slot.`, id)];
+    if (slot > 0 && !parent) return [...frames, snapshot(`Slot ${slot} has no parent. Attach a parent before adding this child.`)];
+    frames.push(snapshot(parent ? `Follow the parent at slot ${parent.id} to its empty ${side === 0 ? 'left' : 'right'} link.` : 'The root link is empty.', parent?.id));
+    if (parent) parent.children[side] = id;
+    nodes.push({ id, label: String(value), children: [null, null] });
+    frames.push(snapshot(`Attach ${value} at slot ${slot}.`, id));
+    } else if (!node) {
+    frames.push(snapshot(`Slot ${slot} is empty. Nothing changes.`));
+    } else if (operation === treeModes[3]) {
+    frames.push(snapshot(`Read the old value ${node.label} at slot ${slot}.`, id));
+    node.label = String(value);
+    frames.push(snapshot(`Store ${value} without changing the tree's links.`, id));
+    } else if (node.children.some((child) => child !== null)) {
+    frames.push(snapshot('This node still has children. Delete leaf does not silently remove a subtree.', id));
+    } else {
+    frames.push(snapshot(`Slot ${slot} is a leaf. Its parent's link can be cleared.`, id));
+    if (parent) parent.children[side] = null;
+    nodes.splice(nodes.indexOf(node), 1);
+    frames.push(snapshot(`Remove the leaf at slot ${slot}.`, parent?.id));
+    }
+    return frames;
+  }
+  if (!nodes.length) return [
+    step('The root reference is empty.', queue('No pending nodes', [])),
+    step('There are no nodes to visit.', array('Visit order', [])),
+  ];
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const order: string[] = [];
   const seen: Record<string, Tone> = {};
@@ -313,10 +373,40 @@ export const strategyStructures: LabLesson[] = [
     detail: 'Each node has at most two children. Unlike in a binary search tree, values do not have to be sorted, and traversals do not compare them.',
     cost: 'O(n) traversal time. Level order stores O(n) pending nodes in the worst case. In-order uses O(height) stack space. Both output n visits.',
     pattern: 'tree-bfs', problemId: 'binary-tree-level-order-traversal', example: '4, 7, 2, 5, -, 9, 1',
-    inputLabel: 'Comma-separated level-order slots; use - for a missing node',
-    operations: ['Level order (BFS)', 'In-order (DFS)'], run: binaryTree },
+    inputLabel: 'Level-order slots (- for missing); then optional arguments: search value, slot,new value, or leaf slot',
+    operations: treeModes, run: binaryTree },
   { id: 'lru', title: 'LRU cache', analogy: 'Keep the tools you use most recently at the front of the drawer.',
     detail: 'An LRU cache drops the least recently used entry when it runs out of room. An ordered map models the classic combination of a hash map and a doubly linked list.',
     cost: 'O(1) average time per get or put · O(capacity) space', pattern: 'design', problemId: 'lru-cache',
-    example: '2; put A=3, put B=8, get A, put C=5, get B', inputLabel: 'Capacity; comma-separated get / put commands', run: lru },
+    example: '2; put A=3, put B=8, get A, put C=5, get B', inputLabel: 'Capacity; comma-separated get / put / delete commands', run: lru },
 ];
+
+export const strategyPractice: LabPractice = {
+  'binary-tree': {
+    methods: [
+      { name: 'Level order', time: 'O(n)', space: 'O(width) queue', growth: 'linear', operation: treeModes[0] },
+      { name: 'In-order', time: 'O(n)', space: 'O(height) call stack', growth: 'linear', operation: treeModes[1] },
+      { name: 'Search by value', time: 'O(1) best; O(n) worst', space: 'O(width) for a linked BFS', growth: 'linear', operation: treeModes[2], input: '4,7,2,5,-,9,1; 9' },
+      { name: 'Update known node', time: 'O(1) with a node handle; locating a slot adds O(height) pointer steps', space: 'O(1)', growth: 'constant', operation: treeModes[3], input: '4,7,2,5,-,9,1; 1,12' },
+      { name: 'Attach child', time: 'O(1) with parent known; O(height) to follow a slot path', space: 'O(1) plus the new node', growth: 'constant', operation: treeModes[4], input: '4,7,2,5,-,9,1; 4,8' },
+      { name: 'Delete leaf', time: 'O(1) with parent known; O(height) to follow a slot path', space: 'O(1)', growth: 'constant', operation: treeModes[5], input: '4,7,2,5,-,9,1; 6' },
+    ],
+    cases: [
+      { label: 'Empty tree', input: '-', operation: treeModes[0], note: 'Start BFS with no root.' },
+      { label: 'Remove the only node', input: '4; 0', operation: treeModes[5], note: 'Watch the root reference become empty.' },
+      { label: 'Occupied slot', input: '4,7,2; 1,13', operation: treeModes[4], note: 'Insertion must not overwrite a child.' },
+    ],
+  },
+  lru: {
+    methods: [
+      { name: 'Get / refresh', time: 'O(1) expected; O(n) with a worst-case hash chain', space: 'O(1)', growth: 'constant', operation: '', input: '2; put A=3, put B=8, get A' },
+      { name: 'Put / evict', time: 'O(1) expected amortized; O(n) on resize or in a worst-case hash chain', space: 'O(1) normally; O(n) temporary on rehash', growth: 'constant', operation: '', input: '2; put A=3, put B=8, put C=5' },
+      { name: 'Delete', time: 'O(1) expected; O(n) with a worst-case hash chain', space: 'O(1) without shrinking', growth: 'constant', operation: '', input: '2; put A=3, put B=8, delete A' },
+    ],
+    cases: [
+      { label: 'Read from empty', input: '2; get A', note: 'A cache miss is not a zero value.' },
+      { label: 'Full at capacity one', input: '1; put A=0, put B=8, get A', note: 'A second key replaces the only cached entry.' },
+      { label: 'Update an existing key', input: '2; put A=0, put B=8, put A=9, put C=3', note: 'Updating A refreshes its recency and does not add a duplicate.' },
+    ],
+  },
+};

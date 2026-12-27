@@ -1,15 +1,20 @@
 import type { GraphViz, Tone, TreeNodeViz, TreeViz } from '../engine/types';
-import type { LabLesson, LabStep } from './model';
+import type { LabLesson, LabPractice, LabStep } from './model';
 import { array, integers, LabInputError, mapping, partsAt, queue, step } from './model.ts';
 
 type BstNode = { key: number; left: BstNode | null; right: BstNode | null };
 
 function bstLesson(input: string, operation: string): LabStep[] {
-  const [seed, target] = partsAt(input);
+  const traversal = operation === 'In-order' || operation === 'Pre-order' || operation === 'Post-order' || operation === 'Level-order';
+  const [seed, target] = traversal && !input.includes(';') ? [input.trim(), '0'] : partsAt(input);
   const keys = seed === 'none' ? [] : integers(seed);
-  const [key] = integers(target, 1, 1);
+  const targets = target.split(/\s*->\s*/);
+  if (targets.length > (operation === 'Update key' ? 2 : 1)) throw new LabInputError('Use one target, or old -> new for Update key.');
+  const [key] = integers(targets[0], 1, 1);
+  const replacement = targets[1] === undefined ? undefined : integers(targets[1], 1, 1)[0];
   let root: BstNode | null = null;
   const frames: LabStep[] = [];
+  const visited: number[] = [];
   function record(note: string, current?: BstNode, tone: Tone = 'active') {
     const nodes: TreeNodeViz[] = [];
     function walk(node: BstNode | null) {
@@ -27,7 +32,7 @@ function bstLesson(input: string, operation: string): LabStep[] {
       kind: 'tree', name: 'Binary search tree', root: root ? String(root.key) : null, nodes,
       binary: true, pointers: { current: id }, tones: id === null ? {} : { [id]: tone }, badges: {},
     };
-    frames.push(step(note, tree));
+    frames.push(traversal ? step(note, tree, array('Visit order', visited)) : step(note, tree));
   }
   function locate(value: number, trace = false) {
     let node = root;
@@ -41,56 +46,96 @@ function bstLesson(input: string, operation: string): LabStep[] {
     }
     return { node, parent, side };
   }
-  for (const value of keys) {
-    const { node, parent, side } = locate(value);
-    if (node) continue;
+  function insert(value: number, trace = false) {
+    const { node, parent, side } = locate(value, trace);
+    if (node) {
+      if (trace) record(`${value} is already present; this BST stores each key once.`, node, 'warn');
+      return;
+    }
     const leaf: BstNode = { key: value, left: null, right: null };
     if (parent) parent[side] = leaf;
     else root = leaf;
+    if (trace) record(parent ? `Insert ${value} at the empty ${side} child of ${parent.key}.` : `Insert ${value} as the root.`, leaf, 'good');
   }
-  record(`Start with the tree built in input order. Target: ${key}.`);
-  const { node, parent, side } = locate(key, true);
-  const replace = (child: BstNode | null) => {
-    if (parent) parent[side] = child;
-    else root = child;
-  };
-  if (operation === 'Insert') {
-    if (node) record(`${key} is already present; this BST stores each key once.`, node, 'warn');
-    else {
-      const leaf = { key, left: null, right: null };
-      replace(leaf);
-      record(parent ? `Insert ${key} at the empty ${side} child of ${parent.key}.` : `Insert ${key} as the root.`, leaf, 'good');
+  for (const value of keys) insert(value);
+  if (traversal) {
+    record(`Start ${operation.toLowerCase()} traversal.${root ? '' : ' The tree is empty.'}`);
+    function visit(node: BstNode) {
+      visited.push(node.key);
+      record(`Visit ${node.key} and append it to the output.`, node, 'good');
     }
-  } else if (operation === 'Search') {
-    if (node) record(`Found ${key}: the key matches.`, node, 'good');
-    else record(`${key} is absent: the next child is empty.`, parent ?? undefined, 'warn');
-  } else if (operation === 'Delete') {
-    if (!node) record(`${key} is absent; nothing to delete.`, parent ?? undefined, 'warn');
-    else {
-      record(`Found ${key}; inspect its children before unlinking it.`, node);
-      if (!node.left || !node.right) {
-        const child = node.left ?? node.right;
-        replace(child);
-        record(child ? `Delete ${key} and promote its only child, ${child.key}.` : `Delete the leaf ${key}.`, child ?? undefined, 'good');
-      } else {
-        let successor = node.right;
-        let successorParent = node;
-        while (successor.left) {
-          record(`Look left from ${successor.key} for the smallest key in the right subtree.`, successor);
-          successorParent = successor;
-          successor = successor.left;
+    function depthFirst(node: BstNode | null) {
+      if (!node) return;
+      record(`Enter ${node.key}.`, node);
+      if (operation === 'Pre-order') visit(node);
+      depthFirst(node.left);
+      if (operation === 'In-order') visit(node);
+      depthFirst(node.right);
+      if (operation === 'Post-order') visit(node);
+    }
+    function breadthFirst(start: BstNode | null) {
+      let level = start ? [start] : [];
+      while (level.length) {
+        const next: BstNode[] = [];
+        for (const node of level) {
+          visit(node);
+          if (node.left) next.push(node.left);
+          if (node.right) next.push(node.right);
         }
-        record(`${successor.key} is the in-order successor; it has no left child.`, successor);
-        if (successorParent !== node) {
-          successorParent.left = successor.right;
-          successor.right = node.right;
-        }
-        successor.left = node.left;
-        replace(successor);
-        record(`Move ${successor.key} into ${key}’s old position, preserving both ordered subtrees.`, successor, 'good');
+        level = next;
       }
     }
-  } else throw new LabInputError('Choose Insert, Search, or Delete.');
+    if (operation === 'Level-order') breadthFirst(root);
+    else depthFirst(root);
+    record(visited.length ? `Traversal complete: ${visited.join(', ')}.` : 'Nothing to visit.');
+    return frames;
+  }
+
+  record(`Start with the tree built in input order (duplicates are ignored). Target: ${key}.`);
+  if (operation === 'Insert') insert(key, true);
+  else {
+    const { node, parent, side } = locate(key, true);
+    const replace = (child: BstNode | null) => {
+      if (parent) parent[side] = child;
+      else root = child;
+    };
+    if (operation === 'Search') {
+      if (node) record(`Found ${key}: the key matches.`, node, 'good');
+      else record(`${key} is absent: the next child is empty.`, parent ?? undefined, 'warn');
+    } else if (operation === 'Delete' || operation === 'Update key') {
+      if (!node) record(`${key} is absent; nothing to ${operation === 'Delete' ? 'delete' : 'update'}.`, parent ?? undefined, 'warn');
+      else if (operation === 'Update key' && replacement === undefined) record('Supply a replacement as old -> new, for example 8 -> 9.', node, 'warn');
+      else if (operation === 'Update key' && replacement === key) record(`${key} is unchanged; the replacement is the same key.`, node, 'warn');
+      else if (replacement !== undefined && locate(replacement, true).node) {
+        record(`${replacement} is already present; leave ${key} in place.`, node, 'warn');
+      } else {
+        if (replacement !== undefined) record(`To replace ${key} with ${replacement}, remove then insert so the ordering is preserved.`, node);
+        record(`Found ${key}; inspect its children before unlinking it.`, node);
+        if (!node.left || !node.right) {
+          const child = node.left ?? node.right;
+          replace(child);
+          record(child ? `Delete ${key} and promote its only child, ${child.key}.` : `Delete the leaf ${key}.`, child ?? undefined, 'good');
+        } else {
+          let successor = node.right;
+          let successorParent = node;
+          while (successor.left) {
+            record(`Look left from ${successor.key} for the smallest key in the right subtree.`, successor);
+            successorParent = successor;
+            successor = successor.left;
+          }
+          record(`${successor.key} is the in-order successor; it has no left child.`, successor);
+          if (successorParent !== node) {
+            successorParent.left = successor.right;
+            successor.right = node.right;
+          }
+          successor.left = node.left;
+          replace(successor);
+          record(`Move ${successor.key} into ${key}’s old position, preserving both ordered subtrees.`, successor, 'good');
+        }
+        if (replacement !== undefined) insert(replacement, true);
+      }
+    } else throw new LabInputError('Choose Insert, Search, Delete, Update key, or a traversal.');
+  }
   return frames;
 }
 
@@ -146,21 +191,38 @@ function trieLesson(input: string, operation: string): LabStep[] {
   words.forEach((word) => insert(word));
   record(`Start at the root with no letters read. Target: “${text}”.`, root);
   if (operation === 'Insert') insert(text, true);
-  else if (operation === 'Search' || operation === 'Prefix') {
+  else if (operation === 'Search' || operation === 'Prefix' || operation === 'Delete') {
     let node = root;
+    const path: TrieNode[] = [root];
     for (let i = 0; i < text.length; i++) {
       const letter = text[i];
       const child = node.children.get(letter);
       if (!child) {
-        record(`No “${letter}” edge here: “${text}” is not ${operation === 'Search' ? 'a stored word' : 'a stored prefix'}.`, node, 'bad');
+        record(`No “${letter}” edge here: “${text}” is not ${operation === 'Prefix' ? 'a stored prefix' : 'a stored word'}.`, node, 'bad');
         return frames;
       }
       node = child;
+      if (operation === 'Delete') path.push(node);
       record(`Follow “${letter}” to “${text.slice(0, i + 1)}”.`, node);
     }
     if (operation === 'Prefix') record(`“${text}” is a prefix of at least one stored word.`, node, 'good');
-    else record(node.terminal ? `Found the complete word “${text}”.` : `“${text}” is only a prefix, not a stored word.`, node, node.terminal ? 'good' : 'warn');
-  } else throw new LabInputError('Choose Insert, Search, or Prefix.');
+    else if (!node.terminal) record(`“${text}” is only a prefix, not a stored word.`, node, 'warn');
+    else if (operation === 'Search') record(`Found the complete word “${text}”.`, node, 'good');
+    else {
+      node.terminal = false;
+      record(`Unmark “${text}” as a complete word.`, node);
+      for (let i = path.length - 1; i > 0; i--) {
+        const child = path[i];
+        const parent = path[i - 1];
+        if (child.terminal || child.children.size) {
+          record(`Keep “${text.slice(0, i)}”: it still belongs to a stored word.`, child, 'good');
+          return frames;
+        }
+        parent.children.delete(child.letter);
+        record(`Prune “${text.slice(0, i)}”: no stored word uses this node now.`, parent, 'good');
+      }
+    }
+  } else throw new LabInputError('Choose Insert, Search, Prefix, or Delete.');
   return frames;
 }
 
@@ -222,20 +284,94 @@ function graphView(graph: Graph, { tones = {}, badges = {}, edgeTones }: GraphSt
 
 function graphStructure(input: string, operation: string): LabStep[] {
   if (operation !== 'Directed' && operation !== 'Undirected') throw new LabInputError('Choose Undirected or Directed.');
-  const { graph } = readGraph(input, operation === 'Directed');
-  const building: Graph = { ...graph, edges: [], adj: new Map(graph.vertices.map((vertex) => [vertex, []])) };
-  const rows = () => graph.vertices.map((vertex) => [vertex, building.adj.get(vertex)!.map((edge) => edge.to).join(', ') || '∅'] as const);
-  const frames = [step('Create one adjacency list for every vertex, including isolated vertices.', graphView(building), mapping('Adjacency list', rows()))];
-  for (const edge of graph.edges) {
+  const [vertices, edges, script, ...extra] = input.split(';').map((part) => part.trim());
+  if (!vertices || !edges || script === '' || extra.length) {
+    throw new LabInputError('Use vertices ; edges (or none) ; optional comma-separated commands.');
+  }
+  const directed = operation === 'Directed';
+  const graph: Graph = vertices === 'none' && edges === 'none'
+    ? { vertices: [], edges: [], adj: new Map(), directed, weighted: false }
+    : readGraph(`${vertices} ; ${edges}`, directed).graph;
+  const commands = script?.split(',') ?? [];
+  if (commands.length > 10) throw new LabInputError('Use at most 10 graph commands.');
+  const vertexCommand = /^(add vertex|remove vertex|neighbors)\s+(\S+)$/;
+  const edgeCommand = /^(add edge|remove edge)\s+(\w+)\s*-\s*(\w+)$/;
+  const building: Graph = { ...graph, vertices: [...graph.vertices], edges: [], adj: new Map(graph.vertices.map((vertex) => [vertex, []])) };
+  const frames: LabStep[] = [];
+  function record(note: string, current?: string, tone: Tone = 'active', highlighted: Edge[] = [], showNeighbors = false) {
+    const rows = building.vertices.map((vertex) => [vertex, building.adj.get(vertex)!.map((edge) => edge.to).join(', ') || '∅'] as const);
+    const edgeTones = new Map(highlighted.map((edge) => [edge.index, tone]));
+    const tones: Record<string, Tone> = Object.fromEntries(showNeighbors ? highlighted.map((edge) => [edge.to, 'good']) : []);
+    if (current && building.adj.has(current)) tones[current] = tone;
+    frames.push(step(note, graphView(building, { tones, edgeTones }), mapping('Adjacency list', rows, current)));
+  }
+  function addEdge(edge: Edge) {
     building.edges.push(edge);
     building.adj.get(edge.from)!.push(edge);
-    if (!graph.directed) building.adj.get(edge.to)!.push({ ...edge, from: edge.to, to: edge.from });
-    frames.push(step(
-      graph.directed
-        ? `Add ${edgeName(edge)} to ${edge.from}’s outgoing neighbors only.`
-        : `Add ${edgeName(edge, false)} in both neighbor lists, but draw one edge.`,
-      graphView(building, { edgeTones: new Map([[edge.index, 'active']]) }), mapping('Adjacency list', rows(), edge.from),
-    ));
+    if (!directed) building.adj.get(edge.to)!.push({ ...edge, from: edge.to, to: edge.from });
+    record(directed
+      ? `Add ${edgeName(edge)} to ${edge.from}’s outgoing neighbors only.`
+      : `Add ${edgeName(edge, false)} in both neighbor lists, but draw one edge.`, edge.from, 'active', [edge]);
+  }
+  function removeEdges(indices: Set<number>) {
+    building.edges = building.edges.filter((edge) => !indices.has(edge.index));
+    for (const [vertex, adjacent] of building.adj) {
+      building.adj.set(vertex, adjacent.filter((edge) => !indices.has(edge.index)));
+    }
+  }
+  record('Create one adjacency list for every vertex, including isolated vertices.');
+  graph.edges.forEach(addEdge);
+  let nextIndex = graph.edges.length;
+  for (const rawCommand of commands) {
+    const command = rawCommand.trim();
+    const vertex = vertexCommand.exec(command);
+    const edge = edgeCommand.exec(command);
+    if (vertex && vertexName.test(vertex[2])) {
+      const [, action, id] = vertex;
+      const adjacent = building.adj.get(id);
+      if (action === 'add vertex') {
+        if (adjacent) record(`${id} already exists; keep its list unchanged.`, id, 'warn');
+        else {
+          if (building.vertices.length === 8) throw new LabInputError('The diagram can hold at most 8 vertices.');
+          building.vertices.push(id);
+          building.adj.set(id, []);
+          record(`Add ${id} with an empty adjacency list. It is isolated.`, id, 'good');
+        }
+      } else if (!adjacent) record(`${id} is not a vertex.`, undefined, 'warn');
+      else if (action === 'neighbors') {
+        record(adjacent.length
+          ? `${id}’s ${directed ? 'outgoing ' : ''}neighbors: ${adjacent.map(({ to }) => to).join(', ')}.`
+          : `${id} has no ${directed ? 'outgoing ' : ''}neighbors.`, id, 'active', adjacent, true);
+      } else {
+        const incident = building.edges.filter(({ from, to }) => from === id || to === id);
+        if (incident.length) record(`Find all ${incident.length} incident edges of ${id}${directed ? ', both incoming and outgoing' : ''}.`, id, 'warn', incident);
+        removeEdges(new Set(incident.map(({ index }) => index)));
+        building.vertices = building.vertices.filter((name) => name !== id);
+        building.adj.delete(id);
+        record(`Remove ${id}, its list, and ${incident.length} incident edges.`);
+      }
+    } else if (edge && vertexName.test(edge[2]) && vertexName.test(edge[3])) {
+      const [, action, from, to] = edge;
+      const label = `${from}${directed ? ' → ' : ' — '}${to}`;
+      const adjacent = building.adj.get(from);
+      if (!adjacent || !building.adj.has(to)) throw new LabInputError(`Add both endpoints before using ${label}.`);
+      if (from === to) throw new LabInputError(`Self-loops are not supported in this diagram (${from}-${to}).`);
+      const existing = adjacent.find((candidate) => candidate.to === to);
+      if (action === 'add edge') {
+        if (existing) record(`${label} already exists; keep one edge.`, from, 'warn', [existing]);
+        else {
+          if (building.edges.length === 14) throw new LabInputError('The diagram can hold at most 14 edges.');
+          addEdge({ from, to, weight: 1, index: nextIndex++ });
+        }
+      } else if (!existing) record(`${label} does not exist; no edge to remove.`, from, 'warn');
+      else {
+        record(`Find ${label} before removing it.`, from, 'warn', [existing]);
+        removeEdges(new Set([existing.index]));
+        record(`Remove ${label} from ${directed ? 'the outgoing list' : 'both adjacency lists'}.`, from, 'good');
+      }
+    } else {
+      throw new LabInputError('Use commands like “add vertex C”, “add edge A-C”, “neighbors A”, “remove edge A-C”, or “remove vertex C”.');
+    }
   }
   return frames;
 }
@@ -568,25 +704,26 @@ export const graphStructures: LabLesson[] = [
   {
     id: 'bst', title: 'Binary search tree', pattern: 'bst',
     analogy: 'At each fork in a filing room, smaller drawer numbers are on the left and larger numbers are on the right.',
-    detail: 'Build a tree in input order, then follow one branch at a time. If deletion leaves two children, move the smallest key from the right subtree into the gap.',
-    cost: 'An operation takes O(h) time and O(1) auxiliary space, where h is the number of levels; h is Θ(log n) when balanced and Θ(n) when skewed. Node storage is Θ(n). Costs exclude trace snapshots.',
-    example: '8,3,12,1,6,10,14,11 ; 8', inputLabel: 'Starting integers (or none) ; one target integer',
-    operations: ['Delete', 'Search', 'Insert'], run: bstLesson,
+    detail: 'Build in input order and ignore duplicate keys. Search follows one branch at a time. Two-child deletion moves the smallest key from the right subtree into the gap. Updating an ordering key requires removing and reinserting it.',
+    cost: 'Single-key operations take O(h) time and O(1) auxiliary space, where h is Θ(log n) when balanced and Θ(n) when skewed. Traversals take Θ(n) time. Costs exclude trace snapshots.',
+    example: '8,3,12,1,6,10,14,11 ; 8', inputLabel: 'Starting integers (or none) ; target (old -> new for Update key; omit target for traversal)',
+    operations: ['Delete', 'Search', 'Insert', 'Update key', 'In-order', 'Pre-order', 'Post-order', 'Level-order'], run: bstLesson,
   },
   {
     id: 'trie', title: 'Trie', pattern: 'trie',
     analogy: 'A library index shares a hallway for every common beginning. A sticker on the door says a complete word ends there.',
-    detail: 'Follow one edge per letter. Search needs a word marker at the end; prefix lookup only needs the path.',
-    cost: 'Insert and successful lookup take Θ(L) time for L letters (lookup can stop sooner). Insert adds up to L nodes; lookup uses O(1) auxiliary space. The trie stores one node per distinct prefix and one root.',
+    detail: 'Follow one edge per letter. Search needs a word marker at the end; prefix lookup only needs the path. Delete unmarks the word and prunes only unused nodes.',
+    cost: 'Insert, lookup, and deletion take O(L) time for L letters. Insert adds up to L nodes, lookup uses O(1) auxiliary space, and delete tracks up to L ancestors. The trie stores one node per distinct prefix and one root.',
     example: 'cat,car,dog ; ca', inputLabel: 'Starting words (or none) ; lowercase word or prefix',
-    operations: ['Prefix', 'Search', 'Insert'], run: trieLesson,
+    operations: ['Prefix', 'Search', 'Insert', 'Delete'], run: trieLesson,
   },
   {
     id: 'graph', title: 'Graph and adjacency list', pattern: 'graph-traversal',
     analogy: 'A street map can have one-way roads, two-way roads, and isolated places with no roads at all.',
-    detail: 'An adjacency list stores only a vertex’s outgoing neighbors. An undirected edge goes in both lists; a directed edge goes in only one.',
-    cost: 'Building and storing adjacency lists uses Θ(V + E) time and space. Enumerating the neighbors of u takes Θ(1 + outdegree(u)).',
-    example: 'A,B,C,D,E ; A-B,A-C,C-D', inputLabel: graphInput,
+    detail: 'An adjacency list stores only a vertex’s outgoing neighbors. An undirected edge goes in both lists; a directed edge goes in only one. Add or remove vertices and edges, then inspect the neighbor lists.',
+    cost: 'Building and storing adjacency lists uses Θ(V + E) time and space. Enumerating the neighbors of u takes Θ(1 + outdegree(u)). This list-based demo scans edges and rebuilds lists on removal.',
+    example: 'A,B,C,D ; A-B,B-C ; add edge C-A, neighbors D, remove edge C-A',
+    inputLabel: 'Vertices ; edges A-B (or none) ; optional commands (e.g. add vertex E, neighbors A)',
     operations: ['Undirected', 'Directed'], run: graphStructure,
   },
   {
@@ -599,6 +736,71 @@ export const graphStructures: LabLesson[] = [
     run: unionFind,
   },
 ];
+
+export const graphPractice: LabPractice = {
+  bst: {
+    methods: [
+      { name: 'Search by key', time: 'O(h); O(n) if skewed', space: 'O(1)', growth: 'linear', operation: 'Search' },
+      { name: 'Insert unique key', time: 'O(h)', space: 'O(1) auxiliary, one new node', growth: 'linear', operation: 'Insert', input: '8,3,12,1,6 ; 5' },
+      { name: 'Delete by key', time: 'O(h)', space: 'O(1)', growth: 'linear', operation: 'Delete' },
+      { name: 'Replace a key', time: 'O(h)', space: 'O(1)', growth: 'linear', operation: 'Update key', input: '8,3,12,10 ; 8 -> 13' },
+      { name: 'In-order traversal', time: 'Θ(n)', space: 'O(h) stack, Θ(n) output', growth: 'linear', operation: 'In-order' },
+      { name: 'Pre-order traversal', time: 'Θ(n)', space: 'O(h) stack, Θ(n) output', growth: 'linear', operation: 'Pre-order' },
+      { name: 'Post-order traversal', time: 'Θ(n)', space: 'O(h) stack, Θ(n) output', growth: 'linear', operation: 'Post-order' },
+      { name: 'Level-order traversal', time: 'Θ(n)', space: 'O(w) frontier (width w), Θ(n) output', growth: 'linear', operation: 'Level-order' },
+    ],
+    cases: [
+      { label: 'Insert into an empty tree', input: 'none ; 0', operation: 'Insert', note: 'The first key becomes the root.' },
+      { label: 'Reject a duplicate', input: '8,3,3,12 ; 3', operation: 'Insert', note: 'A repeated starting key and a repeated insertion both leave one copy.' },
+      { label: 'Search a skewed tree', input: '1,2,3,4,5 ; 6', operation: 'Search', note: 'Sorted insertion unbalances this BST; the miss visits every node.' },
+      { label: 'Delete a branching root', input: '8,3,12,10,11 ; 8', operation: 'Delete', note: 'Promote the successor 10 without losing its right child 11.' },
+      { label: 'Replace and reinsert', input: '8,3,12,10 ; 8 -> 13', operation: 'Update key', note: 'Moving 8 to 13 requires a different position, not an in-place rewrite.' },
+      { label: 'In-order produces sorted keys', input: '8,3,12,1,6,10', operation: 'In-order', note: 'Visit left, node, right; insertion order does not determine sorted order.' },
+      { label: 'Visit by level', input: '8,3,12,1,6,10', operation: 'Level-order', note: 'Finish all siblings on a level before descending.' },
+    ],
+  },
+  trie: {
+    methods: [
+      { name: 'Insert word', time: 'O(L)', space: 'Up to L new nodes', growth: 'linear', operation: 'Insert' },
+      { name: 'Find exact word', time: 'O(L)', space: 'O(1)', growth: 'linear', operation: 'Search', input: 'cat,car,dog ; cat' },
+      { name: 'Test prefix', time: 'O(L)', space: 'O(1)', growth: 'linear', operation: 'Prefix' },
+      { name: 'Delete word', time: 'O(L)', space: 'O(L) ancestor path', growth: 'linear', operation: 'Delete', input: 'cat,car ; cat' },
+    ],
+    cases: [
+      { label: 'Prefix but not a word', input: 'cat,car ; ca', operation: 'Search', note: 'An existing path does not imply a stored word.' },
+      { label: 'Missing prefix branch', input: 'cat,car ; cap', operation: 'Prefix', note: 'Walking c and a succeeds, but no p child exists.' },
+      { label: 'No starting words', input: 'none ; a', operation: 'Prefix', note: 'The root exists but has no outgoing edges.' },
+      { label: 'Prune just one branch', input: 'cat,car ; cat', operation: 'Delete', note: 'Unmark and prune t; keep the shared ca path.' },
+      { label: 'Unmark a shared prefix', input: 'ca,cat ; ca', operation: 'Delete', note: 'Remove the word marker without pruning the longer word.' },
+    ],
+  },
+  graph: {
+    methods: [
+      { name: 'Add vertex', time: 'O(1) amortized', space: 'O(1) new list', growth: 'constant', operation: 'Undirected', input: 'A,B ; A-B ; add vertex C' },
+      { name: 'Add unique edge', time: 'O(1 + outdegree(u)) to check for duplicates', space: 'O(1) new entries', growth: 'linear', operation: 'Undirected', input: 'A,B,C ; A-B ; add edge A-C' },
+      { name: 'Remove edge', time: 'O(V + E) in this implementation', space: 'O(V + E) list copies', growth: 'linear', operation: 'Undirected', input: 'A,B,C ; A-B,B-C ; remove edge B-A' },
+      { name: 'Remove vertex', time: 'O(V + E) in this implementation', space: 'O(V + E) list copies', growth: 'linear', operation: 'Directed', input: 'A,B,C ; A-B,B-A,B-C ; remove vertex B' },
+      { name: 'List neighbors of u', time: 'Θ(1 + outdegree(u))', space: 'O(outdegree(u)) output', growth: 'linear', operation: 'Undirected', input: 'A,B,C ; A-B,A-C ; neighbors A' },
+    ],
+    cases: [
+      { label: 'Close and reopen a cycle', input: 'A,B,C,D ; A-B,B-C ; add edge C-A, neighbors A, remove edge A-C, neighbors D', operation: 'Undirected', note: 'A–B–C–A is a cycle; the reverse spelling removes the same edge, while D stays isolated.' },
+      { label: 'Remove incoming and outgoing edges', input: 'A,B,C ; A-B,B-A,B-C ; remove vertex B, neighbors A', operation: 'Directed', note: 'Removing B clears incoming as well as outgoing edges; A has no outgoing neighbors left.' },
+      { label: 'Start with an empty graph', input: 'none ; none ; add vertex A, add vertex B, add edge A-B, neighbors B', operation: 'Directed', note: 'Adding an outgoing edge from A does not give B an outgoing edge.' },
+    ],
+  },
+  'union-find': {
+    methods: [
+      { name: 'Find representative', time: 'O(α(n)) amortized', space: 'O(1)', growth: 'inverseAckermann', operation: '', input: '4 ; union 0 1, union 2 3, union 0 2, find 3' },
+      { name: 'Union by size', time: 'O(α(n)) amortized', space: 'O(1)', growth: 'inverseAckermann', operation: '', input: '3 ; union 0 1, union 2 0' },
+      { name: 'Test connectivity', time: 'O(α(n)) amortized', space: 'O(1)', growth: 'inverseAckermann', operation: '', input: '3 ; union 0 1, connected 0 1, connected 0 2' },
+    ],
+    cases: [
+      { label: 'Compress a chain', input: '5 ; union 0 1, union 2 3, union 0 2, find 3, connected 3 4', note: 'Find skips the former intermediate parent on future calls, but does not join the isolated set.' },
+      { label: 'Redundant union', input: '3 ; union 0 1, union 1 0, connected 0 2', note: 'Two members with the same representative do not change set size or count.' },
+      { label: 'A singleton is its own root', input: '1 ; find 0, connected 0 0, union 0 0', note: 'There is no parent path to compress and no other component to merge.' },
+    ],
+  },
+};
 
 export const graphAlgorithms: LabLesson[] = [
   {

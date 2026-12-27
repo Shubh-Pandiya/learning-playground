@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { Viz } from '../engine/types.ts';
 import { LabInputError } from './model.ts';
 import type { LabStep } from './model.ts';
-import { sequenceAlgorithms, sequenceStructures } from './sequence-lessons.ts';
+import { sequenceAlgorithms, sequencePractice, sequenceStructures } from './sequence-lessons.ts';
 
 const lessons = [...sequenceStructures, ...sequenceAlgorithms];
 
@@ -31,6 +31,20 @@ test('all lesson examples can be run with every listed operation', () => {
   }
 });
 
+test('every structure method and edge preset can run', () => {
+  assert.deepEqual(Object.keys(sequencePractice).sort(), sequenceStructures.map(({ id }) => id).sort());
+  for (const lesson of sequenceStructures) {
+    const { cases, methods } = sequencePractice[lesson.id];
+    assert.deepEqual(methods.map(({ operation }) => operation).sort(), [...lesson.operations!].sort());
+    for (const { input, operation } of [...methods, ...cases]) {
+      assert.ok(operation && lesson.operations?.includes(operation));
+      const frames = lesson.run(input ?? lesson.example, operation);
+      assert.ok(frames.length > 1, `${lesson.id}: ${operation}`);
+      assert.ok(frames.every(({ note, diagrams }) => note.length && diagrams.length));
+    }
+  }
+});
+
 test('array shifts keep earlier frames unchanged, and string reversal preserves astral code points', () => {
   const inserted = run('arrays', '2,-1,5; 1,-9', 'Insert');
   assert.deepEqual(diagram(inserted[0], 'array').values, ['2', '-1', '5']);
@@ -40,6 +54,21 @@ test('array shifts keep earlier frames unchanged, and string reversal preserves 
   const reversed = run('strings', 'å😊B').at(-1);
   assert.deepEqual(diagram(reversed, 'array', 'Original').values, ['å', '😊', 'B']);
   assert.deepEqual(diagram(reversed, 'array', 'Reversed').values, ['B', '😊', 'å']);
+});
+
+test('array scans visit indices in order and string edits address code points, not code units', () => {
+  const updated = run('arrays', '2,-1,5; 1,9', 'Update');
+  assert.deepEqual(diagram(updated[0], 'array').values, ['2', '-1', '5']);
+  assert.deepEqual(diagram(updated.at(-1), 'array').values, ['2', '9', '5']);
+  assert.match(run('arrays', '2,-1,-1; -1', 'Search').at(-1)!.note, /index 1/);
+  const traverse = run('arrays', '2,-1,5', 'Traverse');
+  assert.deepEqual(traverse.slice(1, -1).map((frame) => diagram(frame, 'array').pointers.index), [0, 1, 2]);
+  const replaced = run('strings', 'å😊B|1,🎈', 'Replace').at(-1);
+  assert.deepEqual(diagram(replaced, 'array', 'Original').values, ['å', '😊', 'B']);
+  assert.deepEqual(diagram(replaced, 'array', 'Rebuilt').values, ['å', '🎈', 'B']);
+  assert.match(run('strings', 'å😊B|1', 'Read').at(-1)!.note, /😊.*index 1/);
+  assert.match(run('strings', 'å😊B|3', 'Read').at(-1)!.note, /out of bounds/);
+  assert.match(run('strings', 'A|B||', 'Search').at(-1)!.note, /"\|".*index 1/);
 });
 
 test('colliding keys share a bucket without replacing each other', () => {
@@ -53,6 +82,17 @@ test('colliding keys share a bucket without replacing each other', () => {
   const duplicate = run('hash-set', '-3,1,5; 1', 'Add');
   assert.deepEqual(diagram(duplicate.at(-1), 'set').items, ['-3', '1', '5']);
   assert.match(run('hash-set', '-3,1,5; 9', 'Search').at(-1)!.note, /9 is not present/);
+});
+
+test('map updates to absent keys and removal/peek on empty end structures do not mutate', () => {
+  assert.deepEqual(diagram(run('hash-map', '1:10; 5:11', 'Update').at(-1), 'map').entries, [['1', '10']]);
+  assert.deepEqual(diagram(run('hash-set', '; 5', 'Delete').at(-1), 'set').items, []);
+  assert.equal(diagram(run('queue-deque', '4,9,7', 'Peek back').at(-1), 'stack').tones[2], 'active');
+  for (const [id, operation] of [['stack', 'Pop'], ['stack', 'Peek'], ['queue-deque', 'Dequeue'], ['queue-deque', 'Peek back']]) {
+    const frames = run(id, '', operation);
+    assert.match(frames.at(-1)!.note, /empty/);
+    assert.deepEqual(diagram(frames.at(-1), 'stack').items, []);
+  }
 });
 
 test('linked-list deletion bypasses only the first match and can remove the head', () => {
@@ -78,6 +118,19 @@ test('stack, queue and deque remove the appropriate end, while a heap extracts t
   assert.ok(final.every((value, i) => i === 0 || value >= final[Math.floor((i - 1) / 2)]));
 });
 
+test('bottom-up heapify preserves the input multiset and heap insert and peek leave the proper root', () => {
+  const input = '6,4,3,-1,4,-2,2';
+  const heapified = run('heap', input, 'Heapify');
+  assert.deepEqual(diagram(heapified[0], 'heap').values, input.split(','));
+  assert.match(heapified[1].note, /Sift down index 2/);
+  const heap = diagram(heapified.at(-1), 'heap').values.map(Number);
+  assert.ok(heap.every((value, i) => !i || value >= heap[Math.floor((i - 1) / 2)]));
+  assert.deepEqual([...heap].sort((a, b) => a - b), [-2, -1, 2, 3, 4, 4, 6]);
+  assert.equal(diagram(run('heap', `${input}; -3`, 'Insert').at(-1), 'heap').values[0], '-3');
+  assert.deepEqual(diagram(run('heap', input, 'Peek').at(-1), 'heap').values.map(Number), heap);
+  assert.deepEqual(diagram(run('heap', '-2', 'Extract min').at(-1), 'heap').values, []);
+});
+
 test('range structures apply negative updates and agree with an inclusive reference sum', () => {
   const original = [2, -1, 4, 3, 5];
   const updated = [...original];
@@ -97,6 +150,15 @@ test('transpose builds a distinct output with reversed dimensions', () => {
   const frames = run('matrix', '3,7,-1; 2,4,9');
   assert.deepEqual(diagram(frames[0], 'grid', 'Transpose').cells, [['—', '—'], ['—', '—'], ['—', '—']]);
   assert.deepEqual(diagram(frames.at(-1), 'grid', 'Transpose').cells, [['3', '2'], ['7', '4'], ['-1', '9']]);
+});
+
+test('matrix updates one cell and visits a rectangular matrix in row-major order', () => {
+  const update = run('matrix', '3,7; 2,4|1,0,-3', 'Update');
+  assert.deepEqual(diagram(update[0], 'grid').cells, [['3', '7'], ['2', '4']]);
+  assert.deepEqual(diagram(update.at(-1), 'grid').cells, [['3', '7'], ['-3', '4']]);
+  const traverse = run('matrix', '3,7; 2,4', 'Traverse');
+  assert.deepEqual(traverse.slice(1, -1).map((frame) => Object.keys(diagram(frame, 'grid').tones)[0]), ['0,0', '0,1', '1,0', '1,1']);
+  assert.throws(() => run('matrix', '3,7|1,0', 'Read'), LabInputError);
 });
 
 test('all sorting modes preserve duplicates and negatives', () => {

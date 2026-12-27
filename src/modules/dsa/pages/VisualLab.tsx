@@ -1,26 +1,30 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { MotionConfig } from 'framer-motion';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, FlaskConical, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, FlaskConical, Layers3, Network, Pause, Play, RotateCcw, Timer } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { cn } from '@/shared/cn';
+import { isDue } from '@/shared/progress';
+import { CasesStudy, MethodStudy, RecallStudy, StudyReferences, studyCard } from '../components/StructureStudy';
 import { patternById } from '../data/patterns';
 import type { Prediction } from '../engine/types';
-import { graphAlgorithms, graphStructures } from '../lab/graph-lessons';
+import { groups, lessons, methodInput } from '../lab/catalog';
 import { LabInputError, type LabLesson, type LabStep } from '../lab/model';
-import { sequenceAlgorithms, sequenceStructures } from '../lab/sequence-lessons';
-import { strategyLessons, strategyStructures } from '../lab/strategy-lessons';
 import { problemById, problems } from '../problems';
 import { useDsa } from '../store';
 import { VizView } from '../viz/VizView';
 
-const groups = [
-  { title: 'Data structures', lessons: [...sequenceStructures, ...graphStructures, ...strategyStructures] },
-  { title: 'Algorithms', lessons: [...sequenceAlgorithms, ...graphAlgorithms, ...strategyLessons] },
-];
-const lessons = groups.flatMap((group) => group.lessons);
-
 const button = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-line bg-paper px-3 py-1.5 text-sm font-medium text-ink hover:border-accent disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 const field = 'min-h-11 min-w-0 w-full rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent';
+const sections = [
+  ['ds-theory', 'Theory'], ['ds-trace', 'Diagrams'], ['ds-methods', 'Methods & costs'], ['ds-edge-cases', 'Edge cases'],
+  ['ds-scenarios', 'Scenarios'], ['ds-recall', 'Self-test'],
+];
+
+function focusSection(id: string) {
+  const element = document.getElementById(id);
+  element?.focus({ preventScroll: true });
+  element?.scrollIntoView({ block: 'start' });
+}
 
 function predictionFor(frames: LabStep[], index: number): Prediction | undefined {
   const next = frames[index + 1];
@@ -35,7 +39,7 @@ function predictionFor(frames: LabStep[], index: number): Prediction | undefined
   return { question: 'What happens immediately after this step?', options: other, answer: at, why: answer };
 }
 
-function Simulation({ lesson }: { lesson: LabLesson }) {
+function Simulation({ lesson, recall }: { lesson: LabLesson; recall: boolean }) {
   const firstOperation = lesson.operations?.[0] ?? '';
   const [operation, setOperation] = useState(firstOperation);
   const [input, setInput] = useState(lesson.example);
@@ -45,6 +49,7 @@ function Simulation({ lesson }: { lesson: LabLesson }) {
   const [predicting, setPredicting] = useState(false);
   const [guess, setGuess] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [runLabel, setRunLabel] = useState(firstOperation || 'Default example');
   const done = useDsa((s) => Boolean(s.visualLessons[lesson.id]));
   const finish = useDsa((s) => s.finishVisualLesson);
   const active = frames[index];
@@ -52,6 +57,11 @@ function Simulation({ lesson }: { lesson: LabLesson }) {
   const prediction = predicting ? predictionFor(frames, index) : undefined;
   const pattern = patternById[lesson.pattern];
   const related = lesson.problemId ? problemById[lesson.problemId] : problems.find((problem) => problem.pattern === lesson.pattern);
+  const { study } = lesson;
+
+  useEffect(() => {
+    if (recall) focusSection('ds-recall');
+  }, [lesson.id, recall]);
 
   useEffect(() => {
     if (index === last && last > 0) finish(lesson.id);
@@ -72,16 +82,24 @@ function Simulation({ lesson }: { lesson: LabLesson }) {
     setGuess(null);
   }
 
-  function run(value: string, op: string) {
+  function run(value: string, op: string, label = op || 'Custom input') {
     setPlaying(false);
     try {
       setFrames(lesson.run(value, op));
+      setRunLabel(label);
       setError('');
       move(0);
     } catch (err) {
       if (!(err instanceof LabInputError)) throw err;
       setError(err.message);
     }
+  }
+
+  function load(value: string, op: string, label: string, jump = false) {
+    setInput(value);
+    setOperation(op);
+    run(value, op, label);
+    if (jump) focusSection('ds-trace');
   }
 
   function submit(event: FormEvent) {
@@ -91,26 +109,38 @@ function Simulation({ lesson }: { lesson: LabLesson }) {
 
   return (
     <article className="min-w-0 space-y-5" aria-labelledby="visual-lesson-title">
-      <div className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
+      <div id="ds-theory" className={studyCard} tabIndex={study ? -1 : undefined}>
+        {study && <p className="eyebrow mb-2 text-accent">01 / The idea</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="visual-lesson-title" className="text-xl font-semibold text-ink sm:text-2xl">{lesson.title}</h2>
           {done && <span className="inline-flex items-center gap-1 text-xs text-accent"><Check size={15} aria-hidden /> Completed</span>}
         </div>
         <p className="mt-2 text-base font-medium text-ink">{lesson.analogy}</p>
         <p className="mt-1 text-sm leading-relaxed text-muted">{lesson.detail}</p>
-        <p className="mt-3 w-fit rounded-md border border-line bg-paper px-2.5 py-1.5 text-xs text-muted">
+        {!study && <p className="mt-3 w-fit rounded-md border border-line bg-paper px-2.5 py-1.5 text-xs text-muted">
           <span className="font-semibold text-ink">Complexity: </span>{lesson.cost}
-        </p>
+        </p>}
+        {study && <div className="mt-4">
+          <h3 className="text-sm font-semibold text-ink">What to remember</h3>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted">
+            {study.theory.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        </div>}
       </div>
 
-      <form onSubmit={submit} className="space-y-3 rounded-2xl border border-line bg-surface p-4 sm:p-6">
+      {study && <nav aria-label="In this lesson" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-2">
+        {sections.map(([id, label]) => <button key={id} type="button" onClick={() => focusSection(id)}
+          className="min-h-11 rounded-lg px-2.5 text-sm font-medium text-accent hover:bg-accent/10">{label}</button>)}
+      </nav>}
+
+      <form id="ds-trace" tabIndex={study ? -1 : undefined} onSubmit={submit} className={`${studyCard} space-y-3`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold text-ink">Try your own input</h3>
-          <button type="button" onClick={() => {
-            setInput(lesson.example);
-            setOperation(firstOperation);
-            run(lesson.example, firstOperation);
-          }} className="min-h-11 rounded px-2 text-sm font-medium text-accent underline underline-offset-4">Load example</button>
+          <div>
+            {study && <p className="eyebrow text-accent">02 / Memory and operations</p>}
+            <h3 className="font-semibold text-ink">{study ? 'Explore an operation' : 'Try your own input'}</h3>
+          </div>
+          <button type="button" onClick={() => load(lesson.example, firstOperation, firstOperation || 'Default example')}
+            className="min-h-11 rounded px-2 text-sm font-medium text-accent underline underline-offset-4">Load example</button>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <label className="min-w-0 basis-full space-y-1 sm:flex-1">
@@ -136,6 +166,12 @@ function Simulation({ lesson }: { lesson: LabLesson }) {
             <h3 id="lab-trace-title" className="font-semibold text-ink">Watch it work</h3>
             <span className="font-mono text-xs text-muted">Step {index + 1} / {frames.length}</span>
           </div>
+          {study && <>
+            <p className="break-words text-sm font-semibold text-accent" aria-live="polite">{runLabel}</p>
+            <p className="flex gap-2 rounded-lg border border-line bg-paper p-3 text-sm leading-relaxed text-muted">
+              <Layers3 size={16} aria-hidden className="mt-0.5 shrink-0 text-accent" /><span><strong className="text-ink">In memory: </strong>{study.storage}</span>
+            </p>
+          </>}
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <button type="button" className={button} onClick={() => move(index - 1)} disabled={index === 0}><ChevronLeft size={16} aria-hidden /> Back</button>
             <button type="button" className={`${button} border-accent/40 bg-accent/10 text-accent`} disabled={predicting || last === 0}
@@ -178,6 +214,24 @@ function Simulation({ lesson }: { lesson: LabLesson }) {
         </div>
       </section>
 
+      {study && <>
+        <MethodStudy lessonId={lesson.id} study={study} onRun={(method) => {
+          const trace = methodInput(lesson, method);
+          load(trace.input, trace.operation, method.name, true);
+        }} />
+        <CasesStudy cases={study.cases} onRun={(preset) => load(preset.input, preset.operation ?? firstOperation, preset.label, true)} />
+        <section id="ds-scenarios" tabIndex={-1} className={studyCard}>
+          <p className="eyebrow text-accent">05 / Trade-offs</p>
+          <h3 className="mt-1 text-lg font-semibold text-ink">When to use it</h3>
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-line bg-paper p-3"><dt className="text-sm font-semibold text-ink">Backend scenario</dt><dd className="mt-1 text-sm leading-relaxed text-muted">{study.scenario}</dd></div>
+            <div className="rounded-xl border border-line bg-paper p-3"><dt className="text-sm font-semibold text-ink">Choose it when…</dt><dd className="mt-1 text-sm leading-relaxed text-muted">{study.choose}</dd></div>
+          </dl>
+        </section>
+        <RecallStudy lessonId={lesson.id} check={study.check} />
+        <StudyReferences />
+      </>}
+
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface p-4 text-sm">
         <span className="font-semibold text-ink">Practice this next</span>
         <Link className="text-accent underline underline-offset-4" to={`/dsa/patterns/${pattern.id}`}>{pattern.name} pattern</Link>
@@ -191,7 +245,15 @@ export default function VisualLab() {
   const [params, setParams] = useSearchParams();
   const lesson = lessons.find(({ id }) => id === params.get('topic')) ?? lessons[0];
   const completed = useDsa((s) => s.visualLessons);
+  const cards = useDsa((s) => s.visualRecall);
+  const due = lessons.filter(({ id, study }) => study && isDue(cards[id]));
   const count = lessons.filter(({ id }) => completed[id]).length;
+  const icons = [Layers3, Network, Timer];
+  const notes = [
+    'Ordered by position or by a next item. A matrix lives here because it is addressed by ordered rows and columns.',
+    'Branching, connected, or organized by key rather than position. Hash tables and hybrids live here because their logical access is not sequential.',
+    'Step through searches, sorts, graph walks, dynamic programming, and more.',
+  ];
   return (
     <div className="mx-auto max-w-7xl space-y-6">
       <header className="rounded-2xl border border-line bg-surface p-5 sm:p-8">
@@ -200,7 +262,21 @@ export default function VisualLab() {
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">
           See what changes one step at a time. Pick a data structure or algorithm, try your own input, and pause to predict what happens next.
         </p>
-        <p className="mt-4 w-fit rounded-full border border-line bg-paper px-3 py-1.5 font-mono text-xs text-muted">{count} / {lessons.length} lessons completed</p>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="rounded-full border border-line bg-paper px-3 py-1.5 font-mono text-xs text-muted">{count} / {lessons.length} traces completed</span>
+          {due.length > 0 && <Link to={`?topic=${due[0].id}&recall=1`} className="flex min-h-11 items-center gap-2 rounded-full bg-accent/10 px-3 text-sm font-semibold text-accent">
+            <Timer size={16} aria-hidden /> Review {due.length} due <span className="sr-only">— first: {due[0].title}</span>
+          </Link>}
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-3">
+          {groups.map(({ title, lessons: items }, i) => {
+            const Icon = icons[i];
+            return <Link key={title} to={`?topic=${items[0].id}`} className="rounded-xl border border-line bg-paper p-3 hover:border-accent">
+              <span className="flex items-center gap-2 text-sm font-semibold text-ink"><Icon size={16} aria-hidden className="shrink-0 text-accent" />{title}</span>
+              <span className="mt-1 block text-xs leading-relaxed text-muted">{notes[i]}</span>
+            </Link>;
+          })}
+        </div>
       </header>
       <div className="grid min-w-0 gap-5 lg:grid-cols-[15rem_minmax(0,1fr)]">
         <label className="block min-w-0 space-y-1 lg:hidden">
@@ -223,7 +299,7 @@ export default function VisualLab() {
             </ul>
           </div>)}
         </nav>
-        <Simulation key={lesson.id} lesson={lesson} />
+        <Simulation key={`${lesson.id}:${params.get('recall') ?? ''}`} lesson={lesson} recall={params.get('recall') === '1'} />
       </div>
     </div>
   );

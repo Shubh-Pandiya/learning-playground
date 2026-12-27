@@ -214,10 +214,14 @@ export function TreeView({ v }: { v: TreeViz }) {
   const DY = 56;
   const ptrNames = new Map<string, string[]>();
   for (const [name, id] of Object.entries(v.pointers)) if (id && pos.has(id)) ptrNames.set(id, [...(ptrNames.get(id) ?? []), name]);
-  const W = Math.max(120, cols * DX + 40);
-  const H = (depth + 1) * DY + 30;
   const px = (p: Placed) => 20 + p.x * DX + DX / 2;
   const py = (p: Placed) => 28 + p.y * DY;
+  const badgeWidth = (badge: string) => badge.length * 6.5 + 6;
+  const W = Math.max(120, cols * DX + 40, ...[...pos].map(([id, p]) => {
+    const badge = v.badges[id];
+    return badge ? px(p) + R - 4 + badgeWidth(badge) + 4 : 0;
+  }));
+  const H = (depth + 1) * DY + 30;
 
   return (
     <Svg w={W} h={H}>
@@ -260,7 +264,7 @@ export function TreeView({ v }: { v: TreeViz }) {
             </text>
             {badge && (
               <g transform={`translate(${R - 2}, ${-R + 2})`}>
-                <rect x={-2} y={-9} width={badge.length * 6.5 + 6} height={13} rx={6} fill={rgb('var(--c-sunken)')} stroke={line} />
+                <rect x={-2} y={-9} width={badgeWidth(badge)} height={13} rx={6} fill={rgb('var(--c-sunken)')} stroke={line} />
                 <text x={1} y={1} fontSize={9} fill={rgb('var(--c-muted)')}>
                   {badge}
                 </text>

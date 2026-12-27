@@ -6,9 +6,12 @@ The goal is not to memorise 150 solutions. It is to recognise and adapt about 27
 
 `/dsa/visual-lab` lets learners explore the core ideas before attempting a problem.
 The simulations in `lab/` are pure functions that return diagram snapshots and
-plain-language narration. Each supports its own bounded inputs and links back to
-practice. Lesson completion lives in `lp:dsa:progress`; simulation inputs are not
-persisted. Run `node --test src/modules/dsa/lab/*.test.ts` to check the models.
+plain-language narration. The catalog separates linear and non-linear structures,
+and each structure guide covers its memory layout, operation costs, edge cases,
+trade-offs, and a self-test. Growth plots show example mathematical bounds,
+not timings of the teaching trace. Trace completion and spaced recall cards live
+in `lp:dsa:progress`; simulation inputs are not persisted. Run
+`node --test src/modules/dsa/lab/*.test.ts` to check the models and presets.
 
 ## The per-problem loop
 

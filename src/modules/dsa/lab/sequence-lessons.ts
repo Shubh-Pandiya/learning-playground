@@ -1,6 +1,6 @@
 import type { GridViz, HeapViz, ListViz, SetViz, Tone, TreeViz } from '../engine/types.ts';
 import { array, grid, integers, LabInputError, mapping, partsAt, queue, step } from './model.ts';
-import type { LabLesson, LabStep } from './model.ts';
+import type { LabCase, LabLesson, LabMethod, LabPractice, LabStep } from './model.ts';
 
 function choice(operation: string, options: readonly string[]): string {
   if (!operation) return options[0];
@@ -8,28 +8,58 @@ function choice(operation: string, options: readonly string[]): string {
   return operation;
 }
 
-const arrayOps = ['Read', 'Insert', 'Delete'] as const;
+function sequenceInput(input: string): [string, string] {
+  const parts = input.split(';').map((part) => part.trim());
+  if (parts.length > 2) throw new LabInputError('Use values; argument, with at most one semicolon.');
+  return [parts[0], parts[1] ?? ''];
+}
+
+function optionalValues(text: string, max = 8): number[] {
+  return text ? integers(text, 1, max) : [];
+}
+
+const arrayOps = ['Read', 'Insert', 'Delete', 'Update', 'Search', 'Traverse'] as const;
 const arrays: LabLesson = {
   id: 'arrays',
   title: 'Arrays',
   analogy: 'An array is a row of numbered lockers. You can go straight to locker 3, but making room in the middle means shifting what is already there.',
-  detail: 'Read an index, or watch a middle insertion or deletion move the suffix one cell at a time. Indexes start at 0.',
-  cost: 'Index access: O(1). This middle insert or delete: O(n) worst case. Insertion assumes there is room for one more item.',
+  detail: 'Read or update a zero-based index, scan in order, or watch insertion and deletion move the suffix one cell at a time.',
+  cost: 'Indexed read/write: O(1). Scan or middle insert/delete: O(n) worst case. Insertion assumes there is room for one more item.',
   pattern: 'two-pointers',
   example: '10,20,30,40; 1,99',
-  inputLabel: 'Values; index, new value (used only for Insert)',
+  inputLabel: 'Values; index (Read/Delete), index,value (Insert/Update), target (Search), or no argument (Traverse)',
   operations: arrayOps,
   run(input, operation) {
     const op = choice(operation, arrayOps);
-    const [text, command] = partsAt(input);
-    const values: (number | string)[] = integers(text);
-    const [i, value] = integers(command, 2, 2);
-    if (i < 0 || i > values.length || (i === values.length && op !== 'Insert')) {
-      throw new LabInputError(`Index must be from 0 to ${values.length - (op === 'Insert' ? 0 : 1)} for ${op.toLowerCase()}.`);
-    }
+    const [text, command] = sequenceInput(input);
+    const values: (number | string)[] = optionalValues(text);
     const frames = [step('Each cell has a fixed index.', array('Array', values))];
+    if (op === 'Search' || op === 'Traverse') {
+      const target = op === 'Search' ? integers(command, 1, 2)[0] : undefined;
+      for (let i = 0; i < values.length; i++) {
+        const match = target === values[i];
+        frames.push(step(match ? `Found ${target} first at index ${i}.` :
+          target === undefined ? `Visit index ${i}: ${values[i]}.` : `Index ${i} holds ${values[i]}, not ${target}.`,
+        array('Array', values, { index: i }, { [i]: match ? 'good' : 'active' })));
+        if (match) return frames;
+      }
+      frames.push(step(target === undefined ? `Visited all ${values.length} cells in order.` : `${target} was not found.`, array('Array', values)));
+      return frames;
+    }
+    const writes = op === 'Insert' || op === 'Update';
+    const [i, value] = integers(command, writes ? 2 : 1, 2);
+    const limit = values.length - (op === 'Insert' ? 0 : 1);
+    if (limit < 0) {
+      frames.push(step(`The array is empty; there is no index to ${op.toLowerCase()}.`, array('Array', values)));
+      return frames;
+    }
+    if (i < 0 || i > limit) throw new LabInputError(`Index must be from 0 to ${limit} for ${op.toLowerCase()}.`);
     if (op === 'Read') {
       frames.push(step(`Go straight to index ${i}; it holds ${values[i]}.`, array('Array', values, { index: i }, { [i]: 'good' })));
+    } else if (op === 'Update') {
+      const old = values[i];
+      values[i] = value;
+      frames.push(step(`Overwrite index ${i}: ${old} → ${value}. No other cells move.`, array('Array', values, { index: i }, { [i]: 'good' })));
     } else if (op === 'Insert') {
       values.push('—');
       frames.push(step('Open one empty cell at the end.', array('Array', values, { gap: values.length - 1 })));
@@ -56,39 +86,69 @@ const arrays: LabLesson = {
   },
 };
 
+const stringOps = ['Reverse', 'Read', 'Search', 'Traverse', 'Replace'] as const;
 const strings: LabLesson = {
   id: 'strings',
   title: 'Strings',
   analogy: 'Think of a printed word: to reverse it, read the letters from the end and write them on a fresh strip of paper.',
-  detail: 'Reverse a string without changing the original. Each diagram cell is one Unicode code point, which is not always a whole visible character (for example, a letter plus a combining accent).',
-  cost: 'O(n) time and O(n) extra space for the code points and output.',
+  detail: 'Each diagram cell is a Unicode code point, not necessarily a whole visible character. JavaScript stores strings as UTF-16 code units; this trace decodes code points and builds new text without mutating the original.',
+  cost: 'Code-point lookup/search/traversal takes O(n) time in the worst case. A scan can use O(1) working space; this trace materializes code points in O(n) space. Reverse and replace need O(n) output space.',
   pattern: 'two-pointers',
   example: 'CODE',
-  inputLabel: 'Text, 1–12 Unicode code points',
-  run(input) {
-    const chars = Array.from(input);
-    if (!chars.length || chars.length > 12 || !input.trim() || /[\r\n\t]/.test(input)) {
-      throw new LabInputError('Enter 1 to 12 Unicode code points on one line, with at least one non-space character and no tabs.');
+  inputLabel: 'Up to 12 code points; append |index (Read), |code point (Search), or |index,code point (Replace)',
+  operations: stringOps,
+  run(input, operation) {
+    const op = choice(operation, stringOps);
+    const withArgument = op === 'Read' || op === 'Search' || op === 'Replace';
+    const lastPipe = withArgument ? input.lastIndexOf('|') : -1;
+    const priorPipe = lastPipe === input.length - 1 ? input.slice(0, -1).lastIndexOf('|') : -1;
+    const delimiter = (op === 'Search' || op === 'Replace') && priorPipe >= 0 ? priorPipe : lastPipe;
+    const chars = Array.from(delimiter < 0 ? input : input.slice(0, delimiter));
+    const command = delimiter < 0 ? undefined : input.slice(delimiter + 1);
+    if (chars.length > 12 || /[\r\n\t]/.test(input)) {
+      throw new LabInputError('Enter at most 12 Unicode code points on one line, with no tabs.');
     }
+    const replacement = op === 'Replace' && command !== undefined ? /^(-?\d{1,2}),(.)$/u.exec(command) : undefined;
+    if (op === 'Replace' && command !== undefined && !replacement) throw new LabInputError('Use |index,code point (one character to write).');
+    const index = op === 'Read' && command !== undefined ? integers(command, 1, 1)[0] : Number(replacement?.[1] ?? 0);
+    const target = op === 'Search' ? command ?? chars[0] ?? 'a' : undefined;
+    if (target !== undefined && Array.from(target).length !== 1) throw new LabInputError('Search for one Unicode code point.');
+    const rebuild = op === 'Reverse' || op === 'Replace';
+    const outputName = op === 'Reverse' ? 'Reversed' : 'Rebuilt';
     const display = (c: string) => c === ' ' ? '␠' : c;
     const result: string[] = [];
-    const snapshot = (note: string, r?: number) => step(note,
-      array('Original', chars.map(display), r === undefined ? {} : { read: r }),
-      array('Reversed', result.map(display), r === undefined ? {} : { write: result.length - 1 }));
+    const snapshot = (note: string, r?: number) => step(note, array('Original', chars.map(display), r === undefined ? {} : { read: r }),
+      ...(rebuild ? [array(outputName, result.map(display), r === undefined ? {} : { write: result.length - 1 })] : []));
     const frames = [snapshot('The original string stays unchanged.')];
-    for (let i = chars.length - 1; i >= 0; i--) {
-      result.push(chars[i]);
-      frames.push(snapshot(`Read ${JSON.stringify(chars[i])} at index ${i} and append it to the new string.`, i));
+    if ((op === 'Read' || op === 'Replace') && (index < 0 || index >= chars.length)) {
+      frames.push(snapshot(`Index ${index} is out of bounds; the string has ${chars.length} code points.`));
+      return frames;
     }
-    frames.push(snapshot(`Reversed text: ${JSON.stringify(result.join(''))}.`));
-    return frames;
+    const finish = (note: string) => [...frames, snapshot(note)];
+    for (let offset = 0; offset < chars.length; offset++) {
+      const i = op === 'Reverse' ? chars.length - 1 - offset : offset;
+      const char = chars[i];
+      if (rebuild) {
+        const next = op === 'Replace' && i === index ? replacement?.[2] ?? 'X' : char;
+        result.push(next);
+        frames.push(snapshot(`At index ${i}, ${next === char ? 'copy' : 'substitute'} ${JSON.stringify(next)} into the new string.`, i));
+      } else {
+        const found = (op === 'Read' && i === index) || (op === 'Search' && char === target);
+        frames.push(snapshot(`${found ? 'Found' : 'Visit'} ${JSON.stringify(char)} at code-point index ${i}.`, i));
+        if (found) return frames;
+      }
+    }
+    return rebuild ? finish(`${outputName} text: ${JSON.stringify(result.join(''))}.`) :
+      finish(op === 'Search' ? `${JSON.stringify(target)} was not found.` : `Visited ${chars.length} code points in order.`);
   },
 };
 
-const hashOps = ['Add', 'Search', 'Delete'] as const;
+const setOps = ['Add', 'Search', 'Delete', 'Traverse'] as const;
+const mapOps = ['Add', 'Search', 'Delete', 'Update', 'Traverse'] as const;
 
 function hashLesson(isMap: boolean): LabLesson {
   type Entry = [number, number];
+  const operations = isMap ? mapOps : setOps;
   return {
     id: isMap ? 'hash-map' : 'hash-set',
     title: isMap ? 'Hash maps' : 'Hash sets',
@@ -97,11 +157,12 @@ function hashLesson(isMap: boolean): LabLesson {
     cost: 'With a good hash and resizing to keep buckets short, search and delete are expected O(1), and insertion is expected amortized O(1). A long chain takes O(n); this fixed four-bucket demo does not resize.',
     pattern: 'hashing',
     example: isMap ? '1:10,5:50,2:20; 9:90' : '1,5,2; 9',
-    inputLabel: isMap ? 'Up to 6 key:value entries; key (or key:value for Add; key alone uses value 0)' : 'Up to 6 keys; key for the chosen operation',
-    operations: hashOps,
+    inputLabel: isMap ? 'Up to 6 key:value entries; key (Search/Delete) or key:value (Add/Update); no argument for Traverse' :
+      'Up to 6 keys; key for Add/Search/Delete, or no argument for Traverse',
+    operations,
     run(input, operation) {
-      const op = choice(operation, hashOps);
-      const [text, query] = partsAt(input);
+      const op = choice(operation, operations);
+      const [text, query] = sequenceInput(input);
       function entry(token: string, optionalValue = false): Entry {
         const pair = token.split(':').map((part) => part.trim());
         if ((isMap && !optionalValue && pair.length !== 2) || pair.length > 2 || (!isMap && pair.length !== 1)) {
@@ -109,9 +170,9 @@ function hashLesson(isMap: boolean): LabLesson {
         }
         return [integers(pair[0], 1, 1)[0], pair.length === 2 ? integers(pair[1], 1, 1)[0] : 0];
       }
-      const initial = isMap ? text.split(',').map((token) => entry(token)) : integers(text, 1, 6).map((key): Entry => [key, 0]);
+      const initial = !text ? [] : isMap ? text.split(',').map((token) => entry(token)) : optionalValues(text, 6).map((key): Entry => [key, 0]);
       if (initial.length > 6) throw new LabInputError('Enter at most 6 initial entries.');
-      const target = entry(query, true);
+      const target = op === 'Traverse' ? null : entry(query, op !== 'Update');
       const buckets: Entry[][] = [[], [], [], []];
       const snapshot = (note: string, bucket?: number, selected?: number) => {
         const width = Math.max(1, ...buckets.map((entries) => entries.length));
@@ -132,10 +193,18 @@ function hashLesson(isMap: boolean): LabLesson {
         };
         return step(note, bucketViz, isMap ? mapping('Map contents', entries, activeKey) : setViz);
       };
-      const frames = [snapshot('Start with four empty buckets.')];
+      const frames: LabStep[] = [];
+      const bucketOf = (key: number) => ((key % 4) + 4) % 4;
+      for (const pair of initial) {
+        const chain = buckets[bucketOf(pair[0])];
+        const i = chain.findIndex(([key]) => key === pair[0]);
+        if (i < 0) chain.push(pair);
+        else if (isMap) chain[i] = pair;
+      }
+      frames.push(snapshot('Start with the initial entries in four buckets. Each bucket stores a chain.'));
       function apply(pair: Entry, action: string) {
         const [key, value] = pair;
-        const hash = ((key % 4) + 4) % 4;
+        const hash = bucketOf(key);
         const chain = buckets[hash];
         frames.push(snapshot(`Hash ${key} to bucket ${hash}; other buckets are not searched.`, hash));
         let i = 0;
@@ -158,12 +227,24 @@ function hashLesson(isMap: boolean): LabLesson {
         } else if (action === 'Delete') {
           chain.splice(i, 1);
           frames.push(snapshot(`Remove key ${key} and keep the other entries in the chain.`, hash));
+        } else if (action === 'Update') {
+          const old = chain[i][1];
+          chain[i] = pair;
+          frames.push(snapshot(`Update key ${key}: ${old} → ${value}.`, hash, i));
         } else {
           frames.push(snapshot(isMap ? `Found ${key}: its value is ${chain[i][1]}.` : `Found ${key}: it belongs to the set.`, hash, i));
         }
       }
-      for (const pair of initial) apply(pair, 'Add');
-      apply(target, op);
+      if (target) apply(target, op);
+      else {
+        for (const [bucket, chain] of buckets.entries()) {
+          if (!chain.length) frames.push(snapshot(`Bucket ${bucket} is empty.`, bucket));
+          for (const [i, [key, value]] of chain.entries()) {
+            frames.push(snapshot(`Visit ${isMap ? `${key}: ${value}` : key} in bucket ${bucket}.`, bucket, i));
+          }
+        }
+        frames.push(snapshot(`Visited ${buckets.flat().length} entries in bucket order (not sorted order).`));
+      }
       return frames;
     },
   };
@@ -179,7 +260,7 @@ function linkedNodes(values: number[]): ListViz['nodes'] {
   return values.map((value, i) => ({ id: String(i), label: String(value), next: i + 1 < values.length ? String(i + 1) : null }));
 }
 
-const listOps = ['Delete', 'Search', 'Prepend'] as const;
+const listOps = ['Delete', 'Search', 'Prepend', 'Traverse'] as const;
 const linkedList: LabLesson = {
   id: 'linked-list',
   title: 'Singly linked lists',
@@ -188,14 +269,14 @@ const linkedList: LabLesson = {
   cost: 'Search and delete by value: O(n) time. Prepend or bypass a node given its predecessor: O(1) time. Each node stores one next link.',
   pattern: 'linked-list',
   example: '3,7,7,9; 7',
-  inputLabel: 'List values; target value (or new head for Prepend)',
+  inputLabel: 'List values; target value (or new head for Prepend); no argument for Traverse',
   operations: listOps,
   run(input, operation) {
     const op = choice(operation, listOps);
-    const [text, targetText] = partsAt(input);
-    const nodes = linkedNodes(integers(text));
-    const [target] = integers(targetText, 1, 1);
-    let head: string | null = nodes[0].id;
+    const [text, targetText] = sequenceInput(input);
+    const nodes = linkedNodes(optionalValues(text));
+    const target = op === 'Traverse' ? undefined : integers(targetText, 1, 1)[0];
+    let head: string | null = nodes[0]?.id ?? null;
     const snapshot = (note: string, current?: string | null, prev?: string | null, tone: Tone = 'active') =>
       step(note, listDiagram('List', nodes, { head, ...(current === undefined ? {} : { current }), ...(prev === undefined ? {} : { prev }) },
         current === undefined || current === null ? {} : { [current]: tone }));
@@ -223,17 +304,17 @@ const linkedList: LabLesson = {
         }
         return frames;
       }
-      frames.push(snapshot(`${node.label} is not ${target}; follow its next link.`, current, prev));
+      frames.push(snapshot(`${target === undefined ? `Visit ${node.label}` : `${node.label} is not ${target}`}; follow its next link.`, current, prev));
       prev = current;
       current = node.next;
     }
-    frames.push(snapshot(`Reached the end without finding ${target}.`, null, prev));
+    frames.push(snapshot(target === undefined ? `Reached null after visiting ${nodes.length} nodes.` : `Reached the end without finding ${target}.`, null, prev));
     return frames;
   },
 };
 
-const stackOps = ['Push', 'Pop', 'Peek'] as const;
-const dequeOps = ['Enqueue', 'Dequeue', 'Push front', 'Pop back'] as const;
+const stackOps = ['Push', 'Pop', 'Peek', 'Size', 'Is empty'] as const;
+const dequeOps = ['Enqueue', 'Dequeue', 'Push front', 'Pop back', 'Peek front', 'Peek back', 'Size', 'Is empty'] as const;
 
 function endLesson(stack: boolean): LabLesson {
   const operations = stack ? stackOps : dequeOps;
@@ -245,26 +326,30 @@ function endLesson(stack: boolean): LabLesson {
     cost: stack ? 'Peek and pop are O(1); push is amortized O(1) with a resizable array.' : 'A circular buffer provides O(1) removal at either end and amortized O(1) insertion if it can grow. These diagrams show logical order, not the circular buffer layout.',
     pattern: stack ? 'stack' : 'tree-bfs',
     example: '4,7,9; 2',
-    inputLabel: stack ? 'Values, bottom to top; new value for Push' : 'Values, front to back; new value for Enqueue or Push front',
+    inputLabel: stack ? 'Values, bottom to top; add ; new value for Push' : 'Values, front to back; add ; new value for Enqueue or Push front',
     operations,
     run(input, operation) {
       const op = choice(operation, operations);
-      const [text, extra] = partsAt(input);
-      const items = integers(text);
-      const [value] = integers(extra, 1, 1);
+      const [text, extra] = sequenceInput(input);
+      const items = optionalValues(text);
       const title = stack ? 'Stack' : 'Queue / deque';
       const snapshot = (note: string, active = -1) => step(note, queue(title, items, stack ? 'stack' : 'queue', active));
       const frames = [snapshot(stack ? 'Only the top is available.' : 'The front is on the left; the back is on the right.')];
-      const front = op === 'Dequeue' || op === 'Push front';
+      const front = op === 'Dequeue' || op === 'Push front' || op === 'Peek front';
       const end = front ? 'front' : stack ? 'top' : 'back';
       const index = front ? 0 : items.length - 1;
       if (op === 'Push' || op === 'Enqueue' || op === 'Push front') {
+        const [value] = integers(extra, 1, 1);
         if (front) items.unshift(value);
         else items.push(value);
         frames.push(snapshot(`Add ${value} at the ${end}.`, front ? 0 : items.length - 1));
+      } else if (op === 'Size' || op === 'Is empty') {
+        frames.push(snapshot(op === 'Size' ? `Size is ${items.length}.` : `Is empty: ${items.length === 0}.`));
+      } else if (!items.length) {
+        frames.push(snapshot(`The ${title.toLowerCase()} is empty; there is no ${end} item.`));
       } else {
         frames.push(snapshot(`The ${end} item is ${items[index]}.`, index));
-        if (op !== 'Peek') {
+        if (!op.startsWith('Peek')) {
           const removed = front ? items.shift() : items.pop();
           frames.push(snapshot(`Remove ${removed} from the ${end}.`));
         }
@@ -274,18 +359,22 @@ function endLesson(stack: boolean): LabLesson {
   };
 }
 
+const heapOps = ['Build and extract', 'Heapify', 'Insert', 'Extract min', 'Peek'] as const;
 const minHeap: LabLesson = {
   id: 'heap',
   title: 'Heaps and priority queues',
   analogy: 'A repair crew tackles the most urgent job first, not necessarily the one that arrived first. Here, a smaller number means higher priority.',
-  detail: 'Build a min-heap by inserting each value, then remove the minimum. Only parents must be no larger than their children; the array itself need not be sorted.',
-  cost: 'Peek: O(1). Each insert and extract-min: O(log n). This repeated-insert build costs O(n log n) worst case; bottom-up heapify can build in O(n).',
+  detail: 'Insert and bubble up, extract and sift down, or build bottom-up from an unsorted array. Only parents must be no larger than their children; the array itself need not be sorted.',
+  cost: 'Peek: O(1). Insert and extract-min: O(log n) given space to insert. Building takes O(n) by bottom-up heapify or O(n log n) by repeated insertions in the worst case.',
   pattern: 'heap',
   example: '7,3,5,1,4,2',
-  inputLabel: 'Priorities, in arrival order',
-  run(input) {
-    const values = integers(input);
-    const heap: number[] = [];
+  inputLabel: 'Comma-separated priorities; optionally add ; priority for Insert (defaults to 0)',
+  operations: heapOps,
+  run(input, operation) {
+    const op = choice(operation, heapOps);
+    const [text, extra] = sequenceInput(input);
+    const values = optionalValues(text);
+    const heap = op === 'Build and extract' ? [] : [...values];
     const snapshot = (note: string, a?: number, b?: number) => {
       const tones: HeapViz['tones'] = {};
       if (a !== undefined) tones[a] = 'active';
@@ -293,8 +382,8 @@ const minHeap: LabLesson = {
       const diagram: HeapViz = { kind: 'heap', name: 'Min-heap', values: heap.map(String), tones };
       return step(note, diagram);
     };
-    const frames = [snapshot('Start with an empty priority queue.')];
-    for (const value of values) {
+    const frames: LabStep[] = [];
+    function insert(value: number) {
       let i = heap.push(value) - 1;
       frames.push(snapshot(`Append ${value} at the next open position.`, i));
       while (i > 0) {
@@ -309,26 +398,48 @@ const minHeap: LabLesson = {
         i = parent;
       }
     }
-    const min = heap[0];
-    frames.push(snapshot(`${min} is the minimum because it is at the root.`, 0));
-    const last = heap.pop()!;
-    if (heap.length) {
-      heap[0] = last;
-      frames.push(snapshot(`Remove ${min}; move the last value ${last} to the root.`, 0));
-      let i = 0;
+    function sink(start: number, show = true) {
+      let i = start;
       while (2 * i + 1 < heap.length) {
         const left = 2 * i + 1;
         const right = left + 1;
         const child = right < heap.length && heap[right] < heap[left] ? right : left;
         if (heap[i] <= heap[child]) {
-          frames.push(snapshot(`${heap[i]} is no larger than its smallest child ${heap[child]}; stop sinking.`, i, child));
+          if (show) frames.push(snapshot(`${heap[i]} is no larger than its smallest child ${heap[child]}; stop sinking.`, i, child));
           break;
         }
-        const smaller = heap[child];
-        [heap[i], heap[child]] = [heap[child], heap[i]];
-        frames.push(snapshot(`Swap ${last} with its smaller child ${smaller}.`, child, i));
+        const [parent, smaller] = [heap[i], heap[child]];
+        [heap[i], heap[child]] = [smaller, parent];
+        if (show) frames.push(snapshot(`Swap ${parent} with its smaller child ${smaller}.`, child, i));
         i = child;
       }
+    }
+    if (op === 'Build and extract') {
+      frames.push(snapshot('Start with an empty priority queue.'));
+      for (const value of values) insert(value);
+    } else {
+      const show = op === 'Heapify';
+      if (show) frames.push(snapshot('Copy the supplied order into the heap array. Leaves already satisfy the heap rule.'));
+      for (let i = Math.floor(heap.length / 2) - 1; i >= 0; i--) {
+        if (show) frames.push(snapshot(`Sift down index ${i}; both child subtrees are already heaps.`, i));
+        sink(i, show);
+      }
+      if (show) return [...frames, snapshot('Heapify is complete; all parents satisfy the heap rule.')];
+      frames.push(snapshot('The starting priorities are already arranged as a min-heap.'));
+      if (op === 'Insert') {
+        insert(extra ? integers(extra, 1, 1)[0] : 0);
+        return frames;
+      }
+    }
+    if (!heap.length) return [...frames, snapshot('The heap is empty; there is no minimum.')];
+    const min = heap[0];
+    frames.push(snapshot(`${min} is the minimum because it is at the root.`, 0));
+    if (op === 'Peek') return frames;
+    const last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      frames.push(snapshot(`Remove ${min}; move the last value ${last} to the root.`, 0));
+      sink(0);
     }
     frames.push(snapshot(`Extracted ${min}. The remaining values satisfy the heap rule.`));
     return frames;
@@ -356,6 +467,7 @@ function updateAndRange(input: string) {
 }
 
 const rangeInputLabel = 'Values; index,new value; left,right (zero-based, inclusive range)';
+const rangeOps = ['Update and sum', 'Build', 'Update', 'Range sum'] as const;
 
 const segmentTree: LabLesson = {
   id: 'segment-tree',
@@ -366,7 +478,9 @@ const segmentTree: LabLesson = {
   pattern: 'prefix-sum',
   example: '2,1,4,3,5; 2,8; 1,3',
   inputLabel: rangeInputLabel,
-  run(input) {
+  operations: rangeOps,
+  run(input, operation) {
+    const op = choice(operation, rangeOps);
     const { values, index, value, left, right } = updateAndRange(input);
     interface Segment { id: string; l: number; r: number; sum: number | null; children: Segment[] }
     const segments: Segment[] = [];
@@ -399,8 +513,7 @@ const segmentTree: LabLesson = {
       return node.sum;
     }
     build(root);
-    frames.push(snapshot(`Replace index ${index}: ${values[index]} → ${value}. Follow the ranges that contain that index.`));
-    values[index] = value;
+    if (op === 'Build') return frames;
     function update(node: Segment) {
       if (node.children.length) {
         const [a, b] = node.children;
@@ -413,7 +526,12 @@ const segmentTree: LabLesson = {
         frames.push(snapshot(`Set leaf ${index} to ${value}.`, node, 'good'));
       }
     }
-    update(root);
+    if (op !== 'Range sum') {
+      frames.push(snapshot(`Replace index ${index}: ${values[index]} → ${value}. Follow the ranges that contain that index.`));
+      values[index] = value;
+      update(root);
+      if (op === 'Update') return frames;
+    }
     let total = 0;
     frames.push(snapshot(`Find the sum for [${left}, ${right}] with no overlap between the pieces we add.`, undefined, 'active', true, total));
     function query(node: Segment) {
@@ -429,7 +547,7 @@ const segmentTree: LabLesson = {
       }
     }
     query(root);
-    frames.push(snapshot(`Range [${left}, ${right}] sums to ${total} after the update.`, undefined, 'active', true, total));
+    frames.push(snapshot(`Range [${left}, ${right}] sums to ${total}${op === 'Update and sum' ? ' after the update' : ''}.`, undefined, 'active', true, total));
     return frames;
   },
 };
@@ -443,7 +561,9 @@ const fenwickTree: LabLesson = {
   pattern: 'prefix-sum',
   example: '2,1,4,3,5; 2,8; 1,3',
   inputLabel: rangeInputLabel,
-  run(input) {
+  operations: rangeOps,
+  run(input, operation) {
+    const op = choice(operation, rangeOps);
     const { values, index, value, left, right } = updateAndRange(input);
     const bit = Array<number>(values.length + 1).fill(0);
     const lowBit = (i: number) => i & -i;
@@ -465,12 +585,16 @@ const fenwickTree: LabLesson = {
         frames.push(snapshot(`Pass that block sum to cell ${parent}, which covers a larger block.`, i, parent));
       }
     }
-    const delta = value - values[index];
-    values[index] = value;
-    frames.push(snapshot(`Set index ${index} to ${value}; each covering cell changes by ${delta}.`, index + 1));
-    for (let i = index + 1; i < bit.length; i += lowBit(i)) {
-      bit[i] += delta;
-      frames.push(snapshot(`Cell ${i} becomes ${bit[i]}. Its block length is ${lowBit(i)}, so the next candidate is ${i + lowBit(i)}.`, i, i + lowBit(i)));
+    if (op === 'Build') return frames;
+    if (op !== 'Range sum') {
+      const delta = value - values[index];
+      values[index] = value;
+      frames.push(snapshot(`Set index ${index} to ${value}; each covering cell changes by ${delta}.`, index + 1));
+      for (let i = index + 1; i < bit.length; i += lowBit(i)) {
+        bit[i] += delta;
+        frames.push(snapshot(`Cell ${i} becomes ${bit[i]}. Its block length is ${lowBit(i)}, so the next candidate is ${i + lowBit(i)}.`, i, i + lowBit(i)));
+      }
+      if (op === 'Update') return frames;
     }
     function prefix(count: number): number {
       let sum = 0;
@@ -488,21 +612,45 @@ const fenwickTree: LabLesson = {
   },
 };
 
+const matrixOps = ['Transpose', 'Read', 'Update', 'Traverse'] as const;
 const matrix: LabLesson = {
   id: 'matrix',
   title: 'Matrices',
   analogy: 'A spreadsheet has both rows and columns. Transposing it turns every row into a column, like switching which side of a seating plan you read from.',
-  detail: 'Copy each cell at (row, column) to (column, row). A rectangular matrix swaps its dimensions when transposed; this is a transpose, not a rotation.',
-  cost: 'An r × c matrix takes O(r × c) time to transpose and O(r × c) space for the new matrix.',
+  detail: 'Access a zero-based row and column, visit cells in row-major order, or transpose by copying (row, column) to (column, row).',
+  cost: 'Indexed read/write: O(1). Traversal and transpose: O(rows × columns) time. Transpose uses O(rows × columns) output space.',
   pattern: 'matrix',
   example: '1,2,3; 4,5,6',
-  inputLabel: '1–4 rows separated by semicolons; 1–5 comma-separated integers per row',
-  run(input) {
-    const rows = input.split(';');
+  inputLabel: '1–4 semicolon-separated rows of 1–5 integers; add |row,col (Read) or |row,col,value (Update)',
+  operations: matrixOps,
+  run(input, operation) {
+    const op = choice(operation, matrixOps);
+    const [text, command, ...extra] = input.split('|');
+    if (extra.length) throw new LabInputError('Use one | between the matrix and the cell argument.');
+    const rows = text.split(';');
     if (rows.length > 4) throw new LabInputError('Enter at most 4 matrix rows.');
     const source = rows.map((row) => integers(row, 1, 5));
     const width = source[0].length;
     if (source.some((row) => row.length !== width)) throw new LabInputError('Each matrix row must have the same number of columns.');
+    if (op === 'Read' || op === 'Update') {
+      const size = op === 'Read' ? 2 : 3;
+      const [r, c, value] = command === undefined ? [0, 0, 0] : integers(command, size, size);
+      if (r < 0 || r >= source.length || c < 0 || c >= width) {
+        throw new LabInputError(`Use a row from 0 to ${source.length - 1} and a column from 0 to ${width - 1}.`);
+      }
+      const initial = step('First select the row, then the column.', grid('Matrix', source, [r, c]));
+      const old = source[r][c];
+      if (op === 'Update') source[r][c] = value;
+      return [initial, step(op === 'Read' ? `Read (${r}, ${c}): ${old}.` : `Overwrite (${r}, ${c}): ${old} → ${value}.`, grid('Matrix', source, [r, c]))];
+    }
+    if (op === 'Traverse') {
+      const frames = [step('Read each row left to right before advancing to the next row.', grid('Matrix', source))];
+      for (let r = 0; r < source.length; r++) {
+        for (let c = 0; c < width; c++) frames.push(step(`Visit (${r}, ${c}): ${source[r][c]}.`, grid('Matrix', source, [r, c])));
+      }
+      frames.push(step(`Visited all ${source.length * width} cells.`, grid('Matrix', source)));
+      return frames;
+    }
     const target = Array.from({ length: width }, () => Array<number | string>(source.length).fill('—'));
     const snapshot = (note: string, row?: number, col?: number) => step(note,
       grid('Original', source, row === undefined || col === undefined ? undefined : [row, col]),
@@ -523,6 +671,93 @@ export const sequenceStructures: LabLesson[] = [
   arrays, strings, hashLesson(true), hashLesson(false), linkedList, endLesson(true), endLesson(false),
   minHeap, segmentTree, fenwickTree, matrix,
 ];
+
+const method = (operation: string, time = 'O(1)', growth: LabMethod['growth'] = 'constant', space = 'O(1) extra', input?: string): LabMethod =>
+  ({ operation, name: operation, time, growth, space, input });
+const preset = (operation: string, input: string, label: string, note: string): LabCase => ({ operation, input, label, note });
+const hashMethod = (op: string) => op === 'Traverse'
+  ? method(op, 'O(n + buckets)', 'linear')
+  : method(op, `Expected ${op === 'Add' ? 'amortized ' : ''}O(1); O(n) worst case`, 'linear', op === 'Add' ? 'O(n) on resize' : 'O(1) extra',
+    op === 'Update' ? '-3:7,1:10,5:50; 1:99' : undefined);
+const rangeMethods = (recursive: boolean) => {
+  const space = recursive ? 'O(log n) call stack' : 'O(1) extra';
+  return [method('Build', 'O(n)', 'linear', 'O(n) stored'), ...['Update', 'Range sum', 'Update and sum'].map((op) =>
+    method(op, 'O(log n) after build', 'log', space))];
+};
+const rangeCases = [
+  preset('Range sum', '2,-1,4,3,5; 0,-8; 0,4', 'Sum the entire unchanged range', 'Query without applying the supplied update.'),
+  preset('Update and sum', '2,-1,4,3,5; 0,-8; 0,0', 'Update the first index', 'Replace a value with a negative number, then query that singleton.'),
+  preset('Update', '3; 0,3; 0,0', 'Same-value update on a singleton', 'The stored sum does not change.'),
+];
+
+export const sequencePractice: LabPractice = {
+  arrays: {
+    methods: [method('Read'), method('Update'), method('Insert', 'O(n) worst case', 'linear'), method('Delete', 'O(n) worst case', 'linear'),
+      method('Search', 'O(n) worst case', 'linear', 'O(1) extra', '10,20,20,40; 20'), method('Traverse', 'O(n)', 'linear')],
+    cases: [preset('Insert', '10,20,30; 0,9', 'Insert at the start', 'Every old element moves one slot right.'),
+      preset('Insert', '; 0,9', 'Insert into an empty array', 'The first new value uses index zero.'),
+      preset('Delete', '10; 0', 'Delete the only value', 'There are no following values to shift.'),
+      preset('Search', '10,20,20; 7', 'Search for a missing value', 'Read every occupied cell before declaring a miss.')],
+  },
+  strings: {
+    methods: [method('Reverse', 'O(n)', 'linear', 'O(n) output'), method('Read', 'O(n) worst case', 'linear', 'O(1) to scan', 'A😊B|1'),
+      method('Search', 'O(n) worst case', 'linear', 'O(1) to scan', 'A😊B|😊'), method('Traverse', 'O(n)', 'linear', 'O(1) to scan'),
+      method('Replace', 'O(n)', 'linear', 'O(n) output', 'A😊B|1,é')],
+    cases: [preset('Read', 'A😊B|1', 'Read a supplementary code point', 'The emoji occupies two UTF-16 code units but one code-point position.'),
+      preset('Read', 'A😊B|3', 'Read past the end', 'Index three is not a valid code-point index.'),
+      preset('Replace', 'A😊B|1,é', 'Replace without mutation', 'Write into a fresh output while preserving the original.'),
+      preset('Reverse', '', 'Reverse an empty string', 'There are no code points to copy.')],
+  },
+  'hash-map': {
+    methods: mapOps.map(hashMethod),
+    cases: [preset('Update', '-3:7,1:10,5:50; 1:99', 'Update inside a collision chain', 'Matching key 1 leaves the other colliding keys intact.'),
+      preset('Update', '1:10; 5:50', 'Update a missing key', 'Update only changes existing keys, even when the bucket is occupied.'),
+      preset('Search', '; 9', 'Look up in an empty map', 'An empty bucket ends the search immediately.')],
+  },
+  'hash-set': {
+    methods: setOps.map(hashMethod),
+    cases: [preset('Add', '-3,1,5; 1', 'Add an existing member', 'Compare colliding keys; keep only one copy of 1.'),
+      preset('Delete', '1,5,9; 5', 'Remove inside a collision chain', 'The other keys that share the bucket remain.'),
+      preset('Delete', '; 5', 'Delete from an empty set', 'There is no matching key to remove.')],
+  },
+  'linked-list': {
+    methods: [method('Prepend'), method('Search', 'O(n)', 'linear'), method('Delete', 'O(n) by value', 'linear'), method('Traverse', 'O(n)', 'linear')],
+    cases: [preset('Delete', '3,7,7,9; 7', 'Delete the first duplicate', 'Reconnect the predecessor to the second copy.'),
+      preset('Delete', '3; 3', 'Remove the only node', 'The head becomes null.'),
+      preset('Prepend', '; 3', 'Create the first node', 'The new head has a null next link.')],
+  },
+  stack: {
+    methods: stackOps.map((op) => op === 'Push' ? method(op, 'Amortized O(1); O(n) on grow', 'linear', 'O(n) on grow') : method(op)),
+    cases: [preset('Pop', '4,7,9', 'Pop the top', 'Remove the most recently pushed item.'),
+      preset('Pop', '', 'Pop an empty stack', 'No item is available; the stack remains empty.'),
+      preset('Peek', '4', 'Peek at the only item', 'Read without removing it.')],
+  },
+  'queue-deque': {
+    methods: dequeOps.map((op) => op === 'Enqueue' || op === 'Push front'
+      ? method(op, 'Amortized O(1); O(n) on grow', 'linear', 'O(n) on grow') : method(op)),
+    cases: [preset('Peek back', '4,7,9', 'Peek at the back', 'Read the back while leaving all three items in place.'),
+      preset('Dequeue', '', 'Dequeue from empty', 'No front item can be removed.'),
+      preset('Pop back', '4', 'Remove the last item', 'Both ends now have no item.')],
+  },
+  heap: {
+    methods: [method('Build and extract', 'O(n log n) worst case', 'nlogn', 'O(n) stored'), method('Heapify', 'O(n)', 'linear', 'O(1) in place'),
+      method('Insert', 'O(log n) with room', 'log', 'O(1) extra', '7,3,5,1,4,2; -2'),
+      method('Extract min', 'O(log n)', 'log'), method('Peek')],
+    cases: [preset('Heapify', '6,4,3,-1,4,-2,2', 'Heapify duplicates and negatives', 'Work backward from the last parent; children are heaps before their parents.'),
+      preset('Extract min', '-2', 'Extract the only item', 'There is no replacement root.'),
+      preset('Extract min', '', 'Extract from an empty heap', 'An empty heap has no minimum.')],
+  },
+  'segment-tree': { methods: rangeMethods(true), cases: rangeCases },
+  'fenwick-tree': { methods: rangeMethods(false), cases: rangeCases },
+  matrix: {
+    methods: [method('Read', 'O(1)', 'constant', 'O(1) extra', '1,2,3; 4,5,6|1,2'),
+      method('Update', 'O(1)', 'constant', 'O(1) extra', '1,2,3; 4,5,6|1,2,7'),
+      method('Traverse', 'O(rows × cols)', 'linear'), method('Transpose', 'O(rows × cols)', 'linear', 'O(rows × cols) output')],
+    cases: [preset('Transpose', '1,2,3', 'Transpose one row', 'The result is a three-row column.'),
+      preset('Update', '7|0,0,-3', 'Update a single cell', 'Only one cell is present, and it is overwritten.'),
+      preset('Traverse', '1; 2; 3', 'Walk one column', 'Advance to the next row after each visit.')],
+  },
+};
 
 const sortOps = ['Insertion sort', 'Merge sort', 'Quicksort'] as const;
 const sorting: LabLesson = {

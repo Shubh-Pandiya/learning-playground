@@ -11,11 +11,12 @@ A local, one-stop mastery hub of interactive, drag-and-drop playgrounds, organis
 
 ### DSA Visual Lab
 
-Open **DSA → Visual Lab** to step through core data structures and algorithms.
-Each lesson includes editable examples, diagrams, step narration, complexity, and
-links to related patterns and problems. Use **Predict before stepping** to guess
-the next action before revealing it. Finishing a trace saves lesson completion,
-not your input, with the rest of your DSA progress.
+Open **DSA → Visual Lab** to explore linear structures, non-linear structures,
+and algorithms. Each structure lesson pairs short theory with memory diagrams,
+runnable methods and edge cases, time and extra-space growth graphs,
+method costs, and a backend scenario. Use **Predict before stepping** to guess the next
+action, or take the quick self-test to schedule a recall review. Trace completion
+and review dates are saved with your DSA progress; your simulation inputs are not.
 
 ### Designing Data-Intensive Applications
 
