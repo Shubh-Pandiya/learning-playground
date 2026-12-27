@@ -10,7 +10,7 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 
 | rule | status | evidence | next step |
 |---|---|---|---|
-| L1 | partial | `pages/Lesson.tsx:40`: "Interview mastery" rapid-fire repeats `l.points`, whose answers are shown in full at line 35. | Add 5 distinct rapid-fire probes per lesson (same fix as Databases DB-01). |
+| L1 | met | Predict step gates the study view. "Interview mastery" shows 5 rapid-fire probes per lesson (`rapid`) that differ from the study points; `course.test.ts` enforces this. | — |
 | L2 | met | `schedule.ts`: `LADDER = [1, 3, 7, 21]`, lapse returns tomorrow; due reviews reported to home. |  |
 | L3 | met | `schedule.ts` `interleave()` and the Mix step (`MixedPair`). |  |
 | L4 | partial | Capstones have worked/faded/solo modes; lessons do not. | Add a short worked example then a faded exercise to each lesson. |

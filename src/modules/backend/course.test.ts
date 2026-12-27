@@ -19,6 +19,9 @@ test('all competency areas have authored mechanisms, diagrams, exercises and spe
   const allowed = ['/system-design/path', '/databases', '/kafka', '/sql/lab', '/sql/isolation', '/sql/indexes', '/java-spring', '/ai'];
   for (const l of LESSONS) {
     assert.equal(l.points.length, 5, l.id); assert.equal(l.scenarios.length, 2, l.id);
+    assert.equal(l.rapid.length, 5, `${l.id}: 5 rapid-fire`);
+    const pointQs = new Set(l.points.map((x) => x.q));
+    for (const r of l.rapid) assert.ok(!pointQs.has(r.q) && r.a.length > 20, `${l.id}: rapid-fire differs from study points`);
     for (const text of [l.analogy, l.use, l.failure, l.tradeoff, l.tools, l.lab.task, l.lab.expect, l.math.caveat]) assert.ok(text.length > 35, `${l.id}: ${text}`);
     for (const p of l.points) assert.ok(p.q && p.a.length > 35 && p.why.length > 25, l.id);
     for (const s of l.scenarios) assert.ok(s.q.length > 25 && s.a.length > 60, l.id);
