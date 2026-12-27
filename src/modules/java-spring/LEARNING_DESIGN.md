@@ -1,5 +1,7 @@
 # Java and Spring Boot: teach first, then retrieve
 
+This course follows the site-wide [learning standard](../../../LEARNING_STANDARD.md). The checklist at the end scores it against each rule; run `npm run test:learning-standard` to check it.
+
 ## Three tracks (current structure)
 
 User feedback: earlier versions assumed prior knowledge, used jargon and asked
@@ -260,3 +262,22 @@ Validate content and executable Java outputs:
 The content checks always run; the actual Java-output check is explicitly skipped
 if Java is unavailable. Eight standard-library examples run against the installed
 JDK; Spring traces are explanatory models, not Spring integration tests.
+
+## Learning standard checklist: Java & Spring Boot
+
+Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but weak or only in some places; `gap` = missing.
+
+| rule | status | evidence | next step |
+|---|---|---|---|
+| L1 | met | `basics/lesson.tsx:112-113`: quiz locked until visual steps are seen; depth topics predict before reveal. |  |
+| L2 | met | `store.ts:46-60`: SM-2 due-card queue; due reviews reported to home. |  |
+| L3 | partial | `store.ts:48-53`: review alternates Java and Spring, but lesson quizzes are single-topic. | Draw review sessions from all topics and question types. |
+| L4 | met | Interview path goes worked example, faded example, diagnosis (`LEARNING_DESIGN.md`). |  |
+| L5 | met | `basics/lesson.tsx:98-102`: step-through visual tied to highlighted code with an explanation. |  |
+| L6 | partial | Analogy before each visual; no "picture it" prompt. | Add a "picture it" prompt before each visual. |
+| L7 | partial | Basics lessons teach first, then quiz. | Add a prediction prompt before each basics lesson. |
+| L8 | partial | `basics/lesson.tsx:102`: explain-back prompt with no reference to compare. | Add a model explanation and checklist after explain-back. |
+| L9 | gap | No timed interview practice. | Add timed interview rounds with feedback on missed points. |
+| L10 | met | Graded quizzes and step-through visuals in every lesson. |  |
+| L11 | partial | Depth and interview content uses terms without first-use definitions. | Define each term plainly at first use. |
+| L12 | partial | Code-linked visuals; no full predict, run, change, write (PRIMM) loop per unit. | Add a PRIMM sequence with a code-tracing question per unit. |

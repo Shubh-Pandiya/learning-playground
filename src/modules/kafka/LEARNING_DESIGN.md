@@ -1,5 +1,7 @@
 # Kafka Playground: learning design
 
+This course follows the site-wide [learning standard](../../../LEARNING_STANDARD.md). The checklist at the end scores it against each rule; run `npm run test:learning-standard` to check it.
+
 Goal: build **engineering judgment** about event streaming, not just Kafka vocabulary. Given a system and its requirements, the learner should:
 
 - choose a sound Kafka design,
@@ -89,3 +91,22 @@ The engine is a steady-state analytical model plus a visual tick, not a real bro
 
 - Numbers are representative.
 - Effects are directionally faithful and deterministic, so predictions can be graded.
+
+## Learning standard checklist: Kafka
+
+Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but weak or only in some places; `gap` = missing.
+
+| rule | status | evidence | next step |
+|---|---|---|---|
+| L1 | met | `pages/Lesson.tsx:62,132-169`: learn steps gate the reveal on a prediction. |  |
+| L2 | met | SM-2 cards; due reviews reported to home (`store.ts`). |  |
+| L3 | met | Interleaved review; incident drills mix lessons. |  |
+| L4 | met | Learn (worked), Build (faded), Challenge (new domain). |  |
+| L5 | partial | `pages/Lesson.tsx:83-91`: canvas traces changes, but not every step has a plain-words caption beside it. | Add a one-line caption per canvas step saying what changed and why. |
+| L6 | partial | Varied domains; no everyday analogy or "picture it" prompt per lesson. | Add an analogy and a "picture it" prompt to each Learn view. |
+| L7 | met | `pages/Lab.tsx:69`: Chaos asks for a prediction before the failure runs. |  |
+| L8 | gap | Feedback is given to the learner; the learner never writes an explanation. | Add an own-words explanation with a reference at each lesson recap. |
+| L9 | gap | Graded drills with no timer. | Add timed interview drills with feedback on the missing mechanism. |
+| L10 | met | `pages/Lab.tsx`: change the cluster and watch outcomes. |  |
+| L11 | partial | Mechanism text uses Kafka terms without first-use definitions. | Define each Kafka term plainly at first use. |
+| L12 | met | Interactive simulations with failure injection and predict-first. |  |

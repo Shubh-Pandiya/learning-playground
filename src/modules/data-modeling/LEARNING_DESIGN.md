@@ -1,5 +1,7 @@
 # Data Modelling Playground: learning design
 
+This course follows the site-wide [learning standard](../../../LEARNING_STANDARD.md). The checklist at the end scores it against each rule; run `npm run test:learning-standard` to check it.
+
 The goal is to model a schema you have never seen before, and to defend it: why this grain, why this key, which query pays for which choice.
 Memorising textbook definitions of 3NF or SCD2 is not the goal.
 Each mechanic below comes from learning research. The app shows the same list at `/data-modeling/method`; the source of truth is `PRINCIPLES` in `pages/Method.tsx`.
@@ -74,3 +76,22 @@ Some ideas are processes over time or decisions under constraints, not just shap
 - `engine/analyze.ts` covers FDs, normal forms, anomalies, read paths, write cost, storage and `diffImpact`. `engine/evaluate.ts` covers closeness, requirements, verdicts and hints.
 - `ui/*` is the React Flow canvas (`TableNode`, `RelEdge`), plus the palette, metrics strip, impact panel, inspector and change card.
 - `store.ts` holds persisted progress under `lp:dm:*` and SM-2 review state, and reports to the home page with `reviews` and `nextSteps`.
+
+## Learning standard checklist: Data Modelling
+
+Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but weak or only in some places; `gap` = missing.
+
+| rule | status | evidence | next step |
+|---|---|---|---|
+| L1 | met | `/data-modeling/t/:id/learn` guided predictions; `/data-modeling/review`. |  |
+| L2 | met | SM-2 reviews; due cards reported to home (`store.ts:185`). |  |
+| L3 | met | Review interleaves topics. |  |
+| L4 | met | Learn, Build, Challenge with hints fading from three to two. |  |
+| L5 | partial | Animated canvas, but not every step has a caption beside it. | Add a short caption beside each canvas step. |
+| L6 | partial | Concrete scenarios; no everyday analogy or "picture it" prompt per topic. | Add an analogy and a "picture it" prompt before each formal model. |
+| L7 | met | Predictions come before guided reveals. |  |
+| L8 | partial | Judgment labs exist; no own-words explanation with a reference in every topic. | Add a "why this model, what does it cost" box with a reference. |
+| L9 | gap | No timed practice. | Add timed schema-design drills with feedback on missed constraints. |
+| L10 | met | Interactive schema building and row-level labs. |  |
+| L11 | partial | Terms appear without first-use definitions. | Define terms (functional dependency, grain, SCD) at first use. |
+| L12 | met | Starts from rows and queries; good vs bad model comparisons (`labs/normalize`). |  |

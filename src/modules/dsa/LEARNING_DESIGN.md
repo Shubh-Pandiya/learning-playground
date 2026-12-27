@@ -1,5 +1,7 @@
 # DSA Patterns Playground: learning design
 
+This course follows the site-wide [learning standard](../../../LEARNING_STANDARD.md). The checklist at the end scores it against each rule; run `npm run test:learning-standard` to check it.
+
 The goal is not to memorise 150 solutions. It is to recognise and adapt about 27 **patterns** under interview pressure, including on problems you have never seen. Each mechanic below rests on a learning-science finding. The in-app page `/dsa/method` (data in `data/learning.ts`) shows the same material to the learner.
 
 ## Visual Lab
@@ -52,3 +54,41 @@ in `lp:dsa:progress`; simulation inputs are not persisted. Run
 ## Persistence
 
 All progress lives in `localStorage` at `lp:dsa:progress` (the chosen code language is stored at `lp:dsa:lang`). Completion is `completed`/`completedAt` per problem, and seen steps are `viewed`. Problems finished before manual marking existed (a faded or scratch build, or a pass in the old judge) still count as complete until they are unmarked. New builds never mark completion: `applyBuild` in `progress-rules.ts` fixes a record's legacy status from its progress before the build (tested in `progress-rules.test.ts`). Code drafts from the removed Code tab are left untouched at `lp:dsa:code`. The store is zustand persist via `createPersistedStore('dsa', 'progress', …)`. It can be exported or reset from the app's Settings page.
+
+## Learning standard checklist: DSA Patterns
+
+Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but weak or only in some places; `gap` = missing.
+
+| rule | status | evidence | next step |
+|---|---|---|---|
+| L1 | met | `pages/Playground.tsx`: pattern-recognition gate before help; `/dsa/review` answers before reveal. |  |
+| L2 | met | SM-2 review cards; due count reported to the home plan (`dsa/index.tsx` progress report). |  |
+| L3 | met | `pages/Drill.tsx`: mixed recognition drills across patterns. |  |
+| L4 | met | `components/Builder.tsx`: worked, faded and scratch levels. |  |
+| L5 | partial | `components/Visualizer.tsx`: frames with narration, but several problem write-ups are prose/code only. | Add a paired diagram with a short caption to every pattern page that is text-only. |
+| L6 | partial | Problems use concrete examples, but there is no everyday analogy or "picture it" prompt per pattern. | Add one everyday analogy and one "run it in your head" prompt per pattern in `data/patterns.ts`. |
+| L7 | met | Recognition and visualizer predictions come before the reveal. |  |
+| L8 | partial | Reflect tab exists, but it is optional and has no reference to compare against. | Make a short "why this pattern, what it costs" answer required, then show a reference. |
+| L9 | partial | Visualizer gives prediction feedback; no realistic timed interview round. | Add a timed mode (e.g. 25 min) that ends with feedback on missed steps. |
+| L10 | met | Visualize, build and reflect activities on every problem. |  |
+| L11 | partial | Problem notes use terms without first-use definitions. | Add plain first-use definitions to pattern and problem text. |
+| L12 | partial | Interactive traces and mixed recognition exist; no Parsons problems or labelled sub-goals. | Add Parsons ordering tasks and sub-goal labels to solution walkthroughs. |
+
+## Learning standard checklist: DSA Visual Lab
+
+Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but weak or only in some places; `gap` = missing.
+
+| rule | status | evidence | next step |
+|---|---|---|---|
+| L1 | partial | `lab/model.ts`: `prediction` is optional per step; self-test exists in `lab/structure-guide.ts`. | Require a prediction before each key trace step reveals its result. |
+| L2 | met | Self-test schedules spaced recall cards in DSA progress (README "DSA Visual Lab"). |  |
+| L3 | gap | `lab/catalog.ts` groups lessons by structure; no mixed review across structures. | Add a mixed quiz that asks which structure or algorithm fits a scenario. |
+| L4 | gap | Lessons are explorations; no worked, then guided, then unaided sequence. | Add worked trace, then fill-the-gap trace, then unaided trace per lesson. |
+| L5 | partial | Memory diagrams with narration per step, but cost and edge-case sections are text-only. | Pair cost and edge-case text with a small diagram or growth plot. |
+| L6 | partial | `LabLesson.analogy` (e.g. locker analogy) exists; no "imagine it" prompt. | Add a "picture it" prompt before each trace. |
+| L7 | partial | Predict-before-stepping is opt-in. | Make prediction the default first step for every operation. |
+| L8 | gap | No learner explanation with a reference to compare. | Add an "explain the trade-off" box with a reference answer per lesson. |
+| L9 | gap | No timed practice. | Add a short timed operation-cost quiz with feedback per wrong answer. |
+| L10 | met | Configurable inputs and runnable traces on every lesson. |  |
+| L11 | partial | Narration is plain, but `detail` and `cost` text uses undefined terms. | Define terms (amortized, pointer, rehash) at first use. |
+| L12 | partial | Interactive traces; no Parsons tasks or sub-goal labels. | Add sub-goal labels to algorithm traces and one Parsons task per algorithm. |

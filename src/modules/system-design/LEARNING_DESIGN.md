@@ -1,5 +1,7 @@
 # System Design Playground: learning design
 
+This course follows the site-wide [learning standard](../../../LEARNING_STANDARD.md). The checklist at the end scores it against each rule; run `npm run test:learning-standard` to check it.
+
 The goal is to solve system-design problems you have never seen, not to memorise a set of diagrams.
 Every mechanic below comes from learning research. The same list is shown in the app at `/system-design/method`
 (source of truth: `PRINCIPLES` in `pages/Method.tsx`).
@@ -192,3 +194,22 @@ Simulated labs and approximate numbers are labelled as such. The material does n
 - `judgment/` holds review, incident and ADR cases (`data/*.ts`) and the drill pages are in `pages/{Practice,DesignReview,Incident,Adr}.tsx`.
 - `lld/` is the LLD track: `types.ts` (schema), `data/problems/*` (one file per problem, auto-registered), `data/{solid,uml,patterns,concurrency}.ts`, `pages/*`, `labs/{RaceLab,StateMachinePlayer}.tsx`, `ui/Uml.tsx` (React Flow UML canvas) and `store.ts` (`lp:sd:lld`).
 - `store.ts` handles progress (including internals seen, assembled and lab, drill best scores and ADR drafts), saved canvases and spaced-repetition cards, persisted in localStorage under `lp:sd:progress`.
+
+## Learning standard checklist: System Design
+
+Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but weak or only in some places; `gap` = missing.
+
+| rule | status | evidence | next step |
+|---|---|---|---|
+| L1 | met | Path Recall step and blank-box reviews (`path/pages/UnitLoop.tsx`); design attempts come before the reference; LLD Learn gates on predictions. |  |
+| L2 | met | `path/schedule.ts` `LADDER_DAYS = [1, 3, 7, 21]`; patterns and LLD use SM-2 cards; due counts reported to home (`store.ts` `useSdReport`). |  |
+| L3 | met | Path Mix step, Mixed review, and interleaved pattern review. |  |
+| L4 | met | Designs go worked, faded, timed (`path/index.ts` `WORKED_COUNT`); patterns go Learn, Build, Challenge; LLD goes Learn, Approach, Build. |  |
+| L5 | met | `FigureCard` pairs every figure with plain words; narrated design diagrams highlight the active layer. |  |
+| L6 | partial | Path units and rate-limiting lessons have analogies; many component internals and LLD problems do not have a "picture it" prompt. | Add an analogy and a "picture it" line to each component guide and LLD problem. |
+| L7 | met | Predict step before each path unit; failure steps pause until you predict. |  |
+| L8 | met | Explain-why box with 7 automatic checks and a self-rubric. |  |
+| L9 | met | 35-minute timed design in 8 phases with per-dimension feedback, gap log and 7-day redo. |  |
+| L10 | met | Build, labs, drag-and-drop assembly, estimation and scenarios throughout. |  |
+| L11 | partial | Path units define terms; component internals data is dense with undefined terms. | Add first-use definitions to component guides (`internals/curriculum/data/*`). |
+| L12 | met | Case-based designs, contrasting judgment cases, capacity math and failure injection. |  |

@@ -9,6 +9,8 @@ A local, one-stop mastery hub of interactive, drag-and-drop playgrounds, organis
 | 03 · Data Engineering | Advanced SQL (real Postgres in the browser), Data Modelling | `/sql`, `/data-modeling` |
 | 04 · Famous Books | Designing Data-Intensive Applications (Kleppmann) | `/ddia` |
 
+Every course follows one [learning standard](LEARNING_STANDARD.md): 12 evidence-based rules (test yourself before the answer, spaced review, mixed practice, worked then faded examples, pictures with words, imagination aids, try first, explain why, timed practice with feedback, active over passive, plain language) plus the best-known methods for each subject. Each course's `LEARNING_DESIGN.md` scores itself against it.
+
 ### DSA Visual Lab
 
 Open **DSA → Visual Lab** to explore linear structures, non-linear structures,
@@ -341,6 +343,7 @@ If you see `Cannot find module …/node_modules/vite/bin/vite.js`, you are on an
 | `npm run dev` | dev server (with auto-updater) without opening the browser |
 | `npm run build` | typecheck + production build to `dist/` |
 | `npm run typecheck` | TypeScript only |
+| `npm run test:learning-standard` | check every course has a complete [learning standard](LEARNING_STANDARD.md) checklist, and print each course's score |
 | `npm run preview` | serve the production build on :5199 |
 | `LP_BASE=/learning-playground/ npm run build` | GitHub Pages build: subpath base, PWA/service worker, `404.html` SPA fallback (what CI runs) |
 

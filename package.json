@@ -15,6 +15,7 @@
     "test:designs": "node --experimental-strip-types src/modules/system-design/path/data/designs.check.ts",
     "test:concepts": "node --experimental-strip-types src/modules/system-design/path/data/concepts.check.ts",
     "test:databases": "node --experimental-strip-types --test src/modules/databases/course.test.ts",
+    "test:learning-standard": "node --experimental-strip-types scripts/learning-standard.check.ts",
     "preview": "vite preview"
   },
   "dependencies": {

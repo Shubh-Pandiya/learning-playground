@@ -1,5 +1,7 @@
 # Data Engineering System Design Playground: learning design
 
+This course follows the site-wide [learning standard](../../../LEARNING_STANDARD.md). The checklist at the end scores it against each rule; run `npm run test:learning-standard` to check it.
+
 The goal is to design data platforms you have never seen and defend them: why streaming here and batch there, what happens when data arrives late or twice, what a backfill costs, and who notices when an upstream schema changes.
 Memorising a stack of pipeline diagrams is not the goal.
 The learner this module targets is a backend engineer moving into data engineering. Ideas that carry over (idempotency, queues, SPOFs) are reused. Data-specific failure modes, which are silent wrong numbers rather than 500s, get the most practice.
@@ -118,3 +120,22 @@ It also checks:
 - guided step ids, kill targets and visibility, and quiz and predict answer ranges, with unique ids
 - internals parts and flow references
 - that drill graphs, flaw targets, incident injections and ADR and pattern references all resolve
+
+## Learning standard checklist: Data Engineering System Design
+
+Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but weak or only in some places; `gap` = missing.
+
+| rule | status | evidence | next step |
+|---|---|---|---|
+| L1 | met | `/de-system-design/p/:id/learn` incident predictions; review. |  |
+| L2 | met | SM-2 reviews; due cards reported to home (`store.ts`). |  |
+| L3 | met | Review mixes patterns. |  |
+| L4 | met | Learn, Build, Challenge with fading hints. |  |
+| L5 | partial | Animated dataflow; captions are not beside every step. | Add a caption beside each dataflow step. |
+| L6 | partial | Concrete scenarios; no analogy or "picture it" prompt per unit. | Add an analogy and a "picture the data moving" prompt per pattern. |
+| L7 | met | Incident prediction comes before outcomes. |  |
+| L8 | partial | ADR practice exists; no own-words rationale in every pattern. | Add a required rationale with a reference comparison per pattern. |
+| L9 | partial | Incident drills give feedback; no timer. | Add a timed mode to drills with missed-item feedback. |
+| L10 | met | Interactive builds and labs (`/de-system-design/inside/:kind?tab=lab`). |  |
+| L11 | partial | Internals text is dense with undefined terms. | Add first-use definitions across pattern and internals text. |
+| L12 | partial | Failure injection exists; late-data, replay and backfill simulations only in some patterns. | Add a late-data, replay or backfill control to each pattern. |

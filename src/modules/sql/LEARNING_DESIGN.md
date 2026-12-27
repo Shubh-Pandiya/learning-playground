@@ -1,5 +1,7 @@
 # Advanced SQL Playground: learning design
 
+This course follows the site-wide [learning standard](../../../LEARNING_STANDARD.md). The checklist at the end scores it against each rule; run `npm run test:learning-standard` to check it.
+
 The aim is engineering judgment, not syntax recall. A learner should be able to:
 
 1. Predict what Postgres will do with a query: rows, cardinality and plan.
@@ -40,3 +42,22 @@ Every query runs on a real Postgres 17 (PGlite/WASM in a Web Worker) against sma
 ## Content quality
 
 `scripts/validate.ts` runs every worked query, build assembly, trap block, exercise solution, starter, judgment pair and plan variant against the same seeded PGlite in Node. It checks that predictions match real results, fix-bug starters actually differ, optimize plans meet their constraints, and the pipeline parser can stage worked queries.
+
+## Learning standard checklist: Advanced SQL
+
+Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but weak or only in some places; `gap` = missing.
+
+| rule | status | evidence | next step |
+|---|---|---|---|
+| L1 | met | `pages/Review.tsx:37`: answer from memory before grading; predictions before key reveals. |  |
+| L2 | met | SM-2 reviews from grades; due reviews reported to home. |  |
+| L3 | met | Drill shuffles scenarios so two neighbours never share a track. |  |
+| L4 | met | Builder goes worked, faded, scratch, then practice. |  |
+| L5 | met | Visual query pipeline over real rows next to explanations. |  |
+| L6 | partial | Concrete seeded rows; no everyday analogy or "picture the rows" prompt. | Add a "picture how the rows change" prompt before each concept. |
+| L7 | met | `pages/ConceptPage.tsx:217-218`: predictions feed the visualisation before the reveal. |  |
+| L8 | partial | `pages/ConceptPage.tsx:317`: "Explain it to a junior" exists with no reference comparison. | Add a reference explanation to compare after the learner writes. |
+| L9 | gap | No timed mode. | Add timed query and diagnosis rounds with feedback naming the error type. |
+| L10 | met | Real Postgres queries, builder and labs. |  |
+| L11 | partial | Concept text uses terms without first-use definitions. | Define terms (sargable, cardinality, window frame) at first use. |
+| L12 | met | Real queries with immediate results; predict the result table; known SQL error types targeted. |  |
