@@ -6,6 +6,7 @@ import { SolidPage } from './pages/SolidPage';
 import { PatternsPage, PatternDetail } from './pages/PatternsPage';
 import { ConcurrencyPage } from './pages/ConcurrencyPage';
 import { LldReview } from './pages/LldReview';
+import { LldNotFound } from './ui/LldNotFound';
 
 export default function LldTrack() {
   return (
@@ -20,7 +21,7 @@ export default function LldTrack() {
       <Route path="review" element={<LldReview />} />
       <Route path="p/:id" element={<ProblemPage />} />
       <Route path="p/:id/:mode" element={<ProblemPage />} />
-      <Route path="*" element={<LldHome />} />
+      <Route path="*" element={<LldNotFound />} />
     </Routes>
   );
 }

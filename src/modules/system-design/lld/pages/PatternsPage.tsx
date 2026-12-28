@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, BookOpen, CheckCircle2, Code2, Dumbbell, Globe, Lightbulb, MessageSquareQuote, PlayCircle, Shuffle, ThumbsDown, ThumbsUp, UserCheck } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Tag } from '@/shared/ui';
@@ -14,6 +14,7 @@ import { SeqView } from '../ui/Seq';
 import type { DesignPattern } from '../types';
 import { MiniUml, SortBoard } from '../ui/Mini';
 import { LldPage, Section } from '../ui/Page';
+import { LldNotFound } from '../ui/LldNotFound';
 
 const FAMILIES: DesignPattern['family'][] = ['Creational', 'Structural', 'Behavioral'];
 const FAMILY_SUB: Record<DesignPattern['family'], string> = {
@@ -79,7 +80,7 @@ export function PatternDetail() {
   const practiced = useLld((s) => !!s.done[`practice:${id}`]);
   const [, setGraded] = useState<Set<string>>(new Set());
   const p = DESIGN_PATTERNS.find((x) => x.id === id);
-  if (!p) return <Navigate to="/system-design/lld/patterns" replace />;
+  if (!p) return <LldNotFound noun="Design pattern" id={id} section="patterns" />;
   const i = DESIGN_PATTERNS.indexOf(p);
   const next = DESIGN_PATTERNS[i + 1];
   const tabs = lab ? TABS : TABS.filter((t) => t.id === 'understand' || t.id === 'practice');

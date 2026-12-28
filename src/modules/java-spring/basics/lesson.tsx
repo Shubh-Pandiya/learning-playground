@@ -7,6 +7,7 @@ import { Prediction } from '../exercises';
 import { BASICS, basicById, quizCardId, type BasicLesson } from './index';
 import { SceneView } from './scene';
 import { useBasics } from './store';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 
 const base = '/java-spring';
 export const basicPath = (lesson: BasicLesson) => `${base}/basics/${lesson.id}`;
@@ -131,5 +132,6 @@ export function BasicLessonPage() {
   const { id } = useParams();
   const lesson = basicById(id ?? '');
   return lesson ? <LessonContent key={lesson.id} lesson={lesson} />
-    : <Callout tone="warn" title="Unknown lesson"><Link to={`${base}/basics`} className="text-sm underline">Open Basics</Link></Callout>;
+    : <NotFoundPanel id={id ?? ''} homeTo={`${base}/basics`} homeLabel="Java & Spring basics"
+      candidates={BASICS.map((l) => ({ id: l.id, title: l.title, to: basicPath(l) }))} />;
 }

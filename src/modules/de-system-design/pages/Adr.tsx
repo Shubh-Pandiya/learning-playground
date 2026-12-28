@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { CheckCircle2, CircleDashed, FileText, RotateCcw, Scale } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button, Callout, Tag } from '@/shared/ui';
@@ -8,6 +8,7 @@ import type { AdrCase } from '../judgment/types';
 import { BackToPractice, PatternLinks } from '../judgment/ui';
 import { useDesd } from '../store';
 import { Rich } from '../ui/Rich';
+import { NotFound } from './NotFound';
 
 const TEMPLATE = 'Decision: \nBecause: \nWe accept (tradeoffs): \nRevisit when: ';
 const MIN_CHARS = 80;
@@ -209,13 +210,6 @@ export function Adr() {
   const { id } = useParams();
   const c = ADRS.find((x) => x.id === id);
   if (!c)
-    return (
-      <div className="p-10 text-center">
-        <p className="font-mono">Unknown decision.</p>
-        <Link to="/de-system-design/practice" className="text-accent underline">
-          Back to drills
-        </Link>
-      </div>
-    );
+    return <NotFound noun="Decision" id={id ?? ''} section="adr" />;
   return <AdrDrill key={c.id} c={c} />;
 }

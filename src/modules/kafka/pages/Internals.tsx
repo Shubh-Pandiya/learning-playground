@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Clock, Cpu, Hash, Lock, MessageSquare, Scale, Target, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button, buttonClass, useOptionOrder } from '@/shared/ui';
@@ -8,6 +8,7 @@ import { LESSONS } from '../data/lessons';
 import { useKafka } from '../store';
 import { DiveViz } from '../ui/DiveViz';
 import { PageBar } from '../ui/PageBar';
+import { KafkaNotFound } from '../ui/KafkaNotFound';
 import { Rich } from '../ui/Rich';
 
 export function InternalsHome() {
@@ -72,7 +73,7 @@ export function DivePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
   const order = useOptionOrder(`kafka:dive:${dive?.id ?? ''}:${i}`, dive?.frames[i]?.predict?.options.length ?? 0);
-  if (!dive) return <Navigate to="/kafka/internals" replace />;
+  if (!dive) return <KafkaNotFound noun="Deep dive" id={id ?? ''} homeTo="/kafka/internals" homeLabel="Kafka internals" />;
   const f = dive.frames[i];
   const ans = answers[i];
   const waiting = !!f.predict && ans === undefined;

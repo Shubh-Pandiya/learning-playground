@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { BookOpen, CalendarClock, GitBranch, GraduationCap, LayoutDashboard, Lock, Scale, Target, Terminal } from 'lucide-react';
 import { makeSchedule, useReportProgress, type PlanItem, type ProgressSummary } from '@/shared/progress';
 import { cn } from '@/shared/cn';
@@ -7,6 +7,7 @@ import { CONCEPTS, conceptById } from './content';
 import { trackName } from './content/tracks';
 import { isConceptDue, mastery, useSql, type ConceptProgress } from './store';
 import { ErrorBoundary } from './ui/common';
+import { SqlNotFound } from './ui/SqlNotFound';
 import { conceptReviews } from './schedule';
 import Dashboard from './pages/Dashboard';
 import Concepts from './pages/Concepts';
@@ -153,7 +154,7 @@ export default function SqlModule() {
             <Route path="judgment" element={<JudgmentPage />} />
             <Route path="review" element={<Review />} />
             <Route path="method" element={<Method />} />
-            <Route path="*" element={<Navigate to="/sql" replace />} />
+            <Route path="*" element={<SqlNotFound />} />
           </Routes>
         </ErrorBoundary>
       </div>

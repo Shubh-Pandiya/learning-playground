@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { createPersistedStore } from './persist';
 import type { ReviewSchedule } from './reviewSchedule';
+import { summaryShowsActivity } from './streak.ts';
 
 /** Modules that report progress to the home page. Each owns routes at `/<id>/*`. */
 export type ModuleId = 'dsa' | 'system-design' | 'kafka' | 'sql' | 'data-modeling' | 'de-system-design' | 'java-spring' | 'ai' | 'databases' | 'backend' | 'ddia';
@@ -56,13 +57,27 @@ interface SummaryState {
  * Persisted at `lp:app:summaries` so the home page can show progress without
  * loading the (lazy) module bundles.
  */
-export const useProgressSummaries = createPersistedStore<SummaryState>('app', 'summaries', (set) => ({
+export const useProgressSummaries = createPersistedStore<SummaryState>('app', 'summaries', (set, get) => ({
   summaries: {},
-  report: (id, summary) =>
+  report: (id, summary) => {
+    const active = summaryShowsActivity(get().summaries[id], summary);
     set((s) => ({
       summaries: { ...s.summaries, [id]: { ...summary, updatedAt: new Date().toISOString() } },
-    })),
+    }));
+    if (active) for (const fn of activityListeners) fn();
+  },
 }));
+
+const activityListeners = new Set<() => void>();
+
+/**
+ * Run `fn` whenever a course reports learning done on this device (see `summaryShowsActivity`).
+ * Cloud downloads rehydrate the store directly and never trigger it. Returns an unsubscribe.
+ */
+export function onLearningActivity(fn: () => void): () => void {
+  activityListeners.add(fn);
+  return () => activityListeners.delete(fn);
+}
 
 /** Imperatively report a module's progress summary (safe to call often). */
 export function reportProgress(id: ModuleId, summary: ProgressSummary): void {

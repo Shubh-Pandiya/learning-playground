@@ -11,6 +11,7 @@ import { toneClasses } from '@/shared/ui';
 import { GotchaList, LangSwitch } from '../components/LangSwitch';
 import { LANG_META, gotchas, patternTemplate } from '../lang/code';
 import { useLang } from '../lang/store';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 
 export function PatternList() {
   const prog = useDsa((s) => s.problems);
@@ -79,18 +80,20 @@ export function PatternList() {
 
 export function PatternDetail() {
   const { id = '' } = useParams();
-  const p = patternById[id as PatternId];
+  const p = Object.hasOwn(patternById, id) ? patternById[id as PatternId] : undefined;
   const prog = useDsa((s) => s.problems);
   const note = useDsa((s) => s.patterns[id as PatternId]?.note ?? '');
   const setNote = useDsa((s) => s.setPatternNote);
   const lang = useLang();
   if (!p) {
     return (
-      <Callout tone="warn" title="Unknown pattern">
-        <Link to="/dsa/patterns" className="underline">
-          Back to patterns
-        </Link>
-      </Callout>
+      <NotFoundPanel
+        noun="Pattern"
+        id={id}
+        homeTo="/dsa/patterns"
+        homeLabel="all patterns"
+        candidates={patterns.map((x) => ({ id: x.id, title: x.name, to: `/dsa/patterns/${x.id}` }))}
+      />
     );
   }
   const list = problemsByPattern(p.id);

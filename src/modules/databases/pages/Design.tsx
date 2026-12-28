@@ -5,6 +5,7 @@ import { CAPSTONES, DIMS, getCapstone, guidance, MOCK_MINUTES } from '../capston
 import type { Attempt } from '../schedule';
 import { scoreAttempt } from '../schedule';
 import { useDb } from '../store';
+import { NotFound } from './NotFound';
 import { Draft, Figure, Page, Panel, Sketch, words } from '../ui';
 import type { Capstone } from '../types';
 
@@ -64,5 +65,5 @@ function Practice({ capstone: c }: { capstone: Capstone }) {
 }
 export function Design() {
   const { id } = useParams(), c = getCapstone(id ?? '');
-  return c ? <Practice key={c.id} capstone={c} /> : <Page title="Design not found" sub="Choose a capstone from the roadmap."><Link to="/databases">Return to roadmap</Link></Page>;
+  return c ? <Practice key={c.id} capstone={c} /> : <NotFound noun="Design" id={id ?? ''} />;
 }

@@ -5,6 +5,7 @@ import { RevealButton } from '@/shared/ui/RevealButton';
 import { getLesson, LESSONS, LOOP, type LoopStep } from '../curriculum';
 import { useDb } from '../store';
 import { isEarly } from '../schedule';
+import { NotFound } from './NotFound';
 import { Draft, Figure, MixedPair, Page, Panel, Sketch, words } from '../ui';
 import type { Lesson as LessonData } from '../types';
 
@@ -91,5 +92,5 @@ function Content({ lesson: l }: { lesson: LessonData }) {
 }
 export function Lesson() {
   const { id } = useParams(), [search] = useSearchParams(), l = getLesson(id ?? '');
-  return l ? <Content key={`${l.id}:${search.has('review')}`} lesson={l} /> : <Page title="Lesson not found" sub="Choose a lesson from the database roadmap."><Link to="/databases">Return to roadmap</Link></Page>;
+  return l ? <Content key={`${l.id}:${search.has('review')}`} lesson={l} /> : <NotFound noun="Lesson" id={id ?? ''} />;
 }

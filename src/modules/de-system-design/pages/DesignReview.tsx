@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { CheckCircle2, CircleAlert, Flag, RotateCcw, Search, Trash2, XCircle, Zap } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button, Callout, Tag } from '@/shared/ui';
@@ -13,6 +13,7 @@ import type { Graph, Verdict } from '../types';
 import { Canvas } from '../ui/Canvas';
 import { MetricStrip } from '../ui/Metrics';
 import { Rich } from '../ui/Rich';
+import { NotFound } from './NotFound';
 import { TrafficBar } from '../ui/TrafficBar';
 import { ChaosBar } from '../ui/ChaosBar';
 import { fmtPct, fmtQps } from '../ui/format';
@@ -316,13 +317,6 @@ export function DesignReview() {
   const { id } = useParams();
   const c = REVIEWS.find((x) => x.id === id);
   if (!c)
-    return (
-      <div className="p-10 text-center">
-        <p className="font-mono">Unknown review.</p>
-        <Link to="/de-system-design/practice" className="text-accent underline">
-          Back to drills
-        </Link>
-      </div>
-    );
+    return <NotFound noun="Design review" id={id ?? ''} section="review" />;
   return <ReviewDrill key={c.id} c={c} />;
 }

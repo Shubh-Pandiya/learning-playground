@@ -8,6 +8,7 @@ import type { LabId, LabTopic, Topic } from '../types';
 import { Brief, Recall } from '../ui/Brief';
 import { Learn } from './Learn';
 import { Workbench } from './Workbench';
+import { DmNotFound } from './NotFound';
 
 type LabComp = LazyExoticComponent<ComponentType<{ topic: LabTopic }>>;
 const LAB_FILES = import.meta.glob<{ default: ComponentType<{ topic: LabTopic }> }>('../labs/*/Lab.tsx');
@@ -109,12 +110,22 @@ export function TopicPage() {
   const visit = useDm((s) => s.visit);
   const prog = useDm((s) => (id ? s.topics[id] : undefined));
   const mode: Mode = t?.kind === 'lab' ? 'lab' : rawMode === 'build' || rawMode === 'challenge' ? rawMode : 'learn';
+  const badMode = rawMode !== undefined && !['learn', 'build', 'challenge', 'lab'].includes(rawMode);
 
   useEffect(() => {
-    if (t) visit(t.id, mode);
-  }, [t, mode, visit]);
+    if (t && !badMode) visit(t.id, mode);
+  }, [t, mode, badMode, visit]);
 
-  if (!t) return <Navigate to="/data-modeling" replace />;
+  if (!t) return <DmNotFound noun="Topic" id={id ?? ''} />;
+  if (badMode)
+    return (
+      <DmNotFound
+        noun="Topic mode"
+        id={`${t.id}/${rawMode}`}
+        query={t.kind === 'lab' ? t.id : rawMode}
+        candidates={t.kind === 'lab' ? [{ id: t.id, title: t.title, to: topicPath(t, 'lab') }] : MODES.map(({ m, label }) => ({ id: m, title: `${t.title} · ${label}`, to: topicPath(t, m) }))}
+      />
+    );
   if (t.kind === 'lab') {
     if (rawMode) return <Navigate to={topicPath(t, 'lab')} replace />;
     return <LabPage t={t} />;

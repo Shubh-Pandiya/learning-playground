@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -26,7 +26,9 @@ import { storageMode, storageNotice, useCloud } from '@/shared/cloud';
 import { Card, ProgressBar, Tag, type Tone } from '@/shared/ui';
 import { allModules, tracks, type ModuleDef } from '../modules';
 import { selectedModules, useStudySelection } from '../studySelection';
-import { buildTodayPlan, localDay, streak, useActivity, type TodayItem } from '../today';
+import { buildTodayPlan, fitToBudget, localDay, streak, useActivity, type TodayItem } from '../today';
+import { shouldShowOnboarding } from '../onboarding';
+import { OnboardingCard } from './OnboardingCard';
 import { StudyCoursePicker } from './StudyCoursePicker';
 import { StudyPlanProgress } from './StudyPlanProgress';
 
@@ -66,9 +68,10 @@ function Stats({ studyModules }: { studyModules: ModuleDef[] }) {
   const days = useActivity((s) => s.days);
   const due = studyModules.reduce((n, m) => n + (summaries[m.id]?.dueForReview ?? 0), 0);
   const started = allModules.filter((m) => (summaries[m.id]?.completed ?? 0) > 0).length;
+  const current = streak(days);
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <Stat icon={<Flame size={18} />} label="day streak" value={streak(days)} />
+      <Stat icon={<Flame size={18} />} label={current ? `day streak` : 'start your streak'} value={current} />
       <Stat icon={<CalendarClock size={18} />} label="reviews due" value={due} />
       <Stat icon={<Compass size={18} />} label="tracks started" value={`${started}/${allModules.length}`} />
       <Stat icon={<Gauge size={18} />} label="active days" value={days.length} />
@@ -85,7 +88,7 @@ const kindTone: Record<TodayItem['kind'], Tone> = {
   challenge: 'violet',
 };
 
-function TodayPlan({ modules }: { modules: ModuleDef[] }) {
+function TodayPlan({ modules, headingRef, onChangeGoal }: { modules: ModuleDef[]; headingRef: RefObject<HTMLHeadingElement>; onChangeGoal: () => void }) {
   const stored = useProgressSummaries((s) => s.summaries);
   // Reviews that fell due since a course last reported are counted from its stored schedule.
   const now = useFocusNow();
@@ -93,7 +96,8 @@ function TodayPlan({ modules }: { modules: ModuleDef[] }) {
   const doneDay = useActivity((s) => s.doneDay);
   const doneList = useActivity((s) => s.done);
   const toggleDone = useActivity((s) => s.toggleDone);
-  const items = useMemo(() => buildTodayPlan(modules, summaries), [modules, summaries]);
+  const budget = useStudySelection((s) => s.dailyMinutes);
+  const items = useMemo(() => fitToBudget(buildTodayPlan(modules, summaries), budget), [modules, summaries, budget]);
   const done = new Set(doneDay === localDay() ? doneList : []);
   const minutes = items.filter((i) => !done.has(i.key)).reduce((n, i) => n + i.minutes, 0);
   const doneCount = items.filter((i) => done.has(i.key)).length;
@@ -103,7 +107,7 @@ function TodayPlan({ modules }: { modules: ModuleDef[] }) {
       <div className="panel-toolbar flex flex-wrap items-end gap-3 border-b border-line px-5 py-4">
         <div>
           <p className="eyebrow">today</p>
-          <h2 className="mt-1 text-lg font-semibold">Your session plan</h2>
+          <h2 ref={headingRef} tabIndex={-1} className="mt-1 text-lg font-semibold focus:outline-none">Your session plan</h2>
         </div>
         <div className="ml-auto flex items-center gap-2 font-mono text-xs text-muted">
           {items.length > 0 && (
@@ -113,11 +117,12 @@ function TodayPlan({ modules }: { modules: ModuleDef[] }) {
               </span>
               <span className="text-faint">·</span>
               <span className="tabular-nums">~{minutes} min left</span>
+              {budget && <span className="hidden sm:inline">· {budget}-min goal</span>}
             </>
           )}
         </div>
       </div>
-      <StudyCoursePicker modules={modules} />
+      <StudyCoursePicker modules={modules} onChangeGoal={onChangeGoal} />
       {items.length === 0 ? (
         <p className="px-5 py-6 text-sm text-muted">
           {modules.length ? 'No next steps or reviews are due for your selected courses.' : 'Choose at least one course above to build your session plan.'}
@@ -341,15 +346,37 @@ export function HomePage() {
   const courseIds = useStudySelection((s) => s.courseIds);
   const studyModules = useMemo(() => selectedModules(courseIds), [courseIds]);
   const mode = storageMode(useCloud((s) => s.user));
+  const onboarded = useStudySelection((s) => s.onboarded);
+  const summaries = useProgressSummaries((s) => s.summaries);
+  const activityDays = useActivity((s) => s.days);
+  const doneDay = useActivity((s) => s.doneDay);
+  const doneList = useActivity((s) => s.done);
+  const firstRun = shouldShowOnboarding({
+    onboarded,
+    courseIds,
+    summaries,
+    activityDays,
+    doneToday: doneDay === localDay() ? doneList : [],
+  });
+  const [changingGoal, setChangingGoal] = useState(false);
+  const planHeading = useRef<HTMLHeadingElement>(null);
+  const showOnboarding = firstRun || changingGoal;
+  const closeOnboarding = () => {
+    setChangingGoal(false);
+    requestAnimationFrame(() => planHeading.current?.focus());
+  };
+  // Returning learners get a compact hero on phones so Today's plan fits on the first screen.
+  const compact = !firstRun;
   return (
     <div className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
       <StudyPlanProgress modules={studyModules} />
-      <header className="study-intro rounded-xl border border-line px-5 py-7 shadow-paper sm:px-9 sm:py-10">
+      <header className={cn('study-intro rounded-xl border border-line px-5 shadow-paper sm:px-9 sm:py-10', compact ? 'py-5' : 'py-7')}>
         <p className="eyebrow">learning playground · mastery hub</p>
-        <h1 className="mt-3 max-w-3xl text-3xl font-semibold leading-[1.15] sm:text-5xl">
+        <h1 className={cn('max-w-3xl font-semibold leading-[1.15] sm:mt-3 sm:text-5xl', compact ? 'mt-2 text-2xl' : 'mt-3 text-3xl')}>
           Learn patterns by <span className="text-accent">moving</span> them.
         </h1>
-        <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted">
+        {compact && <p className="mt-2 text-sm text-muted sm:hidden">Algorithms, systems, data: learn by doing.</p>}
+        <p className={cn('mt-5 max-w-2xl text-base leading-relaxed text-muted', compact && 'hidden sm:block')}>
           One place to build real engineering judgment across algorithms, systems and data. Step through loops, assemble
           architectures, run real SQL, and break things on purpose. Every change tells you what it did and why it
           matters.
@@ -362,12 +389,18 @@ export function HomePage() {
         </p>
       </header>
 
+      {showOnboarding && (
+        <div className="mt-6">
+          <OnboardingCard key={changingGoal ? 'change' : 'first'} reopened={!firstRun} onDone={closeOnboarding} />
+        </div>
+      )}
+
       <div className="mt-6">
         <Stats studyModules={studyModules} />
       </div>
 
       <div className="mt-6">
-        <TodayPlan modules={studyModules} />
+        <TodayPlan modules={studyModules} headingRef={planHeading} onChangeGoal={() => setChangingGoal(true)} />
       </div>
 
       <div className="mt-16">

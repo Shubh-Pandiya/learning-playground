@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, BookOpen, Brain, CheckCircle2, FlaskConical } from 'lucide-react';
 import { Button, buttonClass, Callout, Card, CodeBlock, StepControls, Tag, useStepper } from '@/shared/ui';
@@ -18,6 +18,7 @@ import { BASICS, basicById, basicsFor, quizCardId } from './basics';
 import { BasicLessonPage } from './basics/lesson';
 import { BasicsList, InterviewBankPage, TracksHome } from './basics/pages';
 import { dueBasics, useBasics } from './basics/store';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 
 const base = '/java-spring';
 const path = (topic: Topic) => `${base}/learn/${topic.id}`;
@@ -195,7 +196,7 @@ function TopicContent({ topic, inside }: { topic: Topic; inside: boolean }) {
 function TopicPage({ inside = false }: { inside?: boolean }) {
   const { id } = useParams();
   const topic = topicById(id ?? '');
-  return topic ? <TopicContent key={topic.id} topic={topic} inside={inside} /> : <NotFound />;
+  return topic ? <TopicContent key={topic.id} topic={topic} inside={inside} /> : <NotFound id={id ?? ''} section={inside ? 'inside' : 'learn'} />;
 }
 
 function DrillPage() {
@@ -209,7 +210,7 @@ function DrillPage() {
       if (correct) state.solve(topic.id);
     }} /></Card>
     <Link to={path(topic)} className="text-sm text-accent underline">Reconstruct the underlying mechanism</Link>
-  </div> : <NotFound />;
+  </div> : <NotFound noun="Drill" id={id ?? ''} section="drills" />;
 }
 
 function interleave<A, B>(a: A[], b: B[]): (A | B)[] {
@@ -324,8 +325,19 @@ function MethodPage() {
   </div>;
 }
 
-function NotFound() {
-  return <Callout tone="warn" title="Unknown Java / Spring concept"><Link to={base} className="text-sm underline">Open the roadmap</Link></Callout>;
+const PAGES = [['basics', 'Basics'], ['depth', 'SDE-2/3 depth'], ['interviews', 'Interviews'], ['essentials', 'Essentials'], ['security', 'Security'], ['inside', 'Inside'], ['drills', 'Incidents'], ['review', 'Review'], ['method', 'Method']]
+  .map(([id, title]) => ({ id, title, to: `${base}/${id}` }));
+
+function NotFound({ noun = 'Lesson', id, section }: { noun?: string; id: string; section?: 'learn' | 'inside' | 'drills' }) {
+  const candidates = useMemo(() => section
+    ? TOPICS.map((t) => ({ id: t.id, title: section === 'drills' ? `${t.title} · ${t.drill.title}` : t.title, to: `${base}/${section}/${t.id}` }))
+    : [...PAGES, ...TOPICS.map((t) => ({ id: t.id, title: t.title, to: path(t) })), ...BASICS.map((l) => ({ id: l.id, title: l.title, to: `${base}/basics/${l.id}` }))], [section]);
+  return <NotFoundPanel noun={noun} id={id} homeTo={base} homeLabel="Java & Spring home" candidates={candidates} className="mx-auto max-w-2xl py-6" />;
+}
+
+function CatchAll() {
+  const { '*': rest = '' } = useParams();
+  return <NotFound noun="Page" id={rest} />;
 }
 
 export default function JavaSpringModule() {
@@ -353,7 +365,7 @@ export default function JavaSpringModule() {
         <Route path="drills/:id" element={<DrillPage />} />
         <Route path="review" element={<ReviewPage />} />
         <Route path="method" element={<MethodPage />} />
-        <Route path="*" element={<Navigate to={base} replace />} />
+        <Route path="*" element={<CatchAll />} />
       </Routes>
     </main>
   </div>;

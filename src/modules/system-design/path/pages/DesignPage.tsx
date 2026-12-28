@@ -12,6 +12,7 @@ import { DIMS, MOCK_MINUTES, REDO_DAYS, REDO_PASS, designMode, emptyPath, nextSt
 import type { DesignProblem, Dim } from '../types';
 import { DraftBox, SectionTitle } from '../ui';
 import { Back } from './UnitLoop';
+import { PathNotFound } from './PathNotFound';
 
 const MODES: { id: DesignMode; label: string; what: string }[] = [
   { id: 'worked', label: 'Worked example', what: 'Read a complete answer, step by step, with the reasoning.' },
@@ -519,12 +520,7 @@ export function DesignPage() {
   const mode = (['worked', 'faded', 'timed'].includes(q.get('mode') ?? '') ? q.get('mode') : designMode(Math.max(0, idx))) as DesignMode;
   if (p === undefined) return <div className="p-8 font-mono text-[12px] text-faint">Loading design…</div>;
   if (p === null)
-    return (
-      <div className="mx-auto max-w-xl px-6 py-16">
-        <Back />
-        <p className="mt-4 text-[13px] text-muted">This design problem is not available yet.</p>
-      </div>
-    );
+    return <PathNotFound noun="Design problem" id={id} section="design" />;
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6" data-design={p.id} data-mode={mode}>

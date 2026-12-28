@@ -4,6 +4,7 @@ import { makeSchedule, useReportProgress } from '@/shared/progress';
 import { useDb } from './store';
 import { done, nextStep, revisionPlan, revisionSchedule, ROADMAP, stepPath } from './schedule';
 import { Home } from './pages/Home';
+import { NotFound } from './pages/NotFound';
 import { Lesson } from './pages/Lesson';
 import { Design } from './pages/Design';
 import { Gaps, Mixed, Resources } from './pages/Extras';
@@ -41,6 +42,6 @@ export default function DatabasesModule() {
   </nav><div className="min-h-0 flex-1 overflow-y-auto"><Boundary resetKey={location.pathname}><Routes>
     <Route index element={<Home />} /><Route path="learn/:id" element={<Lesson />} /><Route path="design/:id" element={<Design />} />
     <Route path="mixed" element={<Mixed />} /><Route path="gaps" element={<Gaps />} /><Route path="resources" element={<Resources />} />
-    <Route path="*" element={<Home />} />
+    <Route path="*" element={<NotFound />} />
   </Routes></Boundary></div></div>;
 }

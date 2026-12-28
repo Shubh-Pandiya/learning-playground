@@ -8,7 +8,8 @@ import { BackupReminder } from './BackupReminder';
 import { CloudMenu } from './CloudMenu';
 import { ProgressMenu } from './ProgressMenu';
 import { CourseMenu } from './CourseMenu';
-import { useActivity } from './today';
+// Registers the streak's learning-activity listener (streak days need real activity, not app opens).
+import './today';
 import { UpdateIndicator } from './UpdateIndicator';
 
 /**
@@ -16,13 +17,6 @@ import { UpdateIndicator } from './UpdateIndicator';
  * `h-[calc(100vh-var(--header-h))]`.
  */
 export function AppLayout() {
-  const touch = useActivity((s) => s.touch);
-  useEffect(() => {
-    touch();
-    const onFocus = () => touch();
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
-  }, [touch]);
   useEffect(() => {
     // Ask the browser not to evict saved progress (only once there is some, so first visits never see a prompt).
     void (hasLearningProgress() ? requestPersistentStorage() : checkPersistentStorage());

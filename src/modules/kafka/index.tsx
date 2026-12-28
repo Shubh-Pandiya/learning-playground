@@ -1,9 +1,10 @@
 import { Component, type ReactNode } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useKafkaReport } from './store';
 import { KafkaHome } from './pages/Home';
 import { Lab } from './pages/Lab';
-import { LessonPage } from './pages/Lesson';
+import { LessonPage, LessonRedirect } from './pages/Lesson';
+import { KafkaNotFound } from './ui/KafkaNotFound';
 import { DivePage, InternalsHome } from './pages/Internals';
 import { DrillPage, DrillsHome } from './pages/Drills';
 import { ComparePage } from './pages/Compare';
@@ -29,6 +30,11 @@ class Boundary extends Component<{ children: ReactNode }, { err?: Error }> {
   }
 }
 
+function CatchAll() {
+  const { '*': rest = '' } = useParams();
+  return <KafkaNotFound noun="Page" id={rest} />;
+}
+
 function Reporter() {
   useKafkaReport();
   return null;
@@ -43,7 +49,7 @@ export default function KafkaModule() {
         <Routes>
           <Route index element={<KafkaHome />} />
           <Route path="lab" element={<Lab />} />
-          <Route path="l/:id" element={<Navigate to="learn" replace />} />
+          <Route path="l/:id" element={<LessonRedirect />} />
           <Route path="l/:id/:mode" element={<LessonPage />} />
           <Route path="internals" element={<InternalsHome />} />
           <Route path="internals/:id" element={<DivePage />} />
@@ -52,7 +58,7 @@ export default function KafkaModule() {
           <Route path="compare" element={<ComparePage />} />
           <Route path="review" element={<ReviewPage />} />
           <Route path="method" element={<MethodPage />} />
-          <Route path="*" element={<Navigate to="/kafka" replace />} />
+          <Route path="*" element={<CatchAll />} />
         </Routes>
       </Boundary>
     </div>

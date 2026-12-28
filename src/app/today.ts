@@ -1,5 +1,5 @@
 import type { ModuleId, PlanItem, ProgressSummary } from '@/shared/progress';
-import { createPersistedStore } from '@/shared/progress';
+import { addActiveDay, createPersistedStore, localDay, onLearningActivity } from '@/shared/progress';
 import { tracks, type ModuleDef } from './modules';
 
 export interface TodayItem extends Required<Pick<PlanItem, 'label' | 'path' | 'kind' | 'minutes'>> {
@@ -105,51 +105,59 @@ export function buildTodayPlan(
   return [...reviews, ...next];
 }
 
+/**
+ * Trim a plan to a daily time budget, keeping order (reviews first). Always keeps the first
+ * item so a short budget still has something to do.
+ */
+export function fitToBudget(items: TodayItem[], budget: number | null | undefined): TodayItem[] {
+  if (!budget) return items;
+  let used = 0;
+  return items.filter((it, i) => {
+    if (i > 0 && used + it.minutes > budget) return false;
+    used += it.minutes;
+    return true;
+  });
+}
+
 function ratio(s: ProgressSummary | undefined): number {
   return s && s.total > 0 ? s.completed / s.total : 0;
 }
 
-export function localDay(d = new Date()): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+export { localDay, streak } from '@/shared/progress';
 
 interface ActivityState {
-  /** Local dates (YYYY-MM-DD) the app was used, ascending, capped. */
+  /**
+   * Local dates (YYYY-MM-DD) with learning activity, ascending, capped. Days saved before
+   * streaks needed activity were app-open days; they are kept as they are.
+   */
   days: string[];
   /** Plan items ticked off, only for `doneDay`. */
   doneDay: string;
   done: string[];
-  touch: () => void;
+  /** Record today as a streak day. Call only after real learning (not on app open). */
+  markActive: () => void;
   toggleDone: (key: string) => void;
 }
 
-/** Persisted at `lp:app:activity`: visit days (streak) + today's ticked-off plan items. */
+/** Persisted at `lp:app:activity`: active days (streak) + today's ticked-off plan items. */
 export const useActivity = createPersistedStore<ActivityState>('app', 'activity', (set, get) => ({
   days: [],
   doneDay: '',
   done: [],
-  touch: () => {
-    const today = localDay();
+  markActive: () => {
     const { days } = get();
-    if (days[days.length - 1] !== today) set({ days: [...days, today].slice(-400) });
+    const today = localDay();
+    if (!days.includes(today)) set({ days: addActiveDay(days, today) });
   },
   toggleDone: (key) => {
     const today = localDay();
     const s = get();
     const done = s.doneDay === today ? s.done : [];
-    set({ doneDay: today, done: done.includes(key) ? done.filter((k) => k !== key) : [...done, key] });
+    const finishing = !done.includes(key);
+    set({ doneDay: today, done: finishing ? [...done, key] : done.filter((k) => k !== key) });
+    if (finishing) get().markActive();
   },
 }));
 
-/** Consecutive active days ending today (or yesterday, so a streak isn't lost before you open the app). */
-export function streak(days: string[], now = new Date()): number {
-  const set = new Set(days);
-  const d = new Date(now);
-  if (!set.has(localDay(d))) d.setDate(d.getDate() - 1);
-  let n = 0;
-  while (set.has(localDay(d))) {
-    n++;
-    d.setDate(d.getDate() - 1);
-  }
-  return n;
-}
+// Completing items or answering reviews in any course counts as today's activity.
+onLearningActivity(() => useActivity.getState().markActive());

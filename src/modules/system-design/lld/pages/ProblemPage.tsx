@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { BookOpen, ChevronLeft, ChevronRight, Code2, Hammer, ListChecks, Microscope } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { LLD_PROBLEMS, lldProblem } from '../data/problems';
@@ -9,6 +9,7 @@ import { LldBuild } from './LldBuild';
 import { LldDeep } from './LldDeep';
 import { LldApproach } from './LldApproach';
 import { LldCode } from './LldCode';
+import { LldNotFound } from '../ui/LldNotFound';
 
 const MODES = [
   { id: 'learn', label: 'Learn', icon: BookOpen, title: 'Guided build with predictions' },
@@ -25,10 +26,20 @@ export function ProblemPage() {
   const done = useLld((s) => s.done);
   const setLast = useLld((s) => s.setLast);
   const m = MODES.find((x) => x.id === mode) ?? MODES[0];
+  const validMode = MODES.some((x) => x.id === mode);
   useEffect(() => {
-    if (p) setLast(`/system-design/lld/p/${p.id}/${m.id}`, `${p.title} (${m.label.toLowerCase()})`);
-  }, [p, m, setLast]);
-  if (!p) return <Navigate to="/system-design/lld" replace />;
+    if (p && validMode) setLast(`/system-design/lld/p/${p.id}/${m.id}`, `${p.title} (${m.label.toLowerCase()})`);
+  }, [p, m, validMode, setLast]);
+  if (!p) return <LldNotFound noun="LLD problem" id={id ?? ''} section="problems" />;
+  if (!validMode)
+    return (
+      <LldNotFound
+        noun="Problem mode"
+        id={`${p.id}/${mode}`}
+        query={mode}
+        candidates={MODES.map((x) => ({ id: x.id, title: `${p.title} · ${x.label}`, to: `/system-design/lld/p/${p.id}/${x.id}` }))}
+      />
+    );
   const idx = LLD_PROBLEMS.indexOf(p);
   const prev = LLD_PROBLEMS[idx - 1];
   const next = LLD_PROBLEMS[idx + 1];

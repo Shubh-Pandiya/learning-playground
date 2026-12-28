@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Calculator, CheckCircle2, ClipboardCheck, FileWarning, Scale, Siren, Wrench, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button, buttonClass, Callout, useOptionOrder } from '@/shared/ui';
@@ -8,6 +8,7 @@ import { DECISIONS, INCIDENTS, SIZING, SPOT } from '../data/drills';
 import { useKafka } from '../store';
 import { NO_CHAOS } from '../types';
 import { PageBar } from '../ui/PageBar';
+import { KafkaNotFound } from '../ui/KafkaNotFound';
 import { Rich } from '../ui/Rich';
 import { useLab } from '../ui/useLab';
 import { Workbench } from '../ui/Workbench';
@@ -64,7 +65,7 @@ export function DrillPage() {
   const { kind = '', id = '' } = useParams();
   const meta = KINDS.find((k) => k.id === kind);
   const idx = meta?.items.findIndex((x) => x.id === id) ?? -1;
-  if (!meta || idx < 0) return <Navigate to="/kafka/drills" replace />;
+  if (!meta || idx < 0) return <KafkaNotFound noun="Drill" id={`${kind}/${id}`} query={meta ? id : kind} homeTo="/kafka/drills" homeLabel="Kafka drills" />;
   const next = meta.items[idx + 1];
   const nextLink = next ? (
     <Link to={`/kafka/drills/${kind}/${next.id}`} className={buttonClass({ size: 'sm' })}>

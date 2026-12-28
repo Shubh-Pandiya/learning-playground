@@ -1,8 +1,12 @@
 import { ChevronDown } from 'lucide-react';
 import { tracks, type ModuleDef } from '../modules';
+import { STUDY_GOALS } from '../onboarding';
 import { useStudySelection } from '../studySelection';
 
-export function StudyCoursePicker({ modules }: { modules: ModuleDef[] }) {
+export function StudyCoursePicker({ modules, onChangeGoal }: { modules: ModuleDef[]; onChangeGoal: () => void }) {
+  const goalId = useStudySelection((s) => s.goal);
+  const goal = STUDY_GOALS.find((g) => g.id === goalId);
+  const minutes = useStudySelection((s) => s.dailyMinutes);
   const toggleCourses = useStudySelection((s) => s.toggleCourses);
   const selectAll = useStudySelection((s) => s.selectAll);
   const clear = useStudySelection((s) => s.clear);
@@ -20,8 +24,10 @@ export function StudyCoursePicker({ modules }: { modules: ModuleDef[] }) {
       <p className="mt-1 text-xs leading-relaxed text-muted">
         Pick whole categories or individual courses. Only your picks feed this plan; all courses stay available.
         Your selection is saved in this browser.
+        {goal && ` Goal: ${goal.label}${minutes ? `, ${minutes} min a day` : ''}.`}
       </p>
       <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
+        <button type="button" className="min-h-11 text-accent hover:underline" onClick={onChangeGoal}>Change goal</button>
         <button type="button" className="min-h-11 text-accent hover:underline" onClick={selectAll}>Select all</button>
         <button type="button" className="min-h-11 text-accent hover:underline" onClick={clear}>Clear selection</button>
       </div>

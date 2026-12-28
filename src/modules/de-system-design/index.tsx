@@ -11,6 +11,7 @@ import { Practice } from './pages/Practice';
 import { DesignReview } from './pages/DesignReview';
 import { Incident } from './pages/Incident';
 import { Adr } from './pages/Adr';
+import { NotFound } from './pages/NotFound';
 
 class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
   state: { error?: Error } = {};
@@ -49,7 +50,7 @@ export default function DeSystemDesignModule() {
           <Route path="practice/adr/:id" element={<Adr />} />
           <Route path="p/:id" element={<PatternPage />} />
           <Route path="p/:id/:mode" element={<PatternPage />} />
-          <Route path="*" element={<Home />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Boundary>
     </div>

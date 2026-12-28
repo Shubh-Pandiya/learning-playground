@@ -9,6 +9,7 @@ import { ROLE_COURSES, ROLE_LABS } from './catalog';
 import { ROLE_INTERVIEWS } from './interviews';
 import { RoleLabs } from './labs';
 import type { RoleId } from './types';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 
 const LEVELS: Level[] = ['SDE-1', 'SDE-2', 'SDE-3'];
 
@@ -43,7 +44,7 @@ function RoleHome({ role }: { role: RoleId }) {
 function RoleLessonRoute({ role }: { role: RoleId }) {
   const { id } = useParams(), course = ROLE_COURSES[role], base = `/ai/${role}`;
   const lesson = course.lessons.find((item) => item.id === id);
-  return lesson ? <LessonBody key={lesson.id} lesson={lesson} lessons={course.lessons} basePath={base} relatedLabPath={`${base}/labs/${lesson.roleLab}`} /> : <RoleNotFound role={role} />;
+  return lesson ? <LessonBody key={lesson.id} lesson={lesson} lessons={course.lessons} basePath={base} relatedLabPath={`${base}/labs/${lesson.roleLab}`} /> : <RoleNotFound role={role} id={id ?? ''} />;
 }
 
 function RoleInterview({ role }: { role: RoleId }) {
@@ -77,8 +78,18 @@ function RoleLabRoute({ role }: { role: RoleId }) {
   return <RoleLabs key={`${role}:${id ?? 'all'}`} role={role} id={id} />;
 }
 
-function RoleNotFound({ role }: { role: RoleId }) {
-  return <Callout tone="warn" title="Unknown role course page"><Link className="underline" to={`/ai/${role}`}>Return to the course map</Link></Callout>;
+function roleCatalog(role: RoleId) {
+  const base = `/ai/${role}`;
+  return [
+    ...[['labs', 'Role labs'], ['interviews', 'Interview practice'], ['review', 'Spaced review']].map(([id, title]) => ({ id, title, to: `${base}/${id}` })),
+    ...ROLE_COURSES[role].lessons.map((l) => ({ id: l.id, title: l.title, to: `${base}/learn/${l.id}` })),
+    ...ROLE_LABS[role].map((l) => ({ id: l.id, title: l.title, to: `${base}/labs/${l.id}` })),
+  ];
+}
+
+function RoleNotFound({ role, noun = 'Lesson', id }: { role: RoleId; noun?: string; id?: string }) {
+  const { '*': rest = '' } = useParams();
+  return <NotFoundPanel noun={noun} id={id ?? rest} homeTo={`/ai/${role}`} homeLabel={`the ${ROLE_COURSES[role].short} course map`} candidates={roleCatalog(role)} className="max-w-2xl py-6" />;
 }
 
 export default function RoleCourse({ role }: { role: RoleId }) {
@@ -89,6 +100,6 @@ export default function RoleCourse({ role }: { role: RoleId }) {
     const Symbol = Icon;
     return typeof path === 'string' && typeof label === 'string' && typeof Symbol !== 'string' && <NavLink key={path} to={path} end={path === base} className={({ isActive }) => `inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-xs ${isActive ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line text-muted'}`}><Symbol size={15} />{label}</NavLink>;
   })}</nav>
-    <Routes><Route index element={<RoleHome role={role} />} /><Route path="learn/:id" element={<RoleLessonRoute role={role} />} /><Route path="labs" element={<RoleLabRoute role={role} />} /><Route path="labs/:id" element={<RoleLabRoute role={role} />} /><Route path="interviews" element={<RoleInterview role={role} />} /><Route path="review" element={<RoleReview role={role} />} /><Route path="*" element={<RoleNotFound role={role} />} /></Routes>
+    <Routes><Route index element={<RoleHome role={role} />} /><Route path="learn/:id" element={<RoleLessonRoute role={role} />} /><Route path="labs" element={<RoleLabRoute role={role} />} /><Route path="labs/:id" element={<RoleLabRoute role={role} />} /><Route path="interviews" element={<RoleInterview role={role} />} /><Route path="review" element={<RoleReview role={role} />} /><Route path="*" element={<RoleNotFound role={role} noun="Page" />} /></Routes>
   </div>;
 }

@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { Link, Navigate, NavLink, useParams } from 'react-router-dom';
+import { Link, NavLink, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, ChevronLeft, ChevronRight, Footprints, Hammer, Trophy } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { PATTERNS, getPattern } from '../data/patterns';
 import { useDesd, type Mode } from '../store';
 import { Learn } from './Learn';
 import { Workbench } from './Workbench';
+import { NotFound } from './NotFound';
 
 const MODES: { m: Mode; label: string; icon: typeof Hammer; hint: string }[] = [
   { m: 'learn', label: 'Learn', icon: Footprints, hint: 'Guided, narrated walkthrough' },
@@ -24,8 +25,16 @@ export function PatternPage() {
     if (p) visit(p.id, mode);
   }, [p, mode, visit]);
 
-  if (!p) return <Navigate to="/de-system-design" replace />;
-  if (rawMode && rawMode !== mode) return <Navigate to={`/de-system-design/p/${p.id}/learn`} replace />;
+  if (!p) return <NotFound noun="Pattern" id={id ?? ''} section="pattern" />;
+  if (rawMode && rawMode !== mode)
+    return (
+      <NotFound
+        noun="Pattern mode"
+        id={`${p.id}/${rawMode}`}
+        query={rawMode}
+        candidates={MODES.map(({ m, label }) => ({ id: m, title: `${p.title} · ${label}`, to: `/de-system-design/p/${p.id}/${m}` }))}
+      />
+    );
 
   const idx = PATTERNS.indexOf(p);
   const prev = PATTERNS[idx - 1];

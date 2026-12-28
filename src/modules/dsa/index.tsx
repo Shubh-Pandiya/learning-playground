@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo } from 'react';
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { NavLink, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { BookOpen, CalendarClock, Compass, GraduationCap, LayoutDashboard, ListChecks, Play, Target } from 'lucide-react';
 import { useReportProgress, type PlanItem, type ProgressSummary } from '@/shared/progress';
 import { dsaSchedule, problemReviews, visualReviews, type ProblemRef } from './reviewSchedule';
@@ -18,10 +18,34 @@ import Method from './pages/Method';
 import { ErrorBoundary } from './components/common';
 import { LangPicker, LangSwitch } from './components/LangSwitch';
 import './lang/prism-java';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 
 export { visualReviews };
 
 const VisualLab = lazy(() => import('./pages/VisualLab'));
+
+const DSA_PAGES = [
+  { id: 'patterns', title: 'Patterns', to: '/dsa/patterns' },
+  { id: 'problems', title: 'Problems', to: '/dsa/problems' },
+  { id: 'visual-lab', title: 'Visual Lab', to: '/dsa/visual-lab' },
+  { id: 'drill', title: 'Recognition drill', to: '/dsa/drill' },
+  { id: 'review', title: 'Review', to: '/dsa/review' },
+  { id: 'transfer', title: 'Transfer', to: '/dsa/transfer' },
+  { id: 'method', title: 'Method', to: '/dsa/method' },
+];
+
+function DsaNotFound() {
+  const { '*': rest = '' } = useParams();
+  const candidates = useMemo(
+    () => [
+      ...DSA_PAGES,
+      ...patterns.map((p) => ({ id: p.id, title: p.name, to: `/dsa/patterns/${p.id}` })),
+      ...problems.map((p) => ({ id: p.id, title: p.title, to: `/dsa/problem/${p.id}` })),
+    ],
+    [],
+  );
+  return <NotFoundPanel noun="Page" id={rest} homeTo="/dsa" homeLabel="DSA home" candidates={candidates} />;
+}
 
 const NAV = [
   { to: '/dsa', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -167,7 +191,7 @@ export default function DsaModule() {
           <Route path="review" element={<Review />} />
           <Route path="transfer" element={<Transfer />} />
           <Route path="method" element={<Method />} />
-          <Route path="*" element={<Navigate to="/dsa" replace />} />
+          <Route path="*" element={<DsaNotFound />} />
         </Routes>
         </ErrorBoundary>
       </div>

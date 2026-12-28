@@ -12,6 +12,7 @@ import { check } from '../engine/check';
 import { emptyLesson, useKafka, type Mode } from '../store';
 import { NO_CHAOS, type KGraph } from '../types';
 import { PageBar } from '../ui/PageBar';
+import { KafkaNotFound } from '../ui/KafkaNotFound';
 import { QuizCard } from '../ui/Quiz';
 import { Reqs } from '../ui/Reqs';
 import { Rich } from '../ui/Rich';
@@ -19,6 +20,12 @@ import { useLab } from '../ui/useLab';
 import { Workbench } from '../ui/Workbench';
 
 type View = Mode | 'recap';
+
+/** `/kafka/l/:id` → learn view, but only for a known lesson. */
+export function LessonRedirect() {
+  const { id = '' } = useParams();
+  return lessonById(id) ? <Navigate to="learn" replace /> : <KafkaNotFound noun="Lesson" id={id} />;
+}
 const MODES: { id: View; label: string }[] = [
   { id: 'learn', label: 'Learn' },
   { id: 'build', label: 'Build' },
@@ -31,10 +38,20 @@ export function LessonPage() {
   const lesson = lessonById(id);
   const p = useKafka((s) => s.lessons[id]) ?? emptyLesson();
   const visit = useKafka((s) => s.visit);
+  const validMode = MODES.some((m) => m.id === mode);
   useEffect(() => {
-    if (lesson) visit({ id, mode: mode === 'recap' ? 'learn' : (mode as Mode), path: `/kafka/l/${id}/${mode}`, label: `${lesson.n}. ${lesson.title} · ${mode}` });
-  }, [id, mode, lesson, visit]);
-  if (!lesson) return <Navigate to="/kafka" replace />;
+    if (lesson && validMode) visit({ id, mode: mode === 'recap' ? 'learn' : (mode as Mode), path: `/kafka/l/${id}/${mode}`, label: `${lesson.n}. ${lesson.title} · ${mode}` });
+  }, [id, mode, lesson, validMode, visit]);
+  if (!lesson) return <KafkaNotFound noun="Lesson" id={id} />;
+  if (!validMode)
+    return (
+      <KafkaNotFound
+        noun="Lesson mode"
+        id={`${id}/${mode}`}
+        query={mode}
+        candidates={MODES.map((m) => ({ id: m.id, title: `${lesson.title} · ${m.label}`, to: `/kafka/l/${id}/${m.id}` }))}
+      />
+    );
   const done: Record<View, boolean> = { learn: p.learnDone, build: p.buildSolved, challenge: p.challengeSolved, recap: lesson.quiz.every((_, i) => !!useKafka.getState().cards[`q:${id}:${i}`]) };
   return (
     <div className="flex h-full flex-col">

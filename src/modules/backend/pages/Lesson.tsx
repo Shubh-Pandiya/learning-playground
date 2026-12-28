@@ -6,6 +6,7 @@ import { getLesson, LESSONS, LOOP, type LoopStep } from '../curriculum';
 import { LOCAL_LABS } from '../localLabs';
 import { useBackend } from '../store';
 import { isEarly } from '../schedule';
+import { NotFound } from './NotFound';
 import { Draft, Figure, MixedPair, Page, Panel, Sketch, words } from '../ui';
 import type { Lesson as LessonData } from '../types';
 
@@ -80,5 +81,5 @@ function Content({ l, reviewing }: { l: LessonData; reviewing: boolean }) {
 }
 export function Lesson() {
   const { id } = useParams(), [search] = useSearchParams(), l = getLesson(id ?? ''), reviewing = search.has('review');
-  return l ? <Content key={`${l.id}:${reviewing}`} l={l} reviewing={reviewing} /> : <Page title="Lesson not found" sub="Choose a lesson from the backend roadmap."><Link to="/backend">Return to roadmap</Link></Page>;
+  return l ? <Content key={`${l.id}:${reviewing}`} l={l} reviewing={reviewing} /> : <NotFound noun="Lesson" id={id ?? ''} />;
 }

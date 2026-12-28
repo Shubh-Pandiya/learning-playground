@@ -4,6 +4,7 @@ import { Gaps, MixedReview, MockPick, Resources } from './Extras';
 import { PathHome } from './PathHome';
 import { ReviewItem, UnitLoop } from './UnitLoop';
 import { RateLessonPage } from './RateLessonPage';
+import { PathNotFound } from './PathNotFound';
 
 /** Nested routes under /system-design/path (lazy-loaded as one chunk). */
 export default function PathRoutes() {
@@ -18,7 +19,7 @@ export default function PathRoutes() {
       <Route path="mock" element={<MockPick />} />
       <Route path="resources" element={<Resources />} />
       <Route path="gaps" element={<Gaps />} />
-      <Route path="*" element={<PathHome />} />
+      <Route path="*" element={<PathNotFound />} />
     </Routes>
   );
 }

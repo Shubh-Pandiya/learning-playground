@@ -13,6 +13,7 @@ import RoleCourse from './roles';
 import { ROLE_COURSES } from './roles/catalog';
 import { useAI } from './store';
 import { aiDueReviews, aiSchedule } from './reviewPlan';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 
 const LEVELS: Level[] = ['SDE-1', 'SDE-2', 'SDE-3'];
 export function ProgressReporter() {
@@ -60,7 +61,7 @@ function Home() {
 }
 function LessonRoute() {
   const { id } = useParams(), lesson = LESSONS.find((l) => l.id === id);
-  return lesson ? <LessonBody key={lesson.id} lesson={lesson} /> : <NotFound />;
+  return lesson ? <LessonBody key={lesson.id} lesson={lesson} /> : <NotFound id={id ?? ''} />;
 }
 function Interviews() {
   const [level, setLevel] = useState<Level>('SDE-1'), [search, setSearch] = useState('');
@@ -86,9 +87,20 @@ function References() {
     <h2 className="font-mono text-lg">Go deeper with primary references</h2><div className="grid gap-3 sm:grid-cols-2">{SOURCES.map(([title, url]) => <a key={url} href={url} target="_blank" rel="noreferrer"><Card interactive className="h-full"><h3 className="font-semibold">{title} ↗</h3><p className="mt-2 break-all text-xs text-muted">{url}</p></Card></a>)}</div>
   </div>;
 }
-function NotFound() { return <Callout title="Unknown AI course page" tone="warn"><Link className="underline" to="/ai">Return to the course map</Link></Callout>; }
-function LabRoute() { const { id } = useParams(); return id && !LABS.some((l) => l.id === id) ? <NotFound /> : <Labs key={id ?? 'all'} id={id} />; }
-function DesignRoute() { const { id } = useParams(); return id && !DESIGNS.some((d) => d.id === id) ? <NotFound /> : <Designs key={id ?? 'all'} id={id} />; }
+const AI_PAGES = [['basics', 'Basics'], ['backend', 'Backend course'], ['data', 'Data course'], ['labs', 'Labs'], ['designs', 'System design'], ['interviews', 'Interviews'], ['review', 'Review'], ['references', 'References']]
+  .map(([id, title]) => ({ id, title, to: `/ai/${id}` }));
+const AI_CATALOG = [
+  ...AI_PAGES,
+  ...LESSONS.map((l) => ({ id: l.id, title: l.title, to: `/ai/learn/${l.id}` })),
+  ...LABS.map((l) => ({ id: l.id, title: l.title, to: `/ai/labs/${l.id}` })),
+  ...DESIGNS.map((d) => ({ id: d.id, title: d.title, to: `/ai/designs/${d.id}` })),
+];
+function NotFound({ noun = 'Lesson', id }: { noun?: string; id?: string }) {
+  const { '*': rest = '' } = useParams();
+  return <NotFoundPanel noun={noun} id={id ?? rest} homeTo="/ai" homeLabel="the AI course map" candidates={AI_CATALOG} className="max-w-2xl py-6" />;
+}
+function LabRoute() { const { id } = useParams(); return id && !LABS.some((l) => l.id === id) ? <NotFound noun="Lab" id={id} /> : <Labs key={id ?? 'all'} id={id} />; }
+function DesignRoute() { const { id } = useParams(); return id && !DESIGNS.some((d) => d.id === id) ? <NotFound noun="Design" id={id} /> : <Designs key={id ?? 'all'} id={id} />; }
 export default function AI() {
   const { pathname } = useLocation();
   const inRoleCourse = /^\/ai\/(?:backend|data)(?:\/|$)/.test(pathname);
@@ -100,6 +112,6 @@ export default function AI() {
       const Symbol = Icon;
       return typeof path === 'string' && typeof label === 'string' && typeof Symbol !== 'string' && <NavLink key={path} to={path} end={path === '/ai'} className={({ isActive }) => `inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2 text-xs ${isActive ? 'border-accent/40 bg-accent/10 text-accent' : 'border-line text-muted'}`}><Symbol size={15} />{label}</NavLink>;
     })}</nav>
-    <Routes><Route index element={<Home />} /><Route path="basics" element={<Home />} /><Route path="backend/*" element={<RoleCourse key="backend" role="backend" />} /><Route path="data/*" element={<RoleCourse key="data" role="data" />} /><Route path="learn/:id" element={<LessonRoute />} /><Route path="labs" element={<LabRoute />} /><Route path="labs/:id" element={<LabRoute />} /><Route path="designs" element={<DesignRoute />} /><Route path="designs/:id" element={<DesignRoute />} /><Route path="interviews" element={<Interviews />} /><Route path="review" element={<Review />} /><Route path="references" element={<References />} /><Route path="*" element={<NotFound />} /></Routes>
+    <Routes><Route index element={<Home />} /><Route path="basics" element={<Home />} /><Route path="backend/*" element={<RoleCourse key="backend" role="backend" />} /><Route path="data/*" element={<RoleCourse key="data" role="data" />} /><Route path="learn/:id" element={<LessonRoute />} /><Route path="labs" element={<LabRoute />} /><Route path="labs/:id" element={<LabRoute />} /><Route path="designs" element={<DesignRoute />} /><Route path="designs/:id" element={<DesignRoute />} /><Route path="interviews" element={<Interviews />} /><Route path="review" element={<Review />} /><Route path="references" element={<References />} /><Route path="*" element={<NotFound noun="Page" />} /></Routes>
   </div>;
 }

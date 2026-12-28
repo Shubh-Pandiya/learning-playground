@@ -4,6 +4,7 @@ import { Button, Callout, Card, CodeBlock, Tag } from '@/shared/ui';
 import { FlowBuilder } from '../builders';
 import { useAI } from '../store';
 import { ROLE_LABS } from './catalog';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 import { checkTicketProposal, chunkDocuments, searchChunks, selectFeature, simulateRequest, type FeatureValue, type RequestScenario, type TicketCheck } from './labMath';
 import type { RoleId, RoleLabId } from './types';
 
@@ -147,7 +148,8 @@ export function RoleLabs({ role, id }: { role: RoleId; id?: string }) {
   const progress = useAI(), [prediction, setPrediction] = useState(''), [reflection, setReflection] = useState('');
   const base = `/ai/${role}`, lab = ROLE_LABS[role].find((item) => item.id === id);
   if (!id) return <div className="space-y-5"><h1 className="font-mono text-2xl">Role-specific lab arcade</h1><p className="text-muted">Everything runs in your browser without an account or paid API. Each activity labels real local computation versus a simplified simulation.</p><div className="grid gap-4 md:grid-cols-3">{ROLE_LABS[role].map((item) => <Link key={item.id} to={`${base}/labs/${item.id}`}><Card interactive className="h-full space-y-3"><Tag>{item.mode}</Tag><h2 className="font-mono font-semibold">{item.title}</h2><p className="text-sm text-muted">{item.subtitle}</p><p className="text-sm text-accent">{progress.labs[`role:${item.id}`] ? '✓ Reflected or built' : 'Enter lab →'}</p></Card></Link>)}</div><Callout tone="tip" title="More experiments">The general AI arcade also has <Link className="underline" to="/ai/labs/rag">a RAG builder</Link>, <Link className="underline" to="/ai/labs/eval">an evaluation experiment</Link>, and <Link className="underline" to="/ai/labs/cost">a token cost calculator</Link>.</Callout></div>;
-  if (!lab) return <Callout tone="warn" title="Unknown role lab"><Link className="underline" to={`${base}/labs`}>Return to the labs</Link></Callout>;
+  if (!lab) return <NotFoundPanel noun="Lab" id={id} homeTo={`${base}/labs`} homeLabel="the role labs" className="max-w-2xl py-6"
+    candidates={ROLE_LABS[role].map((l) => ({ id: l.id, title: l.title, to: `${base}/labs/${l.id}` }))} />;
   const experiment: ReactNode = <Experiment id={lab.id} onSolved={() => progress.lab(`role:${lab.id}`)} />;
   return <article className="space-y-6"><Link to={`${base}/labs`} className="text-sm underline">← Role-specific labs</Link><header className="space-y-2"><Tag>{lab.mode}</Tag><h1 className="font-mono text-2xl">{lab.title}</h1><p className="text-muted">{lab.subtitle}</p></header>
     <Callout title="Learn before experimenting" tone="info">{lab.concept}</Callout>

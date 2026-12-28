@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Briefcase, Clock, Cpu, Eye, Hammer, Lightbulb, MessageSquareText, PenLine, Radar, Scale } from 'lucide-react';
 import { Button, buttonClass, Callout, CodeBlock, Tag } from '@/shared/ui';
 import { cn } from '@/shared/cn';
@@ -10,6 +10,7 @@ import { VIZ_LAB_AFTER_PREDICTIONS, VIZ_SHOWS_PREDICTIONS } from '../content/viz
 import { MASTERY_LABELS, mastery, useSql } from '../store';
 import { DbBadge, InterviewHeat, LevelTag, MasteryDots, Md, Paras, trackTone } from '../ui/common';
 import { useBootDb } from '../ui/hooks';
+import { SqlNotFound } from '../ui/SqlNotFound';
 import { PipelineViewer } from '../ui/PipelineViewer';
 import { QueryBuilder } from '../ui/QueryBuilder';
 import { PracticeTab } from '../ui/Practice';
@@ -38,7 +39,7 @@ export default function ConceptPage() {
   useEffect(() => {
     if (c) visit(c.id);
   }, [c, visit]);
-  if (!c) return <Navigate to="/sql/concepts" replace />;
+  if (!c) return <SqlNotFound noun="Concept" id={id ?? ''} />;
 
   const tab = (params.get('tab') as TabId) || 'understand';
   const setTab = (t: TabId) => setParams({ tab: t }, { replace: false });

@@ -33,6 +33,7 @@ import { CelebrationDialog, type CelebrationInfo } from '../components/Celebrati
 import { GotchaList, LangSwitch } from '../components/LangSwitch';
 import { LANG_META, gotchas, problemCode } from '../lang/code';
 import { useLang } from '../lang/store';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 import { DifficultyTag, MasteryDots, PatternTag, shuffle } from '../components/common';
 import type { RecallGrade } from '@/shared/progress';
 
@@ -46,14 +47,16 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
 
 export default function Playground() {
   const { id = '' } = useParams();
-  const problem = problemById[id];
+  const problem = Object.hasOwn(problemById, id) ? problemById[id] : undefined;
   if (!problem) {
     return (
-      <Callout tone="warn" title="Problem not found">
-        <Link className="underline" to="/dsa/problems">
-          Back to all problems
-        </Link>
-      </Callout>
+      <NotFoundPanel
+        noun="Problem"
+        id={id}
+        homeTo="/dsa/problems"
+        homeLabel="all problems"
+        candidates={problems.map((x) => ({ id: x.id, title: x.title, to: `/dsa/problem/${x.id}` }))}
+      />
     );
   }
   return <ProblemPage key={problem.id} problem={problem} />;

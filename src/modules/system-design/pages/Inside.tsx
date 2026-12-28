@@ -11,6 +11,7 @@ import type { LabId } from '../internals/types';
 import { useSd } from '../store';
 import type { ComponentKind } from '../types';
 import { IsoGlyph } from '../ui/iso';
+import { NotFound } from './NotFound';
 
 const ORDER = ['entry', 'compute', 'data', 'messaging', 'control', 'anti'] as const;
 const GROUP_LABEL: Record<string, string> = { ...CATEGORY_LABEL, anti: 'Anti-patterns (know why they fail)' };
@@ -182,6 +183,7 @@ function Detail({ kind }: { kind: ComponentKind }) {
 export function Inside() {
   const { kind } = useParams();
   if (kind && getInternals(kind as ComponentKind)) return <Detail kind={kind as ComponentKind} />;
+  if (kind) return <NotFound noun="Component" id={kind} section="inside" />;
   return <Library />;
 }
 

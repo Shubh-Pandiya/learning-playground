@@ -7,12 +7,14 @@ import { SOLID } from '../data/solid';
 import { useLld } from '../store';
 import { MiniUml, SortBoard } from '../ui/Mini';
 import { LldPage, Section } from '../ui/Page';
+import { LldNotFound } from '../ui/LldNotFound';
 
 export function SolidPage() {
   const { id } = useParams();
   const done = useLld((s) => s.done);
   const mark = useLld((s) => s.mark);
   const grade = useLld((s) => s.grade);
+  if (id && !SOLID.some((x) => x.id === id)) return <LldNotFound noun="SOLID principle" id={id} section="solid" />;
   const p = SOLID.find((x) => x.id === id) ?? SOLID[0];
   if (!p) return <LldPage eyebrow="LLD foundations" title="SOLID">Content is loading.</LldPage>;
   const idx = SOLID.indexOf(p);

@@ -4,6 +4,7 @@ import { useReportProgress } from '@/shared/progress';
 import { done, nextStep, revisionPlan, revisionSchedule, ROADMAP, stepPath } from './schedule';
 import { useBackend } from './store';
 import { Home } from './pages/Home';
+import { NotFound } from './pages/NotFound';
 import { Lesson } from './pages/Lesson';
 import { Design } from './pages/Design';
 import { Gaps, Labs, Mixed, Resources } from './pages/Extras';
@@ -42,7 +43,7 @@ export default function BackendModule() {
   return <div className="app-fill"><ProgressReporter /><nav aria-label="Backend navigation" className="flex flex-wrap gap-2 border-b border-line px-4 py-3">{[['/backend', 'Roadmap'], ['/backend/mixed', 'Mixed review'], ['/backend/gaps', 'Gap log'], ['/backend/labs', 'Local labs'], ['/backend/resources', 'Resources']].map(([to, label]) => <NavLink key={to} to={to} end className={({ isActive }) => `rounded-lg px-3 py-1 text-sm ${isActive ? 'bg-accent/10 text-accent' : 'text-muted'}`}>{label}</NavLink>)}</nav>
     <div className="min-h-0 flex-1 overflow-y-auto"><Boundary resetKey={`${location.pathname}:${location.search}`}><Routes>
       <Route index element={<Home />} /><Route path="learn/:id" element={<Lesson />} /><Route path="design/:id" element={<Design />} /><Route path="mixed" element={<Mixed />} /><Route path="gaps" element={<Gaps />} /><Route path="labs" element={<Labs />} /><Route path="resources" element={<Resources />} />
-      <Route path="*" element={<Home />} />
+      <Route path="*" element={<NotFound />} />
     </Routes></Boundary></div>
   </div>;
 }

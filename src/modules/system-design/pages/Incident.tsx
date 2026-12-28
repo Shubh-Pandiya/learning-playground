@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { ArrowRight, BellRing, CheckCircle2, HeartPulse, RotateCcw, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button, Callout, Tag, useOptionOrder } from '@/shared/ui';
@@ -12,6 +12,7 @@ import type { Graph } from '../types';
 import { Canvas } from '../ui/Canvas';
 import { MetricStrip } from '../ui/Metrics';
 import { Rich } from '../ui/Rich';
+import { NotFound } from './NotFound';
 
 const SEV_TONE = { SEV1: 'bad', SEV2: 'warn', SEV3: 'info' } as const;
 const SIG_TONE: Record<string, string> = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', neutral: 'text-ink' };
@@ -232,13 +233,6 @@ export function Incident() {
   const { id } = useParams();
   const c = INCIDENTS.find((x) => x.id === id);
   if (!c)
-    return (
-      <div className="p-10 text-center">
-        <p className="font-mono">Unknown incident.</p>
-        <Link to="/system-design/practice" className="text-accent underline">
-          Back to drills
-        </Link>
-      </div>
-    );
+    return <NotFound noun="Incident" id={id ?? ''} section="incident" />;
   return <IncidentDrill key={c.id} c={c} />;
 }

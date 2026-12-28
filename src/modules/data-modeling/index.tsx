@@ -6,6 +6,7 @@ import { Home } from './pages/Home';
 import { Method } from './pages/Method';
 import { Review } from './pages/Review';
 import { TopicPage } from './pages/TopicPage';
+import { DmNotFound } from './pages/NotFound';
 
 class Boundary extends Component<{ children: ReactNode }, { error?: Error }> {
   state: { error?: Error } = {};
@@ -38,7 +39,7 @@ export default function DataModelingModule() {
           <Route path="method" element={<Method />} />
           <Route path="t/:id" element={<TopicPage />} />
           <Route path="t/:id/:mode" element={<TopicPage />} />
-          <Route path="*" element={<Home />} />
+          <Route path="*" element={<DmNotFound />} />
         </Routes>
       </Boundary>
     </div>

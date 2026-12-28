@@ -9,6 +9,19 @@ import { useDdia } from './store';
 import { Architecture, Experiment } from './visuals';
 import { Draft, Page, Panel, words } from './ui';
 import type { Lesson } from './types';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
+
+const DDIA_CATALOG = [
+  { id: 'coverage', title: 'Concept map', to: '/ddia/coverage' },
+  { id: 'review', title: 'Mixed review', to: '/ddia/review' },
+  ...LESSONS.map((l) => ({ id: l.id, title: l.title, to: lessonPath(l.id) })),
+];
+
+/** Unknown lesson or sub-page under /ddia. */
+export function DdiaNotFound({ noun = 'Page', id }: { noun?: string; id?: string }) {
+  const { '*': rest = '' } = useParams();
+  return <NotFoundPanel noun={noun} id={id ?? rest} homeTo="/ddia" homeLabel="the DDIA roadmap" candidates={DDIA_CATALOG} />;
+}
 
 export function Roadmap() {
   const p = useDdia((s) => s.progress), revision = revisionPlan(p), next = nextLesson(p);
@@ -169,7 +182,7 @@ function LessonContent({ lesson: l }: { lesson: Lesson }) {
 }
 export function LessonPage() {
   const { id } = useParams(), [search] = useSearchParams(), lesson = getLesson(id ?? '');
-  return lesson ? <LessonContent key={`${lesson.id}:${search.toString()}`} lesson={lesson} /> : <Page title="Lesson not found" sub="This lesson ID is not in the DDIA roadmap."><Link to="/ddia" className="text-accent underline">Choose a lesson</Link></Page>;
+  return lesson ? <LessonContent key={`${lesson.id}:${search.toString()}`} lesson={lesson} /> : <DdiaNotFound noun="Lesson" id={id ?? ''} />;
 }
 export function CoveragePage() {
   const [filter, setFilter] = useState('');

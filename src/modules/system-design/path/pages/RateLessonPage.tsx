@@ -7,6 +7,7 @@ import { RATE_LESSONS, rateLesson } from '../data/rate-limiting';
 import { Rich } from '../../ui/Rich';
 import { DraftBox } from '../ui';
 import { Back } from './UnitLoop';
+import { PathNotFound } from './PathNotFound';
 
 const SECTIONS = ['Intuition', 'Architecture', 'Mechanism & strategies', 'Failures', 'Trade-offs', 'Real-world tools', 'Hands-on lab & capacity', 'Interview mastery'];
 const NO_STEPS: string[] = [];
@@ -16,7 +17,7 @@ export function RateLessonPage() {
   const lesson = rateLesson(id);
   const steps = useSd((s) => s.path?.units[id]?.steps ?? NO_STEPS);
   const mark = useSd((s) => s.pathStepDone);
-  if (!lesson) return <div className="p-6"><Back /><p className="mt-4">Unknown rate-limiting lesson.</p></div>;
+  if (!lesson) return <PathNotFound noun="Rate-limiting lesson" id={id} section="rate" />;
   const l = lesson;
   return (
     <div className="h-full overflow-y-auto">

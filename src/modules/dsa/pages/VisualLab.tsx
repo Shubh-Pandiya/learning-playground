@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, FlaskConical, Layers3, Network, Pause, Play, RotateCcw, Timer } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 import { cn } from '@/shared/cn';
 import { isDue } from '@/shared/progress';
 import { CasesStudy, MethodStudy, RecallStudy, StudyReferences, studyCard } from '../components/StructureStudy';
@@ -241,11 +242,22 @@ function Simulation({ lesson, recall }: { lesson: LabLesson; recall: boolean }) 
 
 export default function VisualLab() {
   const [params, setParams] = useSearchParams();
-  const lesson = lessons.find(({ id }) => id === params.get('topic')) ?? lessons[0];
+  const topic = params.get('topic');
+  const lesson = lessons.find(({ id }) => id === topic) ?? lessons[0];
   const completed = useDsa((s) => s.visualLessons);
   const cards = useDsa((s) => s.visualRecall);
   const due = lessons.filter(({ id, study }) => study && isDue(cards[id]));
   const count = lessons.filter(({ id }) => completed[id]).length;
+  if (topic && !lessons.some(({ id }) => id === topic))
+    return (
+      <NotFoundPanel
+        noun="Visual Lab topic"
+        id={topic}
+        homeTo="/dsa/visual-lab"
+        homeLabel="Visual Lab"
+        candidates={lessons.map(({ id, title }) => ({ id, title, to: `/dsa/visual-lab?topic=${id}` }))}
+      />
+    );
   const icons = [Layers3, Network, Timer];
   const notes = [
     'Ordered by position or by a next item. A matrix lives here because it is addressed by ordered rows and columns.',

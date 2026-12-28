@@ -10,6 +10,7 @@ import { Rich } from '../../ui/Rich';
 import { BASE, itemTitle, revisionPath, stepPath } from '../plan';
 import { LADDER_DAYS, ROADMAP, emptyPath, isStepDone, nextStep, revisionPlan, seeded } from '../schedule';
 import { isUnitId, mixedSet, useUnitView, type UnitView } from '../units';
+import { PathNotFound } from './PathNotFound';
 import { DraftBox, EstimationSteps, ExplainBox, FigureCard, Flashcards, MixedQuiz, RecallCompare, SectionTitle, StepDot, useDraft } from '../ui';
 
 const STEPS = [
@@ -262,12 +263,7 @@ export function UnitLoop() {
 
   if (v === undefined) return <div className="p-8 font-mono text-[12px] text-faint">Loading unit…</div>;
   if (v === null)
-    return (
-      <div className="mx-auto max-w-xl px-6 py-16">
-        <Back />
-        <p className="mt-4 text-[13px] text-muted">This unit is not available yet.</p>
-      </div>
-    );
+    return <PathNotFound noun="Unit" id={unitId} section="unit" />;
 
   const learned = !!prog?.learnedAt;
   const following = nextStep(path);
@@ -409,12 +405,7 @@ export function ReviewItem() {
   useEffect(() => setResult(null), [itemId]);
   if (v === undefined) return <div className="p-8 font-mono text-[12px] text-faint">Loading…</div>;
   if (v === null)
-    return (
-      <div className="mx-auto max-w-xl px-6 py-16">
-        <Back />
-        <p className="mt-4 text-[13px] text-muted">Unknown review item.</p>
-      </div>
-    );
+    return <PathNotFound noun="Review item" id={itemId} section="unit" />;
   const rest = revisionPlan(path).items.filter((d) => d.id !== itemId);
   return (
     <div className="h-full overflow-y-auto">
