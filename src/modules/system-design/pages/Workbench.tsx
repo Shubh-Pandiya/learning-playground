@@ -105,12 +105,12 @@ export function Workbench({ pattern, mode }: { pattern: Pattern; mode: 'build' |
     setSelected(null);
   };
 
-  const connect = (from: string, to: string) => {
+  const connect = (from: string, to: string): string | undefined => {
     const id = edgeId(from, to);
-    if (graph.edges.some((e) => e.id === id)) return;
+    if (graph.edges.some((e) => e.id === id)) return `${nameOf(from)} → ${nameOf(to)} is already connected.`;
     const a = byId.get(from);
     const b = byId.get(to);
-    if (!a || !b) return;
+    if (!a || !b) return 'That component is no longer on the canvas.';
     commit({ ...graph, edges: [...graph.edges, { id, from, to }] }, 'connect', `${nameOf(from)} → ${nameOf(to)}`, id);
     const fb = edgeFeedback(s, a, b);
     push({
@@ -120,6 +120,7 @@ export function Workbench({ pattern, mode }: { pattern: Pattern; mode: 'build' |
       body: fb.text,
     });
     setTab('design');
+    return undefined;
   };
 
   const deleteNodes = (ids: string[]) => {
@@ -226,7 +227,7 @@ export function Workbench({ pattern, mode }: { pattern: Pattern; mode: 'build' |
           <div className="pointer-events-none absolute inset-x-0 bottom-20 flex justify-center">
             <div className="rounded-xl border border-dashed border-line bg-surface/80 px-5 py-4 text-center">
               <p className="font-mono text-sm font-semibold">Drag components onto the canvas →</p>
-              <p className="mt-1 text-[12px] text-muted">Start from the client and work inwards. Each addition is explained. Connect nodes by dragging from a node's right dot.</p>
+              <p className="mt-1 text-[12px] text-muted">Start from the client and work inwards. Each addition is explained. Connect nodes by dragging from a node's right dot, or select one and use Connect to….</p>
             </div>
           </div>
         )}
@@ -294,6 +295,8 @@ export function Workbench({ pattern, mode }: { pattern: Pattern; mode: 'build' |
               onRestore={() => changeNode(sel.id, () => ({ down: 0 }), 'restore', (n) => `Restored ${nameOf(n.id)}`)}
               onDelete={sel.kind === 'client' ? undefined : () => deleteNodes([sel.id])}
               onPredicted={recordChaos}
+              onConnect={(to) => connect(sel.id, to)}
+              onDisconnect={(id) => deleteEdges([id])}
             />
           </div>
         ) : (

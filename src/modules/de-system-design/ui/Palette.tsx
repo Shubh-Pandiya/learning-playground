@@ -19,7 +19,7 @@ export function Palette({ kinds, onCanvas, onAdd }: PaletteProps) {
   return (
     <div className="space-y-4">
       <p className="text-[11.5px] leading-snug text-muted">
-        Drag onto the canvas (or click). Connect by dragging from a node's right dot to another node. Some of these are traps.
+        Drag onto the canvas (or click). Connect by dragging from a node's right dot to another node, or select a node (Enter) and use Connect to…. Some of these are traps.
       </p>
       {groups
         .filter((g) => g.items.length)

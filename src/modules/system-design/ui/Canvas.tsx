@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -14,8 +14,10 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useTheme } from '@/shared/theme/theme';
+import { COMPONENTS } from '../data/components';
 import { edgeType, type SimResult } from '../engine/simulate';
 import type { ComponentKind, GNode, Graph, Verdict } from '../types';
+import { connectionCount, nodeAriaLabel } from './connections';
 import { EdgeMarkers, FlowEdge, type SdFlowEdge } from './FlowEdge';
 import { SdNode, type SdFlowNode } from './SdNode';
 
@@ -62,27 +64,34 @@ function CanvasInner(p: CanvasProps) {
   const rf = useReactFlow();
   const theme = useTheme((s) => s.theme);
   const wrap = useRef<HTMLDivElement>(null);
+  const hintId = useId();
 
   const built = useMemo<SdFlowNode[]>(
     () =>
-      p.graph.nodes.map((n) => ({
-        id: n.id,
-        type: 'sd',
-        position: { x: n.x, y: n.y },
-        selected: n.id === p.selectedId,
-        deletable: p.editable,
-        data: {
-          kind: n.kind,
-          label: n.label,
-          count: n.count,
-          down: n.down ?? 0,
-          sim: p.sim.nodes[n.id],
-          verdict: p.nodeVerdicts?.[n.id],
-          fresh: p.fresh?.includes(n.id),
-          badge: p.nodeBadges?.[n.id],
-        },
-      })),
-    [p.graph.nodes, p.sim, p.nodeVerdicts, p.fresh, p.selectedId, p.editable, p.nodeBadges],
+      p.graph.nodes.map((n) => {
+        const def = COMPONENTS[n.kind];
+        const label = n.label ?? def.name;
+        return {
+          id: n.id,
+          type: 'sd' as const,
+          position: { x: n.x, y: n.y },
+          selected: n.id === p.selectedId,
+          deletable: p.editable,
+          ariaRole: 'button' as const,
+          ariaLabel: nodeAriaLabel(label, label === def.name ? def.tech : def.name, connectionCount(p.graph, n.id)),
+          data: {
+            kind: n.kind,
+            label: n.label,
+            count: n.count,
+            down: n.down ?? 0,
+            sim: p.sim.nodes[n.id],
+            verdict: p.nodeVerdicts?.[n.id],
+            fresh: p.fresh?.includes(n.id),
+            badge: p.nodeBadges?.[n.id],
+          },
+        };
+      }),
+    [p.graph, p.sim, p.nodeVerdicts, p.fresh, p.selectedId, p.editable, p.nodeBadges],
   );
 
   // Local copy so React Flow can track drag positions and measured sizes between commits.
@@ -150,10 +159,29 @@ function CanvasInner(p: CanvasProps) {
     [rf, onAddNode],
   );
 
+  // xyflow only toggles its internal selection on Enter/Space; mirror it into the caller's selection so the Inspector opens.
+  const onKeyDown = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>) => {
+      const el = e.target as HTMLElement;
+      if (!el.classList?.contains('react-flow__node')) return;
+      const id = el.dataset.id;
+      if (!id) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        onSelect(id);
+      } else if (e.key === 'Escape') onSelect(null);
+    },
+    [onSelect],
+  );
+
   return (
     <div
       ref={wrap}
+      role="region"
+      aria-label={p.editable ? 'Design canvas' : 'Architecture diagram'}
+      aria-describedby={hintId}
       className="relative h-full w-full bg-sunken/60"
+      onKeyDown={onKeyDown}
       onDragOver={(e) => {
         if (p.editable && e.dataTransfer.types.includes(DND_MIME)) {
           e.preventDefault();
@@ -162,6 +190,11 @@ function CanvasInner(p: CanvasProps) {
       }}
       onDrop={onDrop}
     >
+      <p id={hintId} className="sr-only">
+        {p.editable
+          ? 'Tab to a component, press Enter to open its settings, then use Connect to… to wire it to another component. Delete removes the selected component.'
+          : 'Tab to a component and press Enter to open its settings.'}
+      </p>
       <EdgeMarkers />
       <ReactFlow<SdFlowNode, SdFlowEdge>
         nodes={nodes}
@@ -181,6 +214,7 @@ function CanvasInner(p: CanvasProps) {
         onEdgesDelete={(es) => p.onDeleteEdges?.(es.map((e) => e.id))}
         nodesConnectable={p.editable}
         nodesDraggable
+        nodesFocusable
         deleteKeyCode={p.editable ? ['Backspace', 'Delete'] : null}
         minZoom={0.3}
         maxZoom={2}

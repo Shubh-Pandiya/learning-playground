@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Building2, Cpu, Minus, Plus, RotateCcw, Skull, Trash2, Zap } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Building2, Cpu, Link2, Minus, Plus, RotateCcw, Skull, Trash2, Unlink, Zap } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button, Callout, Tag } from '@/shared/ui';
 import { SidePanel } from '@/shared/ui/SidePanel';
@@ -13,6 +13,7 @@ import type { Metrics, NodeSim } from '../engine/simulate';
 import type { GNode, Graph, OutcomeKey, Workload } from '../types';
 import { DeltaChip } from './ChangeLog';
 import { fmtDur, fmtEps, fmtMs, fmtPct } from './format';
+import { connectionsOf, connectTargets } from './connections';
 import { IsoGlyph } from './iso';
 
 export interface FeedbackItem {
@@ -78,6 +79,97 @@ export interface InspectorProps {
   onRestore: () => void;
   onDelete?: () => void;
   onPredicted?: (right: boolean) => void;
+  /** Same action as dragging this node's handle onto `to`; may return a reason it was refused. */
+  onConnect?: (to: string) => string | void;
+  onDisconnect?: (edgeId: string) => void;
+}
+
+function Connections({ node, graph, onConnect, onDisconnect }: { node: GNode; graph: Graph; onConnect: (to: string) => string | void; onDisconnect?: (edgeId: string) => void }) {
+  const uid = useId();
+  const [target, setTarget] = useState('');
+  const [msg, setMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
+  const box = useRef<HTMLElement>(null);
+  // The pressed button disables or disappears after an add/remove; keep keyboard focus inside the section.
+  const refocus = () =>
+    setTimeout(() => {
+      const sel = box.current?.querySelector('select');
+      const next = sel && !sel.disabled ? sel : box.current?.querySelector<HTMLElement>('button:not(:disabled)');
+      next?.focus();
+    });
+  const nameOf = (n: GNode) => n.label ?? COMPONENTS[n.kind].name;
+  const self = nameOf(node);
+  const targets = connectTargets(graph, node.id, nameOf);
+  const links = connectionsOf(graph, node.id, nameOf);
+  const add = () => {
+    const t = targets.find((x) => x.id === target);
+    if (!t) return;
+    const refused = onConnect(t.id);
+    setMsg(refused ? { tone: 'bad', text: refused } : { tone: 'ok', text: `Connected ${self} → ${t.name}.` });
+    setTarget('');
+    refocus();
+  };
+  return (
+    <section ref={box} aria-labelledby={`${uid}-h`} className="rounded-lg border border-line bg-surface p-2.5">
+      <h3 id={`${uid}-h`} className="eyebrow">
+        Connections
+      </h3>
+      <label htmlFor={`${uid}-to`} className="mt-1.5 block text-[11.5px] text-muted">
+        Connect to… <span className="text-faint">(flow goes from {self} to the one you pick)</span>
+      </label>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        <select
+          id={`${uid}-to`}
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+          disabled={!targets.length}
+          className="h-8 min-w-0 flex-1 basis-40 rounded-md border border-line bg-surface px-2 font-mono text-[12px] text-ink focus:border-accent focus:outline-none disabled:opacity-60"
+        >
+          <option value="">{targets.length ? 'Choose a component…' : 'No other components to connect'}</option>
+          {targets.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+        <Button size="sm" variant="secondary" icon={<Link2 size={13} />} disabled={!target} onClick={add}>
+          Add connection
+        </Button>
+      </div>
+      <p role="status" className={cn('mt-1 text-[11.5px] leading-snug', msg?.tone === 'bad' ? 'text-bad' : 'text-ok', !msg && 'sr-only')}>
+        {msg?.text}
+      </p>
+      {links.length > 0 ? (
+        <ul className="mt-1.5 space-y-1" aria-label={`Connections of ${self}`}>
+          {links.map((l) => (
+            <li key={l.edgeId} className="flex items-center gap-1.5 rounded-md bg-sunken/60 px-2 py-1 font-mono text-[11.5px]">
+              {l.dir === 'out' ? <ArrowRight size={12} className="shrink-0 text-accent" aria-hidden /> : <ArrowLeft size={12} className="shrink-0 text-faint" aria-hidden />}
+              <span className="min-w-0 flex-1 truncate">
+                <span className="sr-only">{l.dir === 'out' ? 'to ' : 'from '}</span>
+                {l.name}
+              </span>
+              {onDisconnect && (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  icon={<Unlink size={12} />}
+                  aria-label={`Remove connection ${l.dir === 'out' ? `${self} → ${l.name}` : `${l.name} → ${self}`}`}
+                  onClick={() => {
+                    onDisconnect(l.edgeId);
+                    setMsg({ tone: 'ok', text: `Removed ${l.dir === 'out' ? `${self} → ${l.name}` : `${l.name} → ${self}`}.` });
+                    refocus();
+                  }}
+                >
+                  Remove
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-1.5 text-[11.5px] text-faint">Not connected yet.</p>
+      )}
+    </section>
+  );
 }
 
 export function Inspector(p: InspectorProps) {
@@ -172,6 +264,8 @@ export function Inspector(p: InspectorProps) {
           </Button>
         )}
       </div>
+
+      {p.editable && p.onConnect && <Connections node={p.node} graph={p.graph} onConnect={p.onConnect} onDisconnect={p.onDisconnect} />}
 
       {predicting && (
         <div className="rounded-lg border border-accent/40 bg-accent/[0.06] p-2.5">
