@@ -32,8 +32,8 @@ export default {
         DEFAULT: '6px',
       },
       boxShadow: {
-        paper: '0 1px 0 rgb(var(--c-line) / 0.6), 0 8px 24px -12px rgb(var(--c-ink) / 0.18)',
-        lift: '0 2px 0 rgb(var(--c-line) / 0.8), 0 16px 32px -16px rgb(var(--c-ink) / 0.28)',
+        paper: 'inset 0 1px 0 rgb(var(--c-light) / 0.55), 0 2px 4px rgb(var(--c-shadow) / 0.06), 0 12px 24px -16px rgb(var(--c-shadow) / 0.32)',
+        lift: 'inset 0 1px 0 rgb(var(--c-light) / 0.55), 0 8px 16px -6px rgb(var(--c-shadow) / 0.18), 0 20px 36px -18px rgb(var(--c-shadow) / 0.42)',
       },
       keyframes: {
         'flow-dash': { to: { strokeDashoffset: '-20' } },

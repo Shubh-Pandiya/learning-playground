@@ -2,7 +2,7 @@ import { forwardRef, type HTMLAttributes, type ReactNode } from 'react';
 import { cn } from '../cn';
 
 export interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  /** Adds hover lift + pointer for clickable cards. */
+  /** Adds an elevated hover state and pointer for clickable cards. */
   interactive?: boolean;
   /** Visual tone of the left accent border. */
   tone?: 'none' | 'accent' | 'ok' | 'warn' | 'bad' | 'info';
@@ -30,7 +30,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
         'rounded-lg border border-line bg-surface shadow-paper',
         padded && 'p-5',
         toneBorder[tone],
-        interactive && 'cursor-pointer transition-all hover:-translate-y-0.5 hover:border-ink/30 hover:shadow-lift',
+        interactive && 'cursor-pointer hover:border-ink/30 hover:shadow-lift motion-safe:transition-[border-color,box-shadow]',
         className,
       )}
       {...rest}

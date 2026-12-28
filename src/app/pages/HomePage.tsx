@@ -1,6 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   Brain,
@@ -31,17 +30,11 @@ import { buildTodayPlan, localDay, streak, useActivity, type TodayItem } from '.
 import { StudyCoursePicker } from './StudyCoursePicker';
 import { StudyPlanProgress } from './StudyPlanProgress';
 
-const fadeUp = (i: number) => ({
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
-  transition: { delay: 0.05 * i, duration: 0.35, ease: 'easeOut' as const },
-});
-
 /* ───────────────────────── stats ───────────────────────── */
 
 function Stat({ label, value, icon }: { label: string; value: ReactNode; icon: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-4 py-3">
+    <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-4 py-3 shadow-paper">
       <span className="text-accent">{icon}</span>
       <div>
         <div className="font-mono text-lg font-semibold tabular-nums leading-none">{value}</div>
@@ -87,7 +80,7 @@ function TodayPlan({ modules }: { modules: ModuleDef[] }) {
 
   return (
     <Card padded={false} className="overflow-hidden">
-      <div className="flex flex-wrap items-end gap-3 border-b border-line px-5 py-4">
+      <div className="panel-toolbar flex flex-wrap items-end gap-3 border-b border-line px-5 py-4">
         <div>
           <p className="eyebrow">today</p>
           <h2 className="mt-1 text-lg font-semibold">Your session plan</h2>
@@ -111,10 +104,10 @@ function TodayPlan({ modules }: { modules: ModuleDef[] }) {
         </p>
       ) : (
         <ol className="divide-y divide-line">
-          {items.map((it, i) => {
+          {items.map((it) => {
             const isDone = done.has(it.key);
             return (
-              <motion.li key={it.key} {...fadeUp(i)} className="flex items-center gap-3 px-5 py-3">
+              <li key={it.key} className="flex items-center gap-3 px-5 py-3">
                 <button
                   type="button"
                   onClick={() => toggleDone(it.key)}
@@ -142,7 +135,7 @@ function TodayPlan({ modules }: { modules: ModuleDef[] }) {
                 <Link to={it.path} aria-label={`Open ${it.label}`} className="shrink-0 text-muted hover:text-accent">
                   <ArrowRight size={15} />
                 </Link>
-              </motion.li>
+              </li>
             );
           })}
         </ol>
@@ -153,58 +146,55 @@ function TodayPlan({ modules }: { modules: ModuleDef[] }) {
 
 /* ───────────────────────── tracks ───────────────────────── */
 
-function ModuleCard({ m, index }: { m: ModuleDef; index: number }) {
+function ModuleCard({ m }: { m: ModuleDef }) {
   const summary = useModuleSummary(m.id);
   const completed = summary?.completed ?? 0;
   const total = summary?.total ?? 0;
   const href = summary?.resume?.path ?? m.path;
 
   return (
-    <motion.div {...fadeUp(index)} className="h-full">
-      <Link to={href} className="group block h-full rounded-lg focus-visible:outline-none">
-        <Card interactive className="flex h-full flex-col">
-          <div className="flex items-start gap-3">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-line bg-paper text-accent">
-              {m.icon}
+    <Link to={href} className="group block h-full rounded-lg">
+      <Card interactive className="flex h-full flex-col">
+        <div className="flex items-start gap-3">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-accent/20 bg-accent/10 text-accent">
+            {m.icon}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h3 className="font-mono text-base font-semibold leading-tight">{m.title}</h3>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {m.highlights.map((h) => (
+                <Tag key={h}>{h}</Tag>
+              ))}
+            </div>
+          </div>
+          {summary?.dueForReview ? (
+            <Tag tone="warn" dot className="shrink-0">
+              {summary.dueForReview} due
+            </Tag>
+          ) : null}
+        </div>
+        <p className="mt-4 text-[13px] leading-relaxed text-muted">{m.blurb}</p>
+        <div className="mt-auto pt-6">
+          <ProgressBar
+            value={completed}
+            max={Math.max(total, 1)}
+            label={total ? `${completed} of ${total} ${summary?.unit ?? m.unit}` : 'not started yet'}
+            showValue={total ? 'percent' : false}
+          />
+          {summary?.detail && <p className="mt-1.5 font-mono text-[11px] text-faint">{summary.detail}</p>}
+          <div className="mt-4 flex items-center gap-2 font-mono text-[13px] font-medium">
+            <span className="truncate text-ink">
+              {summary?.resume ? `Continue · ${summary.resume.label}` : completed > 0 ? 'Continue' : 'Start'}
             </span>
-            <div className="min-w-0 flex-1">
-              <h3 className="font-mono text-base font-semibold leading-tight">{m.title}</h3>
-              <div className="mt-1.5 flex flex-wrap gap-1">
-                {m.highlights.map((h) => (
-                  <Tag key={h}>{h}</Tag>
-                ))}
-              </div>
-            </div>
-            {summary?.dueForReview ? (
-              <Tag tone="warn" dot className="shrink-0">
-                {summary.dueForReview} due
-              </Tag>
-            ) : null}
+            <ArrowRight size={15} className="shrink-0 text-accent motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
           </div>
-          <p className="mt-4 text-[13px] leading-relaxed text-muted">{m.blurb}</p>
-          <div className="mt-auto pt-6">
-            <ProgressBar
-              value={completed}
-              max={Math.max(total, 1)}
-              label={total ? `${completed} of ${total} ${summary?.unit ?? m.unit}` : 'not started yet'}
-              showValue={total ? 'percent' : false}
-            />
-            {summary?.detail && <p className="mt-1.5 font-mono text-[11px] text-faint">{summary.detail}</p>}
-            <div className="mt-4 flex items-center gap-2 font-mono text-[13px] font-medium">
-              <span className="truncate text-ink">
-                {summary?.resume ? `Continue · ${summary.resume.label}` : completed > 0 ? 'Continue' : 'Start'}
-              </span>
-              <ArrowRight size={15} className="shrink-0 text-accent transition-transform group-hover:translate-x-1" />
-            </div>
-          </div>
-        </Card>
-      </Link>
-    </motion.div>
+        </div>
+      </Card>
+    </Link>
   );
 }
 
 function Tracks() {
-  let i = 0;
   return (
     <div className="space-y-12">
       {tracks.map((t) => (
@@ -218,7 +208,7 @@ function Tracks() {
           </div>
           <div className={cn('mt-4 grid gap-5', t.modules.length > 1 && 'md:grid-cols-2')}>
             {t.modules.map((m) => (
-              <ModuleCard key={m.id} m={m} index={i++} />
+              <ModuleCard key={m.id} m={m} />
             ))}
           </div>
         </section>
@@ -330,11 +320,11 @@ export function HomePage() {
   const studyModules = useMemo(() => selectedModules(courseIds), [courseIds]);
   const mode = storageMode(useCloud((s) => s.user));
   return (
-    <div className="mx-auto max-w-6xl px-6 pb-24 pt-14">
+    <div className="mx-auto max-w-6xl px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
       <StudyPlanProgress modules={studyModules} />
-      <motion.header initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }} className="max-w-3xl">
+      <header className="study-intro rounded-xl border border-line px-5 py-7 shadow-paper sm:px-9 sm:py-10">
         <p className="eyebrow">learning playground · mastery hub</p>
-        <h1 className="mt-3 text-4xl font-semibold leading-[1.15] sm:text-5xl">
+        <h1 className="mt-3 max-w-3xl text-3xl font-semibold leading-[1.15] sm:text-5xl">
           Learn patterns by <span className="text-accent">moving</span> them.
         </h1>
         <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted">
@@ -348,9 +338,9 @@ export function HomePage() {
             {mode === 'synced' ? 'What syncs and what stays here →' : 'Export a backup or reset progress →'}
           </Link>
         </p>
-      </motion.header>
+      </header>
 
-      <div className="mt-10">
+      <div className="mt-6">
         <Stats studyModules={studyModules} />
       </div>
 

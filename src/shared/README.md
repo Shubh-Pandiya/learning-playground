@@ -10,6 +10,11 @@ text, JetBrains Mono for headings/labels/UI chrome, Inter for long prose, hairli
 borders, calm minimal chrome, generous whitespace. A dark theme is toggled in the
 header and persisted (`lp:app:theme`).
 
+The shared shell and introductory surfaces use static CSS lighting and texture.
+Use `shadow-paper` for raised reading surfaces, `shadow-lift` for hover and
+overlays, and keep diagrams and simulation wells visually quiet. UI transitions
+are optional: use `motion-safe:` for added transitions and never delay content.
+
 **Colors are CSS variables**, so never hardcode hex or use `dark:` — use the tokens
 (alpha modifiers work: `bg-ink/5`, `border-accent/30`):
 

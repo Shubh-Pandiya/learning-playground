@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion';
 import { cn } from '../cn';
 import { toneClasses, type Tone } from './Tag';
 
@@ -52,11 +51,9 @@ export function ProgressBar({
         aria-valuenow={value}
         aria-label={label}
       >
-        <motion.div
-          className={cn('h-full rounded-full', toneClasses[tone].dot)}
-          initial={false}
-          animate={{ width: `${pct * 100}%` }}
-          transition={{ type: 'spring', stiffness: 140, damping: 22 }}
+        <div
+          className={cn('h-full rounded-full motion-safe:transition-[width] motion-safe:duration-200', toneClasses[tone].dot)}
+          style={{ width: `${pct * 100}%` }}
         />
         {markers?.map((m) => (
           <span key={m} className="absolute top-0 h-full w-px bg-paper/80" style={{ left: `${m * 100}%` }} />

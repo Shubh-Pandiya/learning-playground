@@ -18,11 +18,11 @@ export interface PanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
 export function Panel({ title, icon, actions, flush, sunken, className, bodyClassName, children, ...rest }: PanelProps) {
   return (
     <section
-      className={cn('flex min-h-0 flex-col overflow-hidden rounded-lg border border-line', sunken ? 'bg-sunken' : 'bg-surface', className)}
+      className={cn('flex min-h-0 flex-col overflow-hidden rounded-lg border border-line', sunken ? 'bg-sunken' : 'bg-surface shadow-paper', className)}
       {...rest}
     >
       {(title || actions) && (
-        <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
+        <header className="panel-toolbar flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
           {icon && <span className="text-muted">{icon}</span>}
           {title && <h2 className="eyebrow truncate !text-ink">{title}</h2>}
           {actions && <div className="ml-auto flex items-center gap-1">{actions}</div>}

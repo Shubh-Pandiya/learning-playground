@@ -8,29 +8,31 @@
 /* Theme tokens as space-separated RGB so Tailwind alpha modifiers work (bg-ink/10). */
 :root {
   --c-paper: 244 235 224; /* #f4ebe0 */
-  --c-surface: 250 245 238;
+  --c-surface: 253 249 243;
   --c-sunken: 236 225 211;
   --c-ink: 31 27 22; /* #1f1b16 */
   --c-muted: 98 88 76;
-  --c-faint: 150 138 122;
+  --c-faint: 110 96 81;
   --c-line: 214 200 182;
-  --c-accent: 194 84 45; /* terracotta */
+  --c-accent: 153 60 31; /* terracotta */
   --c-accent-ink: 255 248 240;
-  --c-ok: 47 125 79;
-  --c-warn: 180 120 20;
+  --c-ok: 35 103 63;
+  --c-warn: 133 81 13;
   --c-bad: 186 48 48;
   --c-info: 44 98 160;
   --c-violet: 118 78 168;
+  --c-light: 255 255 255;
+  --c-shadow: 78 50 31;
   color-scheme: light;
 }
 
 .dark {
   --c-paper: 22 20 17;
-  --c-surface: 31 28 24;
+  --c-surface: 34 31 27;
   --c-sunken: 16 14 12;
   --c-ink: 236 226 212;
   --c-muted: 176 164 148;
-  --c-faint: 120 110 98;
+  --c-faint: 160 148 132;
   --c-line: 60 54 46;
   --c-accent: 230 120 80;
   --c-accent-ink: 24 18 12;
@@ -39,6 +41,8 @@
   --c-bad: 236 106 106;
   --c-info: 110 160 220;
   --c-violet: 172 140 226;
+  --c-light: 65 54 46;
+  --c-shadow: 0 0 0;
   color-scheme: dark;
 }
 
@@ -61,11 +65,37 @@
     @apply bg-accent/25;
   }
   :focus-visible {
-    @apply outline-none ring-2 ring-accent/60 ring-offset-2 ring-offset-paper;
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-paper;
   }
 }
 
 @layer components {
+  .study-shell {
+    background: radial-gradient(ellipse at 74% 0%, rgb(var(--c-accent) / 0.075), transparent 68%)
+      top center / 100% 30rem no-repeat;
+  }
+  .study-toolbar {
+    background: linear-gradient(180deg, rgb(var(--c-surface)), rgb(var(--c-paper)));
+    box-shadow: 0 4px 14px -10px rgb(var(--c-shadow) / 0.35);
+  }
+  .study-intro {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(115deg, rgb(var(--c-surface)) 40%, rgb(var(--c-paper)));
+  }
+  .study-intro::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: radial-gradient(rgb(var(--c-accent) / 0.22) 1px, transparent 1px) top right / 16px 16px;
+    mask-image: radial-gradient(ellipse at top right, black, transparent 60%);
+  }
+  .panel-toolbar {
+    background: linear-gradient(180deg, rgb(var(--c-light) / 0.5), transparent), rgb(var(--c-surface));
+  }
   /* Faint dotted-grid backdrop for canvases / diagrams. */
   .bg-grid {
     background-image: radial-gradient(rgb(var(--c-line)) 1px, transparent 1px);

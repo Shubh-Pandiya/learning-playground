@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, Link } from 'react-router-dom';
-import { Settings } from 'lucide-react';
+import { Settings, Terminal } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { ThemeToggle } from '@/shared/ui';
 import { checkPersistentStorage, hasLearningProgress, requestPersistentStorage } from '@/shared/progress';
@@ -29,11 +29,12 @@ export function AppLayout() {
   }, []);
 
   return (
-    <div className="flex min-h-screen flex-col [--header-h:3.5rem]">
-      <header className="sticky top-0 z-40 h-14 border-b border-line/70 bg-paper/95 backdrop-blur">
+    <div className="study-shell flex min-h-screen flex-col [--header-h:3.5rem]">
+      <header className="study-toolbar sticky top-0 z-40 h-14 border-b border-line">
         <div className="mx-auto flex h-full max-w-[1600px] items-center gap-2 px-3 sm:gap-4 sm:px-5">
-          <Link to="/" aria-label="Learning Playground home" className="min-w-0 truncate font-mono text-sm font-semibold tracking-tight">
-            <span className="hidden sm:inline">learning</span><span className="text-accent">/</span>playground
+          <Link to="/" aria-label="Learning Playground home" className="flex min-w-0 items-center gap-2 rounded-md font-mono text-sm font-semibold tracking-tight">
+            <Terminal size={26} aria-hidden className="hidden shrink-0 rounded-md bg-accent p-1 text-accent-ink sm:block" />
+            <span className="truncate"><span className="hidden sm:inline">learning</span><span className="text-accent">/</span>playground</span>
           </Link>
           <nav aria-label="Primary" className="hidden sm:block">
             <NavLink to="/" end className={({ isActive }) => cn('rounded-lg px-3 py-2 font-mono text-xs', isActive ? 'bg-ink text-paper' : 'text-muted hover:bg-ink/5 hover:text-ink')}>Home</NavLink>
