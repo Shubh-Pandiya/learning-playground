@@ -400,10 +400,10 @@ public class LedgerBankService implements BankService {
   return new Receipt(acct, amount);
 }`,
       options: [
-        'plan() should be called after dispense()',
-        'Cash leaves before the debit. If the debit fails, the bank loses real money. And a new random id per call makes retries charge twice.',
-        'It should use an if-chain for notes',
-        'Receipt should be created first',
+        'plan() reserves nothing: another session can drain a cassette between plan() and dispense(), so dispensing fails half-way',
+        'Cash leaves before the debit, so a failed debit loses real money; and a new random id per call makes retries charge twice',
+        'debit() blocks on a slow remote bank, so the screen freezes; it should run on its own thread first',
+        'The receipt is built after the cash leaves, so a crash there gives cash with no record',
       ],
       answer: 1,
       why: 'Do the step you can undo first: debit, then dispense, then reverse on failure. The txId must be made once per transaction and reused on every retry.',
@@ -420,10 +420,10 @@ public void debit(String acct, long amount, String txId) {
       balance - amount, acct);
 }`,
       options: [
-        'Nothing; @Transactional makes it safe',
-        'Both read 10,000, both pass the check, and both write their own result. One debit is lost and the account can go below zero.',
-        'It should use a HashMap cache',
-        'The SELECT should be outside the transaction',
+        'Nothing: @Transactional makes the second ATM wait until the first one commits, because the SELECT takes a row lock on the account',
+        'Both read 10,000, both pass the check, and both write their own result: one debit is lost and the balance can go negative',
+        'The two UPDATEs deadlock on the account row, so one ATM gets an error and the customer must retry',
+        'Each transaction reads a snapshot, so the second sees the first debit and correctly throws InsufficientFunds',
       ],
       answer: 1,
       why: '@Transactional at the default isolation does not lock the row you read. Use `WHERE version = ?`, `SELECT ... FOR UPDATE`, or one atomic `balance = balance - ? WHERE balance >= ?`.',
@@ -437,10 +437,10 @@ public void debit(String acct, long amount, String txId) {
   cardReader.eject();
 }`,
       options: [
-        'Nothing; cancel should always eject',
+        'Nothing: cancel must work on every screen, so one central method is simpler and safer than a copy in each state',
         'Pressed during a dispense, it ejects the card and drops the session while the worker is still moving money',
-        'It should not be synchronized',
-        'IdleState should be a singleton',
+        'synchronized on the ATM makes cancel wait for the running dispense to finish, so the button feels dead',
+        'Creating a new IdleState on every cancel leaks objects; states should be shared singletons',
       ],
       answer: 1,
       why: 'Cancel means different things per screen. During a transaction it must wait. Forward it to the state, and let `TransactionState` refuse it.',

@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, Check, RotateCcw } from 'lucide-react';
-import { Button, Tag } from '@/shared/ui';
+import { Button, Tag, useOptionOrder } from '@/shared/ui';
 import { useBackend } from './store';
 import type { Figure as FigureData } from './types';
 import { mixedSet, type Question } from './questions';
@@ -52,20 +52,32 @@ export function Sketch({ id }: { id: string }) {
     <Button size="sm" icon={<RotateCcw size={14} />} onClick={() => save(id, [])}>Clear sketch</Button>
   </div>;
 }
-export function Quiz({ question: q, onAnswer }: { question: Question; onAnswer?: () => void }) {
-  const [chosen, setChosen] = useState<number>(), record = useBackend((s) => s.mixed);
+/**
+ * One mixed-practice question. With `scope` the first pick is saved and scored once: revisiting
+ * shows the saved pick and cannot change it. Without `scope`, `pick`/`onPick` let a page keep
+ * picks for the visit, so cycling back to a question does not re-grade it.
+ */
+export function Quiz({ question: q, scope, pick, onPick, onAnswer }: { question: Question; scope?: string; pick?: number; onPick?: (i: number) => void; onAnswer?: (right: boolean) => void }) {
+  const key = scope ? `${scope}:${q.id}` : undefined;
+  const saved = useBackend((s) => key ? s.progress.picks?.[key] : undefined), record = useBackend((s) => s.mixed);
+  const [local, setLocal] = useState<number>();
+  const chosen = key ? saved : onPick ? pick : local;
+  const order = useOptionOrder(key ?? q.id, q.options.length);
+  const choose = (i: number) => {
+    if (chosen !== undefined) return;
+    if (!key) (onPick ?? setLocal)(i);
+    record(i === q.answer, key, i); onAnswer?.(i === q.answer);
+  };
   return <div className="space-y-3"><Tag>{getLesson(q.lesson)?.title}</Tag><p className="text-sm font-semibold">{q.q}</p>
-    <div className="grid gap-2">{q.options.map((option, i) => <button key={option} disabled={chosen !== undefined}
-      onClick={() => { setChosen(i); record(i === q.answer); onAnswer?.(); }}
+    <div className="grid gap-2">{order.map((i) => <button key={i} disabled={chosen !== undefined} onClick={() => choose(i)}
       className={`rounded-lg border p-3 text-left text-sm ${chosen !== undefined && i === q.answer ? 'border-ok bg-ok/10' : chosen === i ? 'border-warn bg-warn/10' : 'border-line hover:border-accent'}`}>
-      {chosen !== undefined && i === q.answer && <Check size={14} className="mr-1 inline" />}{option}
+      {chosen !== undefined && i === q.answer && <Check size={14} className="mr-1 inline" />}{q.options[i]}
     </button>)}</div>
-    {chosen !== undefined && <p role="status" className="text-sm text-muted">{chosen === q.answer ? 'Correct. ' : 'Compare your choice. '}{q.why} <Link to={`/backend/learn/${q.lesson}`} className="text-accent underline">Revisit this mechanism</Link></p>}
+    {chosen !== undefined && <p role="status" className="text-sm text-muted">{chosen === q.answer ? 'Correct. ' : 'Compare your choice. '}{q.why} {key && <span className="text-faint">Your first pick is the one that counts. </span>}<Link to={`/backend/learn/${q.lesson}`} className="text-accent underline">Revisit this mechanism</Link></p>}
   </div>;
 }
 export function MixedPair({ lesson, onComplete }: { lesson: string; onComplete: () => void }) {
-  const answered = useRef(new Set<string>());
-  return <div className="space-y-5">{mixedSet(lesson).map((q) => <Quiz key={q.id} question={q} onAnswer={() => {
-    answered.current.add(q.id); if (answered.current.size === 2) onComplete();
-  }} />)}</div>;
+  const set = mixedSet(lesson);
+  const done = () => set.every((q) => useBackend.getState().progress.picks?.[`${lesson}:${q.id}`] !== undefined);
+  return <div className="space-y-5">{set.map((q) => <Quiz key={q.id} question={q} scope={lesson} onAnswer={() => { if (done()) onComplete(); }} />)}</div>;
 }

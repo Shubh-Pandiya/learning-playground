@@ -248,13 +248,13 @@ ORDER BY paid_orders DESC, name`,
         bugLines: [9],
         options: [
           {
-            text: 'NTILE fills equal-size buckets and ignores ties, so one of four customers with 1 order is gold and the others silver; use CUME_DIST/PERCENT_RANK so ties stay together.',
+            text: 'NTILE fills equal-size buckets and ignores ties, so tied customers split across tiers; use CUME_DIST.',
             correct: true,
             why: '7 customers → buckets of 4 and 3. The 4th slot goes to an arbitrary one-order customer (Goran here). CUME_DIST gives all tied rows the same value.',
           },
-          { text: 'COUNT(*) should be COUNT(DISTINCT o.id).', why: 'Each order is one row here (no fan-out), so COUNT(*) is already the number of orders.' },
-          { text: 'NTILE needs PARTITION BY name.', why: 'Partitioning by name would put every customer alone in a bucket — everyone would be gold.' },
-          { text: 'The CASE must be in the CTE, not the outer query.', why: 'Window functions are allowed in the outer SELECT; the placement is fine.' },
+          { text: 'COUNT(*) should be COUNT(DISTINCT o.id), since the join to customers counts each order more than once.', why: 'Each order is one row here (no fan-out), so COUNT(*) is already the number of orders.' },
+          { text: 'NTILE needs PARTITION BY name, or customers share buckets with each other.', why: 'Partitioning by name would put every customer alone in a bucket — everyone would be gold.' },
+          { text: 'The CASE must be in the CTE, since window results can’t be used in the outer SELECT.', why: 'Window functions are allowed in the outer SELECT; the placement is fine.' },
         ],
         fixedSql: `WITH spend AS (
   SELECT u.name, COUNT(*) AS paid_orders
@@ -544,13 +544,13 @@ ORDER BY u.id, r.created_at DESC`,
         bugLines: [1, 2, 3, 4],
         options: [
           {
-            text: 'The CTE ranks all 200k orders before the join can restrict to ~200 users; fetch each user’s 3 rows with LATERAL … LIMIT 3 so the index is probed per user.',
+            text: 'The CTE ranks all 200k orders before the join limits to ~200 users; use LATERAL … LIMIT 3 per user.',
             correct: true,
             why: 'The plan shows WindowAgg over a full index scan of big_orders (200k rows). LATERAL turns it into a Nested Loop with 201 Index Scan + Limit probes.',
           },
-          { text: 'ROW_NUMBER is slower than RANK; switching would fix it.', why: 'Both are O(1) per row after the sort; the cost is reading and ordering every order.' },
-          { text: 'The CTE is materialised; add NOT MATERIALIZED.', why: 'It is already inlined (referenced once). The predicate on users still can’t be pushed through the window, because it filters by a joined table.' },
-          { text: 'Add an index on big_users(created_at).', why: 'The users side is cheap (~1 ms); the 130 ms is the window over all orders.' },
+          { text: 'ROW_NUMBER is much slower than RANK on big partitions because it must break ties, so switching would fix it.', why: 'Both are O(1) per row after the sort; the cost is reading and ordering every order.' },
+          { text: 'The CTE is materialised, so add NOT MATERIALIZED to push the user filter in.', why: 'It is already inlined (referenced once). The predicate on users still can’t be pushed through the window, because it filters by a joined table.' },
+          { text: 'Add an index on big_users(created_at) so the new-user filter is fast.', why: 'The users side is cheap (~1 ms); the 130 ms is the window over all orders.' },
         ],
         fixedSql: `SELECT u.id AS user_id, r.id AS order_id, r.created_at, r.amount
 FROM big_users u
@@ -816,13 +816,13 @@ ORDER BY day`,
         bugLines: [3, 4],
         options: [
           {
-            text: 'Days without sales have no row, so LAG compares with the last day that had sales; build a calendar and LEFT JOIN before LAG.',
+            text: 'Days without sales have no row, so LAG compares with the last day that had sales; join a calendar first.',
             correct: true,
             why: 'Only 4 of 10 days have rows. Mar 5 is compared with Mar 2 (115 → 70). With a calendar Mar 5 is +70 vs Mar 4 (0).',
           },
-          { text: 'LAG over an aggregate is not allowed; it should be computed in a subquery.', why: 'It is allowed: windows run after GROUP BY, so LAG(SUM(amount)) is valid.' },
-          { text: 'The window needs PARTITION BY day.', why: 'Partitioning by day gives one row per partition: LAG would always be NULL.' },
-          { text: 'ordered_at < 2024-03-11 drops Mar 10.', why: 'Mar 10 14:10 < Mar 11 00:00 — the half-open range is correct.' },
+          { text: 'LAG over an aggregate is not allowed in Postgres; it has to run in a subquery over the precomputed daily sums.', why: 'It is allowed: windows run after GROUP BY, so LAG(SUM(amount)) is valid.' },
+          { text: 'The window needs PARTITION BY day, so each day is compared with its own prior value.', why: 'Partitioning by day gives one row per partition: LAG would always be NULL.' },
+          { text: 'The filter ordered_at < 2024-03-11 drops all of Mar 10’s orders.', why: 'Mar 10 14:10 < Mar 11 00:00 — the half-open range is correct.' },
         ],
         fixedSql: `WITH days AS (
   SELECT d::date AS day
@@ -1092,12 +1092,12 @@ ORDER BY day`,
         bugLines: [8],
         options: [
           {
-            text: 'Request changes: ROWS 6 PRECEDING averages the last 7 days **with sales**, which can span weeks; use a calendar or a RANGE interval frame and divide by 7.',
+            text: 'Request changes: ROWS 6 PRECEDING averages the last 7 days with sales, which can span weeks.',
             correct: true,
             why: 'On Mar 10 the frame reaches back to January. A true 7-day window (Mar 4–10) sums 600 → 85.71/day, not 431.43.',
           },
-          { text: 'Approve: 6 PRECEDING + current row is exactly 7 days.', why: 'Only if every day has exactly one row. Here many days have none.' },
-          { text: 'Request changes: should be 7 PRECEDING.', why: 'That would be 8 rows — and it still counts rows, not days.' },
+          { text: 'Approve: 6 PRECEDING plus the current row is exactly 7 days.', why: 'Only if every day has exactly one row. Here many days have none.' },
+          { text: 'Request changes: it should be 7 PRECEDING to cover 7 days.', why: 'That would be 8 rows — and it still counts rows, not days.' },
           { text: 'Request changes: AVG can’t be used with a frame clause.', why: 'Any aggregate can take a frame.' },
         ],
         fixedSql: `WITH daily AS (
@@ -1367,13 +1367,13 @@ ORDER BY email, updated_at DESC`,
         bugLines: [1, 3],
         options: [
           {
-            text: 'The dedup key is case-sensitive: Eli@Mail.com and eli@mail.com both survive and collide on lower(email) in the upsert.',
+            text: 'The dedup key is case-sensitive: Eli@Mail.com and eli@mail.com both survive and collide in the upsert.',
             correct: true,
             why: 'The query returns 5 rows for 4 real users. Using lower(email) in DISTINCT ON and ORDER BY returns 4.',
           },
-          { text: 'DISTINCT ON keeps the oldest row because of the ORDER BY.', why: 'updated_at DESC puts the newest first; that part is right.' },
-          { text: 'The identical Kim rows both survive DISTINCT ON.', why: 'DISTINCT ON keeps exactly one row per key, even for identical rows.' },
-          { text: 'DISTINCT ON cannot be combined with ORDER BY.', why: 'It requires ORDER BY to start with the DISTINCT ON expressions.' },
+          { text: 'DISTINCT ON keeps the oldest row per email because of the way ORDER BY sorts updated_at within each key.', why: 'updated_at DESC puts the newest first; that part is right.' },
+          { text: 'The identical Kim rows both survive, since DISTINCT ON can’t break exact ties.', why: 'DISTINCT ON keeps exactly one row per key, even for identical rows.' },
+          { text: 'DISTINCT ON cannot be combined with ORDER BY, so the order is ignored.', why: 'It requires ORDER BY to start with the DISTINCT ON expressions.' },
         ],
         fixedSql: `SELECT DISTINCT ON (lower(email)) lower(email) AS email, name, country, updated_at
 FROM staging_users
@@ -1640,13 +1640,13 @@ ORDER BY status`,
         bugLines: [7, 9],
         options: [
           {
-            text: 'For an even count, (n + 1) / 2 picks only the lower middle row; the median is the average of both middle rows.',
+            text: 'For an even count, (n + 1) / 2 picks only the lower middle row; average both middle rows.',
             correct: true,
             why: 'Paid has 12 orders: row 6 is 80, rows 6–7 average to 105. Pending and refunded (2 each) are also wrong.',
           },
-          { text: 'ROW_NUMBER should be RANK to handle ties.', why: 'Ties don’t change which values sit in the middle positions; ROW_NUMBER is right for positions.' },
-          { text: 'COUNT(*) OVER should have ORDER BY amount.', why: 'With ORDER BY it would become a running count — n would be wrong.' },
-          { text: '(n + 1) / 2 uses float division.', why: 'Both operands are integers (bigint): integer division.' },
+          { text: 'ROW_NUMBER should be RANK, so tied amounts share a position.', why: 'Ties don’t change which values sit in the middle positions; ROW_NUMBER is right for positions.' },
+          { text: 'COUNT(*) OVER needs ORDER BY amount, or n counts the rows in a random order and the middle shifts.', why: 'With ORDER BY it would become a running count — n would be wrong.' },
+          { text: '(n + 1) / 2 uses float division, so it never matches a row number.', why: 'Both operands are integers (bigint): integer division.' },
         ],
         fixedSql: `SELECT status,
        percentile_cont(0.5) WITHIN GROUP (ORDER BY amount) AS median

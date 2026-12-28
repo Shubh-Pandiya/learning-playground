@@ -6,6 +6,7 @@ import { cn } from '@/shared/cn';
 import type { Concept } from '../types';
 import { CONCEPTS, conceptById } from '../content';
 import { trackName } from '../content/tracks';
+import { VIZ_LAB_AFTER_PREDICTIONS, VIZ_SHOWS_PREDICTIONS } from '../content/vizPredict';
 import { MASTERY_LABELS, mastery, useSql } from '../store';
 import { DbBadge, InterviewHeat, LevelTag, MasteryDots, Md, Paras, trackTone } from '../ui/common';
 import { useBootDb } from '../ui/hooks';
@@ -204,10 +205,15 @@ function Visualize({ c, onNext }: { c: Concept; onNext: () => void }) {
   const patch = useSql((s) => s.patch);
   const visualized = useSql((s) => !!s.concepts[c.id]?.visualized);
   const [finished, setFinished] = useState(false);
+  const [pipeDone, setPipeDone] = useState(false);
   const markDone = () => {
     patch(c.id, { visualized: true });
     setFinished(true);
   };
+  const hasPredictions = VIZ_SHOWS_PREDICTIONS[c.viz] && (c.worked.predictions?.length ?? 0) > 0;
+  /** index/plan: the labs show the answers, so they unlock once the worked example (and its predictions) is stepped through. */
+  const labFirst = VIZ_LAB_AFTER_PREDICTIONS.includes(c.viz);
+  const labOpen = !labFirst || !hasPredictions || pipeDone || visualized;
 
   const pipeline = (
     <PipelineViewer
@@ -218,7 +224,7 @@ function Visualize({ c, onNext }: { c: Concept; onNext: () => void }) {
       predictMode={predictMode}
       recursiveLevel={c.worked.recursiveLevel}
       onPredict={(ok) => recordPrediction(c.id, ok)}
-      onFinished={markDone}
+      onFinished={labFirst ? () => setPipeDone(true) : markDone}
     />
   );
 
@@ -231,7 +237,7 @@ function Visualize({ c, onNext }: { c: Concept; onNext: () => void }) {
             <Md text={c.worked.question} />
           </div>
         </div>
-        {(c.viz === 'pipeline' || c.viz === 'recursive' || c.viz === 'isolation') && (
+        {hasPredictions && (
           <label className="flex items-center gap-2 text-[12px] text-muted">
             <input type="checkbox" checked={predictMode} onChange={(e) => setPredictMode(e.target.checked)} />
             Predict before each reveal (recommended)
@@ -241,7 +247,14 @@ function Visualize({ c, onNext }: { c: Concept; onNext: () => void }) {
 
       {(c.viz === 'pipeline' || c.viz === 'recursive') && pipeline}
 
-      {c.viz === 'index' && (
+      {labFirst && hasPredictions && (
+        <section className="space-y-2">
+          <p className="text-[13px] text-muted">Step through the worked query and make each prediction first. The {c.viz === 'index' ? 'index lab' : 'real plans'} open when you reach the last step.</p>
+          {pipeline}
+        </section>
+      )}
+
+      {c.viz === 'index' && labOpen && (
         <>
           <BTreeLab />
           {c.variants && c.variants.length > 0 && (
@@ -252,7 +265,7 @@ function Visualize({ c, onNext }: { c: Concept; onNext: () => void }) {
           )}
         </>
       )}
-      {c.viz === 'plan' && c.variants && <PlanLab variants={c.variants} />}
+      {c.viz === 'plan' && c.variants && labOpen && <PlanLab variants={c.variants} />}
       {c.viz === 'isolation' && (
         <>
           <IsolationSim scenarios={c.scenarios} />
@@ -269,7 +282,7 @@ function Visualize({ c, onNext }: { c: Concept; onNext: () => void }) {
         </Callout>
       )}
       <div className="flex flex-wrap gap-2">
-        {(c.viz === 'index' || c.viz === 'plan' || c.viz === 'isolation') && !visualized && (
+        {(c.viz === 'index' || c.viz === 'plan' || c.viz === 'isolation') && !visualized && labOpen && (
           <Button variant="secondary" onClick={markDone}>
             I’ve explored this
           </Button>

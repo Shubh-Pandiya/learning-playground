@@ -397,10 +397,10 @@ public record Product(String sku, String name, Money price) {
   }
 }`,
       options: [
-        'Nothing; AtomicInteger makes every use of it thread-safe',
-        'The check and the decrement are two separate steps. Two buyers can both see 1 and both decrement, so the count goes to -1',
-        'It should use a plain int with volatile',
-        'decrementAndGet should be getAndDecrement',
+        'Nothing: AtomicInteger makes every call thread-safe, so the check and the take are safe together',
+        'Check, then decrement, as two steps: two buyers can both see 1 and both decrement, so the count goes to -1',
+        'A plain `volatile int` would be safer, because AtomicInteger caches its value per thread',
+        'decrementAndGet should be getAndDecrement, so a refill sees the count before the take',
       ],
       answer: 1,
       why: "Each call on an `AtomicInteger` is atomic, but a check followed by an act is not. Use a compare-and-set loop or `getAndUpdate(c -> c > 0 ? c - 1 : c) > 0`. `volatile` only fixes visibility, not the race.",
@@ -418,10 +418,10 @@ public record Product(String sku, String name, Money price) {
   m.setState(DISPENSING);
 }`,
       options: [
-        'The price should be read after tryTake',
+        'The price is read before tryTake, so a price change mid-sale charges the old price',
         'Change is never checked. With a low float, payOut later throws after the product has dropped, so the user loses money',
-        'tryTake should be called before the balance check',
-        'setSelected must come after setState',
+        'tryTake runs after the balance check; it should run first so a sold-out slot is caught early',
+        'setSelected runs after setBalance, so a crash between them takes money without a product',
       ],
       answer: 1,
       why: "Change must be proved possible with `canPay` before stock is taken. Otherwise the sale commits and the payout fails. Moving `tryTake` earlier is the tempting fix, but it still never checks the float.",
@@ -439,10 +439,10 @@ public record Product(String sku, String name, Money price) {
   // ...
 }`,
       options: [
-        'Nothing; each machine gets its own IdleState',
+        'Nothing: each machine creates its own IdleState when it starts, so credit is per machine',
         'The state is shared, so both machines add to the same credit. Per-sale data must live in the machine',
-        'IdleState must be an enum',
-        'credit should be volatile',
+        'IdleState must be an enum constant; a final class with a field cannot be shared safely',
+        'credit is not volatile, so one machine\'s insert is invisible to the other\'s sale',
       ],
       answer: 1,
       why: "`IDLE` is one shared instance, so the field leaks money between machines. Keep states stateless and put balance in the context. Making the field `volatile` hides nothing: it is still shared.",

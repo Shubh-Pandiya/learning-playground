@@ -49,10 +49,10 @@ const BASE: IncidentCase[] = [
         title: 'Triage',
         question: 'Redis is up, app CPU is low, the DB is pinned. What is the most likely shape of this incident?',
         options: [
-          'A bad app deploy — roll back the catalog service',
+          'A bad app deploy: new catalog code runs heavier DB queries, so roll back the catalog service',
           'A cache stampede: a cold cache sends every read to the DB, which is now overloaded',
-          'A network partition between the app and Redis',
-          'A slow query introduced by a schema change',
+          'A network partition between the app and Redis, so every lookup falls through to the DB',
+          'A slow query from a recent schema change is holding DB connections and pinning CPU',
         ],
         answer: 1,
         explain:
@@ -62,10 +62,10 @@ const BASE: IncidentCase[] = [
         title: 'Root cause',
         question: 'Why does the system not recover on its own even though Redis came back within seconds?',
         options: [
-          'Redis is still replaying its AOF file',
-          'The DB has too few indexes',
-          'Refilling the cache requires DB reads, but the DB is saturated so misses time out and never populate the cache — a feedback loop',
-          'The LB is routing traffic to the wrong pods',
+          'Redis is still replaying its AOF file, so it rejects writes and keys cannot be stored yet',
+          'The catalog queries lack the right indexes, so every miss costs the DB far more than it should',
+          'Refilling the cache needs DB reads, but the saturated DB times out most misses, so keys never get written back',
+          'Pods that failed LB health checks are still out of rotation, so the few left stay overloaded',
         ],
         answer: 2,
         explain:
@@ -75,10 +75,10 @@ const BASE: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'What is the fastest safe way to break the loop?',
         options: [
-          'Restart the DB to clear connections',
-          'Scale the app tier from 8 to 24 pods',
-          'Shed load: temporarily serve a static/degraded catalog or reject a share of traffic at the LB, and let hot keys refill (pre-warm the top N products) before reopening',
-          'Flush Redis again so it starts clean',
+          'Restart the DB to drop the 2,000 stuck connections, so the cache can refill from a fresh pool',
+          'Scale the app tier from 8 to 24 pods right away so requests stop failing the LB health checks',
+          'Shed load (degraded static catalog or reject a share at the LB), pre-warm hot keys, then reopen',
+          'Flush and restart Redis again so it comes back in a clean, consistent state and refills',
         ],
         answer: 2,
         explain:
@@ -88,10 +88,10 @@ const BASE: IncidentCase[] = [
         title: 'Prevent',
         question: 'Which follow-up most directly prevents a repeat?',
         options: [
-          'Freeze all infrastructure changes during peak hours',
-          'Make the cache tier redundant (replicated cluster, rolling upgrades) and add request coalescing / stale-while-revalidate so a miss storm sends one DB query per key',
-          'Double the DB instance size',
-          'Lower the cache TTL so data is fresher',
+          'Freeze infrastructure changes during peak hours and require senior sign-off for cache upgrades',
+          'Replicate the cache (rolling upgrades, no single node) and coalesce misses to one DB query per key',
+          'Double the DB instance size so it can absorb a full cache miss at peak without ever saturating again',
+          'Lower the cache TTL so keys refresh often and a restart never leaves a large cold keyspace',
         ],
         answer: 1,
         explain:
@@ -155,10 +155,10 @@ const BASE: IncidentCase[] = [
         title: 'Triage',
         question: 'Payments traffic is ~3× normal, but user traffic is flat. What explains the extra load?',
         options: [
-          'A bot attack on the checkout endpoint',
-          'Retries: every timed-out call is re-sent up to 3 times, amplifying load on the remaining healthy pods',
-          'A marketing campaign started',
-          'The LB is duplicating requests',
+          'A bot attack on the checkout endpoint is sending payment calls that never reach the user API',
+          'Retries: every timed-out call is re-sent up to 3 times, which piles load on the healthy pods',
+          'A marketing campaign started, and checkout conversions spiked while browsing stayed normal',
+          'The LB is duplicating requests to Payments after the pod failure changed its target list',
         ],
         answer: 1,
         explain:
@@ -168,10 +168,10 @@ const BASE: IncidentCase[] = [
         title: 'Root cause',
         question: 'A single hung pod is 1/3 of capacity. Why did it become a near-total outage?',
         options: [
-          'Payments is under-provisioned in general',
-          'The disk failure spread to other hosts',
-          'No health-checked discovery kept sending traffic to the hung pod, retries overloaded the healthy ones, and with no circuit breaker checkout threads blocked on timeouts — a cascading failure',
-          'The orders DB ran out of connections',
+          'Payments was under-provisioned overall; losing any one pod would push the rest past capacity',
+          'The disk failure spread to the other Payments hosts through the shared storage volume',
+          'Traffic kept going to the hung pod, retries overloaded the healthy ones, and with no breaker checkout threads blocked',
+          'The orders DB ran out of connections because checkout holds one open while it waits on Payments',
         ],
         answer: 2,
         explain:
@@ -181,10 +181,10 @@ const BASE: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'What do you do first?',
         options: [
-          'Remove payments-2 from the endpoint list and disable client retries (feature flag) to stop the amplification',
-          'Scale Payments to 12 pods',
-          'Restart all checkout pods',
-          'Fail over the orders DB',
+          'Pull payments-2 from the endpoint list and turn off client retries with a flag',
+          'Scale Payments to 12 pods so the healthy capacity can absorb the retry traffic',
+          'Restart all checkout pods to clear the blocked threads and start with empty pools',
+          'Fail over the orders DB to its replica in case it is the cause of the slow checkouts',
         ],
         answer: 0,
         explain:
@@ -194,10 +194,10 @@ const BASE: IncidentCase[] = [
         title: 'Prevent',
         question: 'Which change set best prevents this class of incident?',
         options: [
-          'Increase the client timeout to 30s so calls eventually succeed',
-          'Remove retries entirely',
-          'Health-checked discovery (registry/LB) for Payments, a circuit breaker with a fallback ("payment pending"), retries with exponential backoff + jitter and a retry budget, and idempotency keys so retries are safe',
-          'Move Payments onto bigger machines',
+          'Raise the client timeout to 30s so slow calls finish instead of being retried',
+          'Remove client retries entirely so a sick dependency never gets extra load',
+          'Health-checked discovery, a circuit breaker with a fallback, retries with backoff, jitter and a budget, and idempotency keys',
+          'Move Payments onto bigger machines with more threads so one slow pod hurts less',
         ],
         answer: 2,
         explain:
@@ -256,10 +256,10 @@ const BASE: IncidentCase[] = [
         title: 'Triage',
         question: 'Why are some reads failing even though both replicas are healthy?',
         options: [
-          'Replicas cannot serve reads while the primary is down',
-          'The app spreads reads across all SQL nodes including the dead primary, and it has no health checking — those calls hang until timeout',
-          'The LB is broken',
-          'Replication lag makes reads fail',
+          'Replicas refuse reads while the primary is down, to avoid serving rows that might be rolled back later',
+          'The app spreads reads across all SQL nodes, including the dead primary, with no health checks',
+          'The internal LB in front of the replicas is dropping connections during the failover',
+          'Replication lag on both replicas is past the app\'s staleness limit, so reads are rejected',
         ],
         answer: 1,
         explain:
@@ -269,10 +269,10 @@ const BASE: IncidentCase[] = [
         title: 'Root cause',
         question: 'What turned a routine hardware failure into a 15+ minute write outage?',
         options: [
-          'The cloud provider terminating hosts without notice',
-          'Async replication',
-          'Failover depended on a human following a stale runbook — there was no automated, quorum-based leader election to promote a replica',
-          'Too few replicas',
+          'The cloud provider terminated the host without notice, so nobody had time to prepare',
+          'Async replication, which meant the replicas could not be promoted until they caught up',
+          'Failover relied on a human and a stale runbook; nothing elected a new leader automatically',
+          'Too few replicas: with only two, neither was safe to promote without a third one to break the tie',
         ],
         answer: 2,
         explain:
@@ -282,10 +282,10 @@ const BASE: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'You are promoting a replica by hand. Which one, and what else must you do?',
         options: [
-          'replica-2, because it was added more recently',
-          'Either — they are identical',
-          'replica-1 (0.4s lag, least data at risk); repoint the app and the other replica to it, and make sure the old primary can never come back as a writer (fence it)',
-          'Wait for the provider to restore the host so no data is lost',
+          'replica-2, because it was added more recently and has the newest configuration',
+          'Either one; both stream the same log, so promote one and repoint the app',
+          'replica-1 (least lag); repoint the app and the other replica, and fence the old primary',
+          'Wait for the provider to restore the old host, so that no acknowledged writes are lost in the switch',
         ],
         answer: 2,
         explain:
@@ -295,10 +295,10 @@ const BASE: IncidentCase[] = [
         title: 'Prevent',
         question: 'Which follow-up is the best investment?',
         options: [
-          'Add a third replica',
-          'Automated failover via a consensus-backed coordinator (or managed HA DB) with fencing, health-checked DB endpoints in the app, and regular failover game days',
-          'Page faster (1-minute alert window)',
-          'Move to multi-master so any node can take writes',
+          'Add a third replica in another zone so a caught-up node is always ready for the on-call to promote',
+          'Automated quorum-based failover with fencing, health-checked DB endpoints, and failover drills',
+          'Tighten alerting to a 1-minute window so the on-call starts the runbook much sooner',
+          'Move to multi-master so any node can take writes and there is nothing to fail over',
         ],
         answer: 1,
         explain:
@@ -355,10 +355,10 @@ const BASE: IncidentCase[] = [
         title: 'Triage',
         question: 'Errors are ~25% and all for one shard. Can the router just send shard-3\'s traffic to the healthy shards?',
         options: [
-          'Yes — the router health-checks and will route around it',
-          'No — with key-based partitioning, each key lives on exactly one shard; other shards do not have that data',
-          'Yes, but only for reads',
-          'Only if you restart the router',
+          'Yes. The router health-checks each shard and will spread shard-3\'s keys across the healthy ones',
+          'No. With key-based partitioning each key lives on one shard; the others lack that data',
+          'Yes, but only for reads, since every shard keeps a read cache of recent profiles',
+          'Only after a router restart, so it rebuilds its map without shard-3 in it',
         ],
         answer: 1,
         explain:
@@ -368,10 +368,10 @@ const BASE: IncidentCase[] = [
         title: 'Root cause',
         question: 'What is the real root cause, beyond "OOM"?',
         options: [
-          'The analytics job',
-          'Uneven partitioning (a range key that let one shard grow 2.5×) plus no replica per shard, with no rebalancing process',
-          'Not enough app pods',
-          'The router is a single point of failure',
+          'The analytics job, which ran a full scan on the production shard during the day',
+          'Uneven range partitioning let one shard grow 2.5×, with no replica and no rebalancing',
+          'Not enough app pods, so each pod held too many open queries against shard-3',
+          'The router is a single point of failure and sent a skewed share of traffic to one overloaded shard',
         ],
         answer: 1,
         explain:
@@ -381,10 +381,10 @@ const BASE: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'Fastest way to restore the affected users?',
         options: [
-          'Kill the analytics job, restore shard-3 on a larger instance (more RAM) from backup + binlogs, and keep heavy scans off it',
-          'Re-shard everything into 8 shards right now',
-          'Point shard-3 users at shard-4',
-          'Add more app pods',
+          'Kill the analytics job and restore shard-3 on a bigger instance from backup plus binlogs',
+          'Re-shard everything into 8 shards now so no single shard holds this much data or this much traffic',
+          'Point shard-3 users at shard-4, which has the most free memory, until it is back',
+          'Add more app pods so queries to the healthy shards retry faster and mask the gap',
         ],
         answer: 0,
         explain:
@@ -394,10 +394,10 @@ const BASE: IncidentCase[] = [
         title: 'Prevent',
         question: 'Which long-term fix addresses both skew and availability?',
         options: [
-          'Switch to `user_id % 4`',
-          'Hash-based placement with many virtual partitions (consistent hashing / fixed partition map) so data spreads evenly and can be moved in small pieces, plus a replica with automatic failover per shard, plus per-shard capacity alerts',
-          'Bigger shards',
-          'Move analytics to a weekly schedule',
+          'Switch to `user_id % 4` so rows spread evenly across the four existing shards',
+          'Hash placement over many small virtual partitions, a replica with auto-failover per shard, and capacity alerts',
+          'Bigger shard hosts with more RAM, so no shard can run out of memory again',
+          'Move analytics to a weekly off-peak schedule so heavy scans never hit a busy shard',
         ],
         answer: 1,
         explain:
@@ -457,10 +457,10 @@ const BASE: IncidentCase[] = [
         title: 'Triage',
         question: 'Inventory reports 6/6 pods ready and low CPU, yet checkout sees ~50% connect timeouts. Where do you look?',
         options: [
-          'Inventory\'s code — it must be throwing errors',
-          'The addresses checkout is using: it is likely calling IPs that no longer host inventory',
-          'The inventory DB',
-          'The API gateway',
+          'Inventory\'s code: it must be hanging on half its requests without logging any errors or 5xx',
+          'The addresses checkout dials: it is likely calling IPs that no longer host inventory',
+          'The inventory DB, since slow queries would block requests before they reach the app',
+          'The API gateway, which may be dropping half the connections to inventory',
         ],
         answer: 1,
         explain:
@@ -470,10 +470,10 @@ const BASE: IncidentCase[] = [
         title: 'Root cause',
         question: 'What made a routine AZ blip into an outage?',
         options: [
-          'Running in only 2 AZs',
-          'Static, deploy-time endpoint lists: instance churn is invisible to callers, and nothing health-checks the targets',
-          'Too few inventory pods',
-          'Kubernetes rescheduling too aggressively',
+          'Running in only 2 AZs, so losing one blip took half the capacity away at once',
+          'Static, deploy-time endpoint lists: callers never see instance churn or health',
+          'Too few inventory pods, so the rescheduled ones were overloaded on startup',
+          'Kubernetes rescheduled pods too aggressively instead of waiting for the AZ to recover',
         ],
         answer: 1,
         explain:
@@ -484,9 +484,9 @@ const BASE: IncidentCase[] = [
         question: 'Best immediate action?',
         options: [
           'Re-render checkout\'s config with the current pod IPs and roll checkout',
-          'Scale inventory to 12 pods',
-          'Restart the inventory DB',
-          'Increase checkout\'s connect timeout to 5s',
+          'Scale inventory to 12 pods so there is more capacity to answer checkout',
+          'Restart the inventory DB to clear any connections left over from the blip',
+          'Raise checkout\'s connect timeout to 5s so slow connections can complete',
         ],
         answer: 0,
         explain:
@@ -496,10 +496,10 @@ const BASE: IncidentCase[] = [
         title: 'Prevent',
         question: 'What should the follow-up be?',
         options: [
-          'Pin inventory pods to fixed IPs',
-          'Dynamic service discovery (registry + health checks, e.g. Kubernetes Services/Consul/mesh) with client-side outlier ejection, short connect timeouts and a circuit breaker on the inventory call',
-          'Add an alert on config drift',
-          'Merge inventory into checkout',
+          'Pin inventory pods to fixed IPs so checkout\'s list never goes stale',
+          'Dynamic service discovery with health checks, outlier ejection, short timeouts and a breaker',
+          'Alert on config drift so on-call re-renders checkout\'s list within minutes',
+          'Merge inventory into checkout so the call is in-process and cannot miss',
         ],
         answer: 1,
         explain:
@@ -556,10 +556,10 @@ const BASE: IncidentCase[] = [
         title: 'Triage',
         question: 'Which tier is the first bottleneck?',
         options: [
-          'Redis — it must be overwhelmed',
+          'Redis: every request reads from it, so it saturates first',
           'The app tier: 4 fixed pods (~8k req/s) cannot serve ~10k req/s',
-          'The LB',
-          'DNS',
+          'The LB, which caps new connections per second at peak',
+          'The DB: every checkout writes to it synchronously, and it is already running hot',
         ],
         answer: 1,
         explain:
@@ -569,10 +569,10 @@ const BASE: IncidentCase[] = [
         title: 'Root cause',
         question: 'What is the underlying design gap?',
         options: [
-          'The discount code was too generous',
-          'Capacity was static and sized for normal peak with no elastic headroom, and every checkout hit the DB synchronously with no buffer to absorb bursts',
-          'Redis should be bigger',
-          'The influencer should have warned you',
+          'The discount code was too generous and drew far more traffic than planned',
+          'Static capacity sized for normal peak, and every checkout hit the DB synchronously',
+          'Redis was too small for the product catalog, so the DB took the misses',
+          'Marketing launched without a heads-up, so nobody pre-scaled the system',
         ],
         answer: 1,
         explain:
@@ -582,10 +582,10 @@ const BASE: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'What do you do in the next 5 minutes?',
         options: [
-          'Manually scale the app group to ~12 pods, put static product pages behind the CDN, and if needed enable a waiting room / shed non-essential endpoints',
-          'Restart the app pods to free memory',
-          'Disable the cache to reduce complexity',
-          'Turn off the discount code',
+          'Scale the app group to ~12 pods, push static pages to the CDN, and shed or queue the rest',
+          'Restart the app pods to free memory and let them start again with fresh, empty connection pools',
+          'Disable the cache so every request goes straight to the DB with fewer moving parts',
+          'Turn off the discount code to bring traffic back to a level the system can handle',
         ],
         answer: 0,
         explain:
@@ -595,10 +595,10 @@ const BASE: IncidentCase[] = [
         title: 'Prevent',
         question: 'Which follow-up gives the most protection for the next spike?',
         options: [
-          'Permanently run 20 pods',
-          'Autoscaling on CPU/RPS with a warm minimum and fast scale-out, async order processing through a queue so writes are buffered, CDN for static pages, and a load test at 5×',
-          'Move to a bigger single server',
-          'Rate-limit every user to 1 req/s',
+          'Permanently run 20 pods so there is always 2× headroom for a burst',
+          'Autoscaling with a warm minimum, a queue for order writes, a CDN, and a 5× load test',
+          'Move to one bigger server so there is no scale-out lag during a spike',
+          'Rate-limit every user to 1 request per second so no burst can overload checkout or the database',
         ],
         answer: 1,
         explain:
@@ -655,10 +655,10 @@ const BASE: IncidentCase[] = [
         title: 'Triage',
         question: 'Traffic is up 4× and 97% of logins fail. What is happening?',
         options: [
-          'A product launch brought many new users who forgot passwords',
-          'An automated credential-stuffing attack: high volume, very high failure ratio, widely distributed sources',
-          'A bug in password hashing',
-          'The DB is corrupted',
+          'A product launch brought many new users, and they are guessing passwords they have forgotten',
+          'Credential stuffing: huge volume, a very high failure ratio, widely spread sources',
+          'A bug in the new password hashing makes valid passwords fail verification',
+          'The user DB is corrupted, so stored hashes no longer match real passwords',
         ],
         answer: 1,
         explain:
@@ -668,10 +668,10 @@ const BASE: IncidentCase[] = [
         title: 'Root cause',
         question: 'Why did abusive traffic cause an outage for legitimate users?',
         options: [
-          'The app has a memory leak',
-          'Nothing limited or prioritised requests at the edge, and each failed attempt did expensive work (password hash + DB write) before being rejected',
-          'Passwords are too short',
-          'The replica is lagging',
+          'The app has a memory leak that the extra login traffic exposed much sooner',
+          'Nothing limited requests at the edge, and each failure did a costly hash plus a DB write',
+          'Passwords are too short, so attackers succeed often enough to keep trying',
+          'The replica is lagging, so lockout checks read old counts and allow more tries',
         ],
         answer: 1,
         explain:
@@ -681,10 +681,10 @@ const BASE: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'Which immediate step protects real users fastest?',
         options: [
-          'Scale the auth DB to the largest instance',
-          'Enable edge rate limiting on `/login` (per IP and per account, plus a global cap) and a CAPTCHA/bot challenge for suspicious traffic; make failed-attempt counting cheap (in Redis, not a DB write)',
-          'Block all logins for an hour',
-          'Turn off the failed-attempt counter',
+          'Scale the auth DB to the largest instance so failed-attempt writes stop queuing',
+          'Edge rate limits on `/login` (per IP, per account, global), a bot challenge, cheap failure counting',
+          'Block all logins for an hour so the attack gives up and the DB can recover',
+          'Turn off the failed-attempt counter to remove the DB write from each login',
         ],
         answer: 1,
         explain:
@@ -694,10 +694,10 @@ const BASE: IncidentCase[] = [
         title: 'Prevent',
         question: 'Long-term, what is the right architecture?',
         options: [
-          'Autoscale the app tier so it can absorb any attack',
-          'A gateway/edge layer with layered rate limits (global, per-IP, per-account, per-API-key), bot management, and cheap fast-path rejection, with abuse dashboards and alerting on failure ratios',
-          'Require 2FA for everyone immediately',
-          'Move login to a separate domain',
+          'Autoscale the auth tier on CPU so it can absorb any burst of login traffic',
+          'A gateway with layered rate limits, bot management, cheap early rejection and abuse alerts',
+          'Require 2FA for every account right away so stolen passwords become useless',
+          'Move login to a separate domain and cluster so attacks cannot reach the app',
         ],
         answer: 1,
         explain:
@@ -758,10 +758,10 @@ const BASE: IncidentCase[] = [
         title: 'Triage',
         question: 'No code deploy, every pod at 100% CPU simultaneously. What is the best first hypothesis?',
         options: [
-          'A traffic spike',
-          'A change that reached every pod at once — check config/feature-flag changes, not just deploys',
-          'A noisy neighbour on one host',
-          'Database slowness',
+          'A traffic spike that every pod is sharing evenly',
+          'A change that reached every pod at once, such as config or a feature flag',
+          'A noisy neighbour stealing CPU on the shared hosts',
+          'Database slowness making every pod spin on retries',
         ],
         answer: 1,
         explain:
@@ -771,10 +771,10 @@ const BASE: IncidentCase[] = [
         title: 'Root cause',
         question: 'What allowed a single bad rule to take down the whole fleet?',
         options: [
-          'Regexes are inherently dangerous',
-          'The engineer did not test the rule',
-          'Config changes bypassed staged rollout: no canary, no automatic halt on health regression, and a CPU-unbounded regex engine',
-          'Too few pods',
+          'Regexes are inherently dangerous and should not be used in a request path',
+          'The engineer did not test the rule against real traffic before shipping it',
+          'Config skipped staged rollout: no canary, no auto-halt, and a regex engine with no CPU bound',
+          'Too few pods, so there was no spare CPU to absorb one expensive rule',
         ],
         answer: 2,
         explain:
@@ -784,10 +784,10 @@ const BASE: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'Fastest path to recovery?',
         options: [
-          'Add 16 more pods',
-          'Roll back the config (global kill switch for the rule set) and let pods recover',
-          'Restart all pods',
-          'Fail over to the DR region',
+          'Add 16 more pods to spread the regex CPU across more cores',
+          'Roll back the config (kill switch for the rule set) and let pods recover',
+          'Restart all pods to clear the stuck requests and reset CPU',
+          'Fail over to the DR region, which runs the same code but is not affected by this cluster\'s load',
         ],
         answer: 1,
         explain:
@@ -797,10 +797,10 @@ const BASE: IncidentCase[] = [
         title: 'Prevent',
         question: 'Which follow-up best reduces the blast radius of future config changes?',
         options: [
-          'Require two approvals on rule changes',
-          'Treat config like code: staged/canary rollout with automatic rollback on health metrics, a global kill switch, and a regex engine with linear-time guarantees (e.g. RE2) plus CPU limits per rule',
-          'Ban regexes in filter rules',
-          'Only change rules on weekdays',
+          'Require two approvals on every rule change, including a performance reviewer',
+          'Canary rollout for config with auto-rollback, a kill switch, and a linear-time regex engine',
+          'Ban regexes in filter rules and allow only exact and prefix string matches',
+          'Only change rules on weekdays during business hours when the team is online',
         ],
         answer: 1,
         explain:
@@ -859,10 +859,10 @@ const BASE: IncidentCase[] = [
         title: 'Triage',
         question: 'The registry says 9/9 Payments instances are UP, but a third of calls time out on connect. What is the most likely explanation?',
         options: [
-          'Payments has a bug that makes a third of requests hang',
-          'The registry is in self-preservation: it stopped evicting, so the dead AZ-c instances are still advertised and clients keep picking them',
-          'The Payments DB is overloaded',
-          'The gateway is dropping a third of requests',
+          'Payments has a bug that makes a third of requests hang before they are accepted or logged',
+          'Registry self-preservation stopped evictions, so dead AZ-c instances are still listed',
+          'The Payments DB is overloaded, so a third of requests wait for a connection',
+          'The gateway is dropping a third of requests because of a bad routing rule',
         ],
         answer: 1,
         explain:
@@ -872,10 +872,10 @@ const BASE: IncidentCase[] = [
         title: 'Root cause',
         question: 'Self-preservation did exactly what it was designed to do. What actually made this an outage?',
         options: [
-          'Running Eureka instead of ZooKeeper',
-          'Too few Payments instances',
-          'An AP registry hands correctness to the client, but the clients had no defence: a 2s connect timeout, no retry on another instance, no outlier ejection, and no zone awareness',
-          'The heartbeat interval was too long',
+          'Running Eureka instead of ZooKeeper, which would have removed dead instances',
+          'Too few Payments instances, so losing one AZ left too little capacity',
+          'The clients trusted a stale AP registry with no defence: no fast timeout, retry elsewhere or ejection',
+          'The heartbeat interval was too long, so the registry noticed the AZ loss too late',
         ],
         answer: 2,
         explain:
@@ -885,10 +885,10 @@ const BASE: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'Best immediate action?',
         options: [
-          'Restart all Eureka servers to clear the registry',
-          'Disable self-preservation cluster-wide right now',
-          'Take the AZ-c instances out explicitly (set them OUT_OF_SERVICE or DELETE them via the Eureka REST API, or let an AZ-health automation do it) and shed AZ-c at the gateway; clients drop them on their next fetch',
-          'Double the connect timeout so calls have time to succeed',
+          'Restart all Eureka servers so they rebuild the registry from fresh heartbeats of live instances',
+          'Disable self-preservation cluster-wide so the registry evicts the dead instances now',
+          'Mark AZ-c instances OUT_OF_SERVICE (or delete them) via Eureka and shed AZ-c at the gateway',
+          'Double the connect timeout so calls have time to reach the slower instances',
         ],
         answer: 2,
         explain:
@@ -898,10 +898,10 @@ const BASE: IncidentCase[] = [
         title: 'Prevent',
         question: 'What is the right follow-up?',
         options: [
-          'Lower lease expiry to 10s everywhere',
-          'Client-side resilience: ~200ms connect timeout, retry idempotent calls (or calls with idempotency keys) on a different instance, passive outlier ejection / per-instance breakers, and zone-aware routing; plus an alert on sustained self-preservation and lifecycle hooks that deregister instances when an AZ or ASG removes them',
-          'Replace Eureka with DNS round robin',
-          'Add more Eureka servers',
+          'Lower the lease expiry to 10s everywhere so dead instances leave the registry fast',
+          'Client resilience: short connect timeout, retry elsewhere, outlier ejection, zone-aware routing; plus deregistration hooks',
+          'Replace Eureka with DNS round robin, which has no self-preservation mode to get stuck in',
+          'Add more Eureka servers across zones so the registry never loses quorum on renewals',
         ],
         answer: 1,
         explain:

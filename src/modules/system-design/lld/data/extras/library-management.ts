@@ -388,10 +388,10 @@ public class EmailNotifier implements LoanListener {
   return new Loan(free, m, clock.instant(), Duration.ofDays(14));
 }`,
       options: [
-        'Nothing; the stream finds a free copy',
+        'Nothing: the stream is lazy and stops at the first free copy, so each call gets its own copy',
         'Two threads can both find the same free copy before either marks it: two loans for one copy',
-        'findFirst() is slow on large lists',
-        'The loan should be created before the status changes',
+        'findFirst() scans every copy each time, so checkout slows down for books with many copies',
+        'setStatus on a stream element changes a copy, not the stored BookItem, so it stays available',
       ],
       answer: 1,
       why: 'Finding (line 3) and marking (line 6) are separate steps with no lock. This is check-then-act. Tests run one thread, so they never see it. Do both under the book lock, or use a conditional update in SQL.',
@@ -409,10 +409,10 @@ public class EmailNotifier implements LoanListener {
   return loan;
 }`,
       options: [
-        'tryTakeSlot is not atomic',
+        'tryTakeSlot is not atomic, so two concurrent borrows by one member can both pass the limit check',
         'When no copy is free, the slot taken on line 3 is never given back, so the counter drifts up',
-        'The map should be a HashMap',
-        'The member should be loaded from the database',
+        'members.get returns a cached Member, so the slot count is never reloaded from storage',
+        'The member should be reloaded from the database on each call, or the counter goes stale',
       ],
       answer: 1,
       why: 'Each "no copy free" attempt leaks one slot. The member eventually hits the limit with no loans. Free the slot on failure, as the real code does. The CAS itself is fine.',
@@ -432,10 +432,10 @@ public class EmailNotifier implements LoanListener {
   }
 }`,
       options: [
-        'pollFirst should be peekFirst',
+        'pollFirst removes the hold before the member collects it; peekFirst would keep the queue correct and fast',
         'Email is sent while holding the book lock, so every borrower of this title waits for the mail server',
-        'The lock should be synchronized instead',
-        'The reservation should expire in 1 day',
+        'ReentrantLock is unfair under load; a synchronized block would let borrowers in sooner',
+        'The 3-day hold window is too long, so popular copies sit idle while borrowers queue up',
       ],
       answer: 1,
       why: 'Network calls under a lock make lock hold time depend on SMTP. Return the reservation, unlock, then publish the event. The notifier sends on its own pool.',

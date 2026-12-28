@@ -8,9 +8,9 @@ import { useDb } from '../store';
 import { Page, Panel, Quiz } from '../ui';
 
 export function Mixed() {
-  const [index, setIndex] = useState(0), p = useDb((s) => s.progress);
+  const [index, setIndex] = useState(0), p = useDb((s) => s.progress), [picks, setPicks] = useState<Record<string, number>>({});
   return <Page title="Mixed SDE + DE review" sub="Alternate transactional and analytical decisions. Every wrong choice points back to the mechanism behind it.">
-    <Panel title={`Question ${index + 1} / ${QUESTIONS.length}`}><Quiz key={QUESTIONS[index].id} question={QUESTIONS[index]} /><Button className="mt-4" onClick={() => setIndex((i) => (i + 1) % QUESTIONS.length)}>Next problem type</Button></Panel>
+    <Panel title={`Question ${index + 1} / ${QUESTIONS.length}`}><Quiz key={QUESTIONS[index].id} question={QUESTIONS[index]} pick={picks[QUESTIONS[index].id]} onPick={(i) => setPicks((m) => ({ ...m, [QUESTIONS[index].id]: i }))} /><Button className="mt-4" onClick={() => setIndex((i) => (i + 1) % QUESTIONS.length)}>Next problem type</Button></Panel>
     <p className="text-sm text-muted">{p.mixed.right}/{p.mixed.total} choices correct across your practice. Repeated questions are practice, not an exam score.</p>
   </Page>;
 }

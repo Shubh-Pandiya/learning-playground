@@ -1,5 +1,5 @@
 import type { Pattern } from '../../types';
-import { E, N, W, X, req } from './dsl';
+import { E, N, W, X, req } from './dsl.ts';
 
 export const exactlyOnce: Pattern = {
   id: 'exactly-once',
@@ -73,16 +73,15 @@ export const exactlyOnce: Pattern = {
       title: 'The naive consumer double-counts',
       tag: 'problem',
       body: [
-        'Payments land in Kafka. A small consumer reads each message, does `INSERT` (or `+= amount`) and commits the offset afterwards.',
-        'If it crashes **after the write but before the offset commit**, it re-reads those messages on restart and adds them again. Producer retries add more duplicates on top.',
+        'Payments land in Kafka. A small consumer reads each message, does `INSERT` (or `+= amount`) and commits the offset (its “read up to here” bookmark) afterwards.',
       ],
       add: ['events', 'kafka', 'naive', 'kv', 'api'],
       chaos: 'replay',
       predict: {
         question: 'A deploy restarts the consumer and it re-reads the last 30 seconds. What happens to merchant totals?',
-        options: ['Nothing, Kafka guarantees exactly-once', 'Totals are inflated by the replayed payments', 'Totals go down', 'The consumer refuses to start'],
+        options: ['Nothing: consumer offsets make Kafka exactly-once', 'Totals are inflated by the replayed payments', 'Totals drop, because the replay resets the running sums', 'The consumer skips ahead to the newest offset on restart'],
         answer: 1,
-        explain: 'Kafka gives you at-least-once delivery to consumers by default. Without dedup or an idempotent write, every re-read message is applied again.',
+        explain: 'If the consumer stops **after the write but before the offset commit**, it re-reads those messages on restart and adds them again. Producer retries add more duplicates on top. Kafka gives you at-least-once delivery to consumers by default. Without dedup or an idempotent write, every re-read message is applied again.',
       },
     },
     {
@@ -115,7 +114,7 @@ export const exactlyOnce: Pattern = {
       kill: ['flink'],
       predict: {
         question: 'One of three Flink instances dies during peak. What do merchants see?',
-        options: ['Lost payments', 'Duplicated revenue', 'A short delay, then correct totals', 'Nothing at all'],
+        options: ['Payments from that instance\'s partitions are lost', 'Revenue for those merchants is counted twice', 'A short delay, then correct totals', 'Nothing, because Flink keeps a hot standby copy'],
         answer: 2,
         explain: 'Flink restarts the job from the last checkpoint (a few seconds old) on the surviving slots. Kafka still holds the records, so they are re-read and applied once. The cost is a few seconds of freshness.',
       },
@@ -141,14 +140,14 @@ export const exactlyOnce: Pattern = {
     {
       id: 'eo-q2',
       q: 'Why does a transactional sink add latency?',
-      options: ['Transactions are slow to write', 'Output becomes visible only when the checkpoint that covers it completes', 'It disables parallelism', 'It requires a second Kafka cluster'],
+      options: ['Each record waits for a synchronous fsync on every in-sync broker replica', 'Output becomes visible only when the covering checkpoint completes', 'It forces parallelism to one, so a single task writes everything', 'Every write is sent to a second Kafka cluster for confirmation'],
       answer: 1,
       why: 'Two-phase commit: pre-commit on the checkpoint barrier, commit when the checkpoint is acknowledged. read_committed readers wait for it.',
     },
     {
       id: 'eo-q3',
       q: 'Which sink makes replays harmless without transactions?',
-      options: ['Append-only log table', 'Upsert keyed by a deterministic id', 'CSV files', 'A bigger batch size'],
+      options: ['An append-only log table with a timestamp', 'Upsert keyed by a deterministic id', 'Inserts with an auto-increment primary key', 'Larger batches, so replays hit fewer writes'],
       answer: 1,
       why: 'An idempotent write produces the same end state no matter how many times it is applied.',
     },
@@ -276,15 +275,15 @@ export const lateData: Pattern = {
       tag: 'problem',
       body: [
         'Lesson events land in Kafka. A streaming job groups them into daily and hourly windows by **arrival time** on the server (processing time). It is simple, low-latency, and matches what you see in the logs.',
-        'Then a learner on the 23:40 train finishes a lesson at 23:50, the phone reconnects at 00:20, and the event lands in **tomorrow’s** window. Today shows no lesson, so the streak resets to zero.',
+        'Then a learner on the 23:40 train finishes a lesson at 23:50. The phone has no signal, and it reconnects at 00:20.',
       ],
       add: ['events', 'kafka', 'pt', 'kv', 'olap', 'api', 'bi'],
       chaos: 'late',
       predict: {
         question: 'Right after midnight, a region’s phones sync 2 hours of offline lessons. What happens to yesterday’s streaks and hourly counts?',
-        options: ['Nothing: Kafka keeps events in order', 'Yesterday is undercounted and today overcounted, and nothing errors', 'The job crashes on out-of-order timestamps', 'The late events are dropped and logged'],
+        options: ['Nothing: Kafka keeps per-partition order, so windows stay right', 'Yesterday is undercounted and today overcounted, with no errors', 'The job crashes on out-of-order timestamps and restarts from a checkpoint', 'The late events are dropped and logged as late arrivals'],
         answer: 1,
-        explain: 'Processing-time windows only look at the wall clock when an event arrives. Late events are silently counted in the wrong window: streaks break, and replaying the same data tomorrow would give different numbers again.',
+        explain: 'The 23:50 lesson lands in **tomorrow’s** window, so today shows no lesson and the streak resets to zero. Processing-time windows only look at the wall clock when an event arrives. Late events are silently counted in the wrong window: streaks break, and replaying the same data tomorrow would give different numbers again.',
       },
     },
     {
@@ -302,7 +301,7 @@ export const lateData: Pattern = {
       title: 'Event-time windows with a watermark',
       tag: 'technique',
       body: [
-        'Replace the job with **Flink** in event-time mode. Each source partition tracks the largest event time it has seen and emits a **watermark** = max − 10 min, a claim that “events older than this should not arrive any more”. An operator’s watermark is the **minimum** over its input partitions.',
+        'Replace the job with **Flink** in event-time mode. Each source partition tracks the largest event time so far and emits a **watermark** = max − 10 min, a claim that “events older than this should not arrive any more”. A downstream operator uses the **lowest** watermark it receives from upstream.',
         'The window [10:00, 11:00) fires when the watermark passes 11:00. Events from slightly out-of-order phones (within 10 minutes) are already inside, and nothing is misattributed: a 23:50 lesson goes to yesterday, whenever it arrives.',
       ],
       add: ['flink'],
@@ -310,7 +309,7 @@ export const lateData: Pattern = {
       chaos: 'late',
       predict: {
         question: 'With watermark = max event time − 10 min, when does the 10:00–11:00 window first fire?',
-        options: ['At 11:00 server time', 'Once every input partition has seen an event with event time ≥ 11:10', 'After 10 minutes with no new events', 'At midnight'],
+        options: ['At 11:00 server time, when the window’s wall-clock end passes', 'Once every input partition has seen event time ≥ 11:10', 'After 10 minutes with no new events on any partition', 'At 11:10 server time, ten minutes after the window ends'],
         answer: 1,
         explain: 'Watermarks advance with event time, not the wall clock. When every partition has seen 11:10 or later, the minimum watermark passes 11:00 and the window fires. One idle partition holds everything back, which is why Flink has `withIdleness()`.',
       },
@@ -353,14 +352,13 @@ export const lateData: Pattern = {
       tag: 'failure',
       body: [
         'A country’s mobile network comes back after an outage, and millions of phones sync at once: 3× normal traffic, most of it hours late.',
-        'Kafka holds the burst while Flink works through it. Because windows use event time, the backlog produces the same numbers it would have produced on time.',
       ],
       traffic: 3,
       predict: {
         question: 'Traffic triples for 20 minutes, mostly late events. What happens?',
-        options: ['Flink drops the overflow', 'Kafka buffers the burst; Flink lags, catches up, and re-fires late windows with correct totals', 'The watermark jumps forward and every late event is lost', 'Each streak is counted twice'],
+        options: ['Flink drops the overflow to protect its checkpoint size', 'Kafka buffers it; Flink lags, catches up, and re-fires late windows correctly', 'The watermark jumps forward and every late event is lost', 'Kafka throttles producers, so phones retry and streaks double'],
         answer: 1,
-        explain: 'The log absorbs the burst durably and Flink processes the backlog as fast as its parallelism allows. Event-time results don’t depend on when processing happens, so they are delayed, not wrong. Size parallelism for catch-up speed, not just for steady state.',
+        explain: 'Kafka holds the burst while Flink works through it. Because windows use event time, the backlog produces the same numbers it would have produced on time. The log absorbs the burst durably and Flink processes the backlog as fast as its parallelism allows. Event-time results don’t depend on when processing happens, so they are delayed, not wrong. Size parallelism for catch-up speed, not just for steady state.',
       },
     },
     {
@@ -390,28 +388,28 @@ export const lateData: Pattern = {
     {
       id: 'ld-q2',
       q: 'What does a watermark of 10:50 assert?',
-      options: ['Events with event time ≤ 10:50 have (probably) all arrived', 'The server clock reads 10:50', 'Events after 10:50 are dropped', 'The window closes at 10:50 processing time'],
+      options: ['Events with event time ≤ 10:50 have (probably) all arrived', 'The server clock on every task manager reads 10:50', 'Events with event time after 10:50 are dropped as late', 'The window closes at 10:50 processing time, whatever events are pending'],
       answer: 0,
       why: 'A watermark is the system’s estimate of event-time progress. Windows ending at or before it can fire; later arrivals for them are “late”.',
     },
     {
       id: 'ld-q3',
       q: 'You set allowed lateness to 2 days. What must the sink support?',
-      options: ['Append-only inserts', 'Replacing a previously emitted window result (upsert by window key)', 'Exactly one write per window', 'Transactions across tables'],
+      options: ['Append-only inserts with a late-arrival flag', 'Replacing an earlier window result (upsert by window key)', 'Exactly one write per window, after lateness ends', 'Transactions spanning all of the day’s windows, committed at midnight'],
       answer: 1,
       why: 'Late events re-fire the window with an updated result. Appending it would double-count; upserting by the window key replaces the old answer.',
     },
     {
       id: 'ld-q4',
       q: 'Which window answers “how long did each study session last”?',
-      options: ['Tumbling, 1 hour', 'Sliding, 1 hour every 5 minutes', 'Session window with a 30-minute gap', 'One global window'],
+      options: ['Tumbling window of 1 hour, per user', 'Sliding, 1 hour every 5 minutes', 'Session window with a 30-minute gap', 'One global window with a count trigger'],
       answer: 2,
       why: 'Session windows are per key and end after a period of inactivity, so their length varies with the user’s behaviour.',
     },
     {
       id: 'ld-q5',
       q: 'One Kafka partition stops receiving events (a quiet region at night). What happens to event-time windows downstream?',
-      options: ['Nothing', 'The watermark stalls at that partition’s last event time, so windows stop firing until it is marked idle', 'Flink drops that partition', 'Windows fire early'],
+      options: ['Nothing: the watermark keeps moving with the other partitions', 'The watermark stalls at its last event time, so windows stop firing', 'Flink unassigns that partition from the job until new events arrive on it again', 'Windows fire early, because the watermark jumps to wall clock'],
       answer: 1,
       why: 'The operator watermark is the minimum over its inputs. An idle input pins it; `withIdleness()` excludes idle partitions from the minimum.',
     },
@@ -541,15 +539,15 @@ export const dedupIdempotent: Pattern = {
       tag: 'problem',
       body: [
         'The order service commits the order to Postgres, then publishes `order_placed` to Kafka. A consumer adds points with `INCR` and inserts a row for finance.',
-        'Two writes, no transaction. If the process dies or the Kafka send times out **after** the commit, the order exists and the event never does. If you publish first and the commit then fails, you get an event for an order that doesn’t exist. Retrying the send after a timeout can publish it twice.',
+        'Two writes, and no transaction around them.',
       ],
       add: ['db', 'dw', 'kafka', 'naive', 'kv', 'wh', 'api', 'bi'],
       chaos: 'crash',
       predict: {
         question: 'The service commits an order, then the pod is killed before `kafka.send` returns. What happens to the points?',
-        options: ['Kafka retries automatically', 'The order exists but the event is lost, so no points, ever', 'The DB rolls back the order', 'Points are awarded twice'],
+        options: ['Kafka’s producer retries after the pod restarts, so points are late', 'The order exists but the event is lost, so no points, ever', 'The DB rolls back the order, because the session is gone', 'Points are awarded twice, once now and once after restart'],
         answer: 1,
-        explain: 'The DB commit and the Kafka send are independent. Nothing will ever re-send that event, so the two systems now disagree for good. The reverse ordering has the opposite failure.',
+        explain: 'If the process dies or the Kafka send times out **after** the commit, the order exists and the event never does. The DB commit and the Kafka send are independent. Nothing will ever re-send that event, so the two systems now disagree for good. The reverse ordering has the opposite failure: publish first, then a failed commit gives an event for an order that doesn’t exist. Retrying the send after a timeout can also publish it twice.',
       },
     },
     {
@@ -570,14 +568,13 @@ export const dedupIdempotent: Pattern = {
       tag: 'problem',
       body: [
         'The outbox fixed loss, but delivery is still **at-least-once**. CDC re-sends events after a restart (it resumes from the last LSN it stored, not the last one it sent). Producers retry on timeouts. Consumers re-read after a rebalance.',
-        'The naive consumer turns every one of those into extra points: `INCR` is not idempotent, and neither is a plain `INSERT`.',
       ],
       chaos: 'replay',
       predict: {
         question: 'Kafka Connect restarts and re-publishes the last 10 minutes of outbox rows. What happens with the INCR consumer?',
-        options: ['Nothing: Kafka drops duplicate messages', 'Those customers get their points twice, and finance’s table has duplicate rows', 'The consumer detects the restart and skips', 'The balances go negative'],
+        options: ['Nothing: Kafka’s idempotent producer drops the repeats', 'Those customers get points twice, and finance gets duplicate rows', 'The consumer sees the offsets go backwards and skips those messages', 'The consumer group rebalances and only one copy is applied'],
         answer: 1,
-        explain: 'To Kafka, the re-published rows are new messages with new offsets. Only something that remembers event ids, or a write that is naturally repeatable, can tell they are duplicates.',
+        explain: '`INCR` is not idempotent, and neither is a plain `INSERT`, so every duplicate becomes extra points. To Kafka, the re-published rows are new messages with new offsets. Only something that remembers event ids, or a write that is naturally repeatable, can tell they are duplicates.',
       },
     },
     {
@@ -598,13 +595,12 @@ export const dedupIdempotent: Pattern = {
       body: [
         'The TTL must cover the longest gap between an original and its duplicate: CDC restarts (minutes), consumer replays after an incident (hours), a re-sent backfill (days).',
         'State size ≈ unique ids per second × TTL × bytes per entry. 15,000/s × 7 days ≈ 9 billion ids. At ~40 bytes each in RocksDB that is ~360 GB spread over the cluster: possible, but it makes checkpoints and restores heavy. 24 hours is ~1.3 B ids, ~50 GB.',
-        'Options: a shorter TTL plus an idempotent sink as a second line of defence; dedup per customer (fewer ids per key, same total); or a Bloom filter per time bucket if a tiny false-positive rate (dropping a real event) is acceptable. It rarely is, for money.',
       ],
       predict: {
         question: 'Dedup TTL is 24 hours. During an incident, someone replays a 3-day-old batch of events. What protects the balances?',
-        options: ['Nothing: the old ids have expired, so those events count again', 'Kafka’s idempotent producer', 'The idempotent sink: SET of a recomputed balance and MERGE on event_id', 'The TTL is extended automatically'],
+        options: ['Nothing: the old ids have expired, so those events count again', 'Kafka’s idempotent producer, which rejects messages it already wrote', 'The idempotent sink: SET of a recomputed balance and MERGE on event_id', 'Flink extends the dedup TTL automatically when it sees old event times arrive'],
         answer: 2,
-        explain: 'Expired ids pass the dedup operator. A second line of defence in the sink catches them: MERGE on event_id never inserts an existing row. Defence in depth beats one huge TTL.',
+        explain: 'Expired ids pass the dedup operator. A second line of defence in the sink catches them: MERGE on event_id never inserts an existing row. Defence in depth beats one huge TTL. Other options: dedup per customer (fewer ids per key, same total), or a Bloom filter per time bucket if a tiny false-positive rate (dropping a real event) is acceptable. It rarely is, for money.',
       },
     },
     {
@@ -625,7 +621,7 @@ export const dedupIdempotent: Pattern = {
       kill: ['flink'],
       predict: {
         question: 'One Flink instance dies. Its partitions move to the survivor. What happens to duplicates in flight?',
-        options: ['They get through, because the dedup state was on the dead instance', 'The survivor restores that key range’s dedup state from the checkpoint, so they are still dropped', 'Kafka deletes them', 'All points are recomputed from zero'],
+        options: ['They get through, because the dedup state was on the dead instance', 'The survivor restores that key range’s dedup state, so they are still dropped', 'Kafka deletes them when the consumer group rebalances', 'All points are recomputed from zero on the survivor'],
         answer: 1,
         explain: 'Keyed state is checkpointed per key group. The survivor restores exactly the key groups it takes over, dedup ids included, and resumes from the matching offsets.',
       },
@@ -643,28 +639,28 @@ export const dedupIdempotent: Pattern = {
     {
       id: 'dd-q1',
       q: 'The order service commits to Postgres, then publishes to Kafka. What can go wrong?',
-      options: ['Nothing, if Kafka has RF=3', 'A crash between the two leaves an order with no event, and a retried send can publish it twice', 'Postgres rejects the commit', 'Only performance suffers'],
+      options: ['Nothing, as long as the topic has RF=3 and acks=all', 'A crash in between leaves an order with no event; a retry can send it twice', 'Postgres holds the commit open until Kafka acknowledges', 'Only latency suffers, since the send blocks the request'],
       answer: 1,
       why: 'Two independent writes without a shared transaction can fail independently. The outbox makes them one write.',
     },
     {
       id: 'dd-q2',
       q: 'Why does outbox + CDC give at-least-once and not exactly-once delivery into Kafka?',
-      options: ['CDC can re-publish rows after a restart, from its last stored log position', 'Outbox rows can be lost', 'Kafka reorders messages', 'Debezium samples rows'],
+      options: ['CDC can re-publish rows after a restart, from its last stored position', 'Outbox rows can be deleted by cleanup jobs before the connector reads them', 'Kafka reorders messages within a partition after a failover', 'Debezium samples rows under load and fills gaps later'],
       answer: 0,
       why: 'Connectors store their position periodically. After a crash they resume from that position and re-send what came after it, so downstream must deduplicate.',
     },
     {
       id: 'dd-q3',
       q: 'Which write is idempotent?',
-      options: ['UPDATE accounts SET points = points + 10', 'INSERT INTO points_log VALUES (…)', 'SET points:42 = 1250, computed from all of the customer’s events', 'INCR points:42 10'],
+      options: ['UPDATE accounts SET points = points + 10', 'INSERT INTO points_log VALUES (…)', 'SET points:42 = 1250, from all of the customer’s events', 'INCR points:42 10, which Redis runs as a single atomic step'],
       answer: 2,
       why: 'Writing an absolute value keyed by id gives the same end state no matter how many times it is applied. Increments and inserts accumulate.',
     },
     {
       id: 'dd-q4',
       q: 'A MERGE inserts rows WHEN NOT MATCHED on event_id. The incoming batch itself contains the same event_id twice. What happens?',
-      options: ['MERGE always keeps one', 'Both rows may be inserted, or the MERGE errors, depending on the engine: deduplicate the batch first', 'The target table is truncated', 'The second row updates the first'],
+      options: ['MERGE always keeps exactly one of the two rows', 'Both may be inserted, or MERGE errors, by engine: dedupe the batch first', 'The second row updates the first one inserted', 'MERGE skips both, since they conflict with each other'],
       answer: 1,
       why: 'Neither source row matches the target, so both are “not matched”. Deduplicate the source (ROW_NUMBER() = 1 per event_id) before the MERGE.',
     },
@@ -811,14 +807,14 @@ export const lambdaKappa: Pattern = {
       tag: 'problem',
       body: [
         'Start with a Flink job: Kafka → hourly views per video → OLAP → creator dashboard. It is fresh and simple.',
-        'Then the data team finds a bug: bot traffic from one ASN was counted as views for the last 3 weeks. Kafka keeps 3 days. The raw events for the other 18 days are gone, so the inflated numbers can never be fixed.',
+        'Then the data team finds a bug: bot traffic from one ASN (one network) was counted as views for the last 3 weeks. Kafka keeps 3 days.',
       ],
       add: ['events', 'kafka', 'flink', 'olap', 'api'],
       predict: {
         question: 'Kafka retention is 3 days. How do you correct the last 3 weeks of view counts?',
-        options: ['Replay Kafka from offset 0', 'You can’t: 18 days of raw events no longer exist anywhere', 'Subtract an estimate in the dashboard', 'Restart Flink from an old checkpoint'],
+        options: ['Replay Kafka from offset 0 into a new table', 'You can’t: 18 days of raw events no longer exist', 'Restart Flink from a 3-week-old checkpoint and replay', 'Recompute from the OLAP table’s stored aggregates'],
         answer: 1,
-        explain: 'Reprocessing needs the raw input. A checkpoint holds state, not the events that built it. Whatever architecture you choose, keeping replayable history is the first requirement.',
+        explain: 'The raw events for the other 18 days are gone, so the inflated numbers can never be fixed. Reprocessing needs the raw input. A checkpoint holds state, not the events that built it. Whatever architecture you choose, keeping replayable history is the first requirement.',
       },
     },
     {
@@ -836,14 +832,13 @@ export const lambdaKappa: Pattern = {
       tag: 'tradeoff',
       body: [
         'Every metric now exists twice: Flink Java in the speed layer, Spark SQL in the batch layer. A bot-filter change has to ship to both, tested twice, in two languages, by two teams.',
-        'They drift. Creators see a video at 10,400 views at 23:59, then 9,870 after the nightly batch replaces the speed view. Every mismatch is a support ticket and a debugging session across two systems.',
         'Cost doubles too: two compute paths, two sets of serving tables and the glue that merges them.',
       ],
       predict: {
         question: 'Creators report that views “drop” every night at 01:00. What is the most likely cause?',
-        options: ['Kafka loses data at night', 'The batch view and the speed layer compute “a view” differently, and the batch result replaces the streaming one', 'Time-zone bugs in the dashboard', 'Too few OLAP replicas'],
+        options: ['Kafka retention deletes the day’s events at night', 'Batch and speed layers compute views differently; batch replaces streaming', 'A time-zone bug resets the dashboard’s daily counter', 'OLAP compaction at night briefly hides recent segments'],
         answer: 1,
-        explain: 'This is the classic Lambda symptom: two implementations of the same logic that disagree. The batch run is usually “right”, so the speed layer’s number is replaced.',
+        explain: 'The two codebases drift. Creators see a video at 10,400 views at 23:59, then 9,870 after the nightly batch replaces the speed view. Every mismatch is a support ticket and a debugging session across two systems. This is the classic Lambda symptom: two implementations of the same logic that disagree. The batch run is usually “right”, so the speed layer’s number is replaced.',
       },
     },
     {
@@ -864,14 +859,14 @@ export const lambdaKappa: Pattern = {
       body: [
         'The view definition changes. Deploy **a second copy** of the job (v2 logic) with its own consumer group, reading from **offset 0** (or the lakehouse for older history) and writing to a **new table**, `creator_stats_v2`. The live v1 job keeps serving.',
         'v2 catches up at many times real-time speed. When its lag reaches zero, compare v1 and v2 on a sample, flip the alias the API reads, keep v1 for a day as a rollback, then stop it and drop the table.',
-        'The catch-up needs capacity: replaying 30 days in 6 hours means about 120× the live rate for that job. Give it its own resources, so it doesn’t starve the live job.',
+        'The catch-up needs capacity: replaying 30 days in 6 hours means about 120× the live rate for that job.',
       ],
       traffic: 2,
       predict: {
         question: 'You run the v2 replay on the same Flink cluster as the live job, sharing its slots. What happens?',
-        options: ['Nothing: replays are free', 'The live job competes for CPU and falls behind, so creators’ dashboards go stale during the backfill', 'Kafka rejects the second consumer group', 'v2 overwrites v1’s table'],
+        options: ['Nothing: the replay reads old offsets, so it does not touch the live job', 'The live job competes for CPU and falls behind, so dashboards go stale', 'Kafka rejects the second consumer group on the same topic', 'v2 commits offsets for v1’s group, so the live job skips data'],
         answer: 1,
-        explain: 'A replay is a burst of extra throughput. With shared capacity, both jobs slow down (watch the processor run hot). Isolate the replay: a separate deployment, separate slots, and a quota on the Kafka read rate.',
+        explain: 'A replay is a burst of extra throughput, so give it its own resources. With shared capacity, both jobs slow down (watch the processor run hot). Isolate the replay: a separate deployment, separate slots, and a quota on the Kafka read rate.',
       },
       keyIdea: 'Never reprocess in place. Write a new version next to the old one, verify, swap atomically, keep a rollback.',
     },
@@ -905,28 +900,28 @@ export const lambdaKappa: Pattern = {
     {
       id: 'lk-q1',
       q: 'What is the main ongoing cost of a Lambda architecture?',
-      options: ['Kafka storage', 'The same logic implemented twice (batch and streaming) and kept in sync', 'Batch jobs are slow', 'It can’t handle late data'],
+      options: ['Storing every event twice, in Kafka and in the lake', 'The same logic built twice (batch and streaming) and kept in sync', 'Nightly batch jobs that delay all results by a day', 'It cannot handle late data in the speed layer'],
       answer: 1,
       why: 'Two codebases drift, double testing and ownership, and produce visible mismatches when one view replaces the other.',
     },
     {
       id: 'lk-q2',
       q: 'In Kappa, how do you apply a logic fix to all of history?',
-      options: ['Edit rows in the OLAP table', 'Run a new version of the job from the earliest offset into a new table, then switch readers when it catches up', 'Restart the live job from an old checkpoint', 'Run a nightly batch job'],
+      options: ['Update the affected rows in the OLAP table with a SQL fix', 'Run the new job from the earliest offset into a new table, then switch readers', 'Restart the live job from an old checkpoint with the new code', 'Add a nightly batch job that rewrites the old results'],
       answer: 1,
       why: 'Reprocessing = replay the log through the new code into a new output, then swap. The live version keeps serving until the swap.',
     },
     {
       id: 'lk-q3',
       q: 'Which property must the streaming job have for replays to reproduce correct results?',
-      options: ['Low latency', 'Determinism: event-time windows and no dependence on wall-clock time or mutable lookups', 'High parallelism', 'Processing-time triggers'],
+      options: ['Low latency, so the replay finishes before data changes', 'Determinism: event-time windows and no wall-clock or mutable lookups', 'High parallelism, matching the live job’s slot count', 'Processing-time triggers, so windows fire on a fixed timer'],
       answer: 1,
       why: 'If the result depends on when the job runs, a replay computes something different from what live processing did.',
     },
     {
       id: 'lk-q4',
       q: 'Kafka keeps 7 days, but a logic change must be applied to 2 years of history. What do you do?',
-      options: ['Give up on Kappa', 'Replay older data from a lakehouse copy (or tiered storage) with the same job, then switch to the log', 'Increase partitions', 'Use processing time'],
+      options: ['Switch to Lambda and write a separate batch job', 'Replay older data from a lakehouse copy with the same job, then switch to the log', 'Raise retention to 2 years; Kafka backfills old events', 'Restore 2 years of state from an old Flink savepoint'],
       answer: 1,
       why: 'Kappa needs replayable history, not necessarily all of it in Kafka. Flink and Spark can read a table as a bounded source with the same code (Uber’s “Kappa+”).',
     },

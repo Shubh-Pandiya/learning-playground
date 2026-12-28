@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Eye, EyeOff, HelpCircle, Layers, Loader2, Zap } from 'lucide-react';
-import { Button, Callout, CodeBlock, StepControls, Tag, useStepper } from '@/shared/ui';
+import { Button, Callout, CodeBlock, StepControls, Tag, useOptionOrder, useStepper } from '@/shared/ui';
 import { cn } from '@/shared/cn';
 import type { Prediction, StageId } from '../types';
 import { STAGE_LABEL, type Pipeline, type PipelineStage, type RowTag } from '../engine/pipeline';
@@ -40,6 +40,8 @@ const stageTone = (s: PipelineStage) => (s.error ? 'bad' : s.warn.length ? 'warn
 
 function PredictBox({ p, stage, onAnswer }: { p: Prediction; stage: PipelineStage; onAnswer: (correct: boolean, given: string) => void }) {
   const [val, setVal] = useState('');
+  const options = p.options ?? [];
+  const order = useOptionOrder(`${p.stage}:${p.question}`, options.length);
   return (
     <div className="rounded-lg border-2 border-dashed border-accent/50 bg-accent/[0.05] p-4">
       <div className="flex items-center gap-2 font-mono text-[13px] font-semibold text-accent">
@@ -73,9 +75,9 @@ function PredictBox({ p, stage, onAnswer }: { p: Prediction; stage: PipelineStag
         </form>
       ) : (
         <div className="mt-3 grid gap-1.5">
-          {p.options?.map((o, i) => (
-            <button key={i} onClick={() => onAnswer(i === p.answer, o)} className="rounded-md border border-line bg-surface px-3 py-1.5 text-left text-sm hover:border-accent/60 hover:bg-accent/5">
-              <Md text={o} />
+          {order.map((i) => (
+            <button key={i} onClick={() => onAnswer(i === p.answer, options[i])} className="rounded-md border border-line bg-surface px-3 py-1.5 text-left text-sm hover:border-accent/60 hover:bg-accent/5">
+              <Md text={options[i]} />
             </button>
           ))}
         </div>
@@ -238,19 +240,23 @@ function PipelineSteps({ pipe, sql, notes, predictions, predictMode = true, onPr
   const s = useStepper(stages.length, { intervalMs: 2600 });
   const stage = stages[s.step];
   const maxRows = Math.max(1, ...stages.map((x) => Math.max(x.inCount, x.outCount)));
-  const [answers, setAnswers] = useState<Record<number, { correct: boolean; given: string }>>({});
+  /** Answers keyed by `${step}:${k}`, k = index of the prediction within that stage's list. */
+  const [answers, setAnswers] = useState<Record<string, { correct: boolean; given: string }>>({});
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const finished = useRef(false);
 
-  // prediction attaches to the first stage of its type
+  // predictions attach to the first stage of their type; a stage can hold several, asked in authored order
   const predAt = useMemo(() => {
-    const m: Record<number, Prediction> = {};
+    const m: Record<number, Prediction[]> = {};
     for (const p of predictions ?? []) {
       const i = stages.findIndex((st) => st.id === p.stage);
-      if (i >= 0 && !m[i]) m[i] = p;
+      if (i >= 0) (m[i] ??= []).push(p);
     }
     return m;
   }, [predictions, stages]);
+  const preds = (i: number) => predAt[i] ?? [];
+  const answerAt = (i: number, k: number) => answers[`${i}:${k}`];
+  const pendingAt = (i: number) => preds(i).findIndex((_, k) => !answerAt(i, k));
 
   useEffect(() => {
     if (s.atEnd && !finished.current && stages.length > 1) {
@@ -259,8 +265,12 @@ function PipelineSteps({ pipe, sql, notes, predictions, predictMode = true, onPr
     }
   }, [s.atEnd, stages.length, onFinished]);
 
-  const pred = predAt[s.step];
-  const gated = !!pred && predictMode && !answers[s.step] && !revealed[s.step];
+  const stagePreds = preds(s.step);
+  const pendingK = pendingAt(s.step);
+  const gated = pendingK >= 0 && predictMode && !revealed[s.step];
+  const stageAnswers = stagePreds.map((_, k) => answerAt(s.step, k));
+  const answeredCount = stageAnswers.filter(Boolean).length;
+  const rightCount = stageAnswers.filter((a) => a?.correct).length;
   useEffect(() => {
     if (gated && s.playing) s.pause();
   }, [gated, s]);
@@ -288,7 +298,7 @@ function PipelineSteps({ pipe, sql, notes, predictions, predictMode = true, onPr
             )}
             title={st.title}
           >
-            {predAt[i] && predictMode && !answers[i] && <HelpCircle className="h-3 w-3 text-accent" />}
+            {predictMode && pendingAt(i) >= 0 && <HelpCircle className="h-3 w-3 text-accent" />}
             {st.id === 'cte' ? st.title.replace(/^CTE /, 'WITH ') : STAGE_LABEL[st.id]}
             <span className={cn('rounded px-1 tabular-nums', i === s.step ? 'bg-paper/20' : 'bg-sunken')}>{st.outCount}</span>
           </button>
@@ -359,7 +369,8 @@ function PipelineSteps({ pipe, sql, notes, predictions, predictMode = true, onPr
               <h3 className="font-mono text-base font-semibold text-ink">{stage.title}</h3>
             </div>
             <div className="flex items-center gap-1.5">
-              {answers[s.step] && <Tag tone={answers[s.step].correct ? 'ok' : 'bad'}>{answers[s.step].correct ? 'predicted ✓' : `you said ${answers[s.step].given}`}</Tag>}
+              {answeredCount === 1 && stagePreds.length === 1 && <Tag tone={stageAnswers[0]!.correct ? 'ok' : 'bad'}>{stageAnswers[0]!.correct ? 'predicted ✓' : `you said ${stageAnswers[0]!.given}`}</Tag>}
+              {stagePreds.length > 1 && answeredCount > 0 && <Tag tone={rightCount === answeredCount ? 'ok' : 'bad'}>{`predicted ${rightCount}/${answeredCount} ✓`}</Tag>}
               <Tag tone="neutral">
                 {stage.inCount} → {stage.outCount} rows
               </Tag>
@@ -370,11 +381,17 @@ function PipelineSteps({ pipe, sql, notes, predictions, predictMode = true, onPr
             <SqlErrorBox message={stage.error} />
           ) : gated ? (
             <div className="space-y-3">
+              {stagePreds.length > 1 && (
+                <p className="font-mono text-[11px] text-faint">
+                  prediction {pendingK + 1} of {stagePreds.length} for this step
+                </p>
+              )}
               <PredictBox
-                p={pred}
+                key={`${s.step}:${pendingK}`}
+                p={stagePreds[pendingK]}
                 stage={stage}
                 onAnswer={(correct, given) => {
-                  setAnswers((a) => ({ ...a, [s.step]: { correct, given } }));
+                  setAnswers((a) => ({ ...a, [`${s.step}:${pendingK}`]: { correct, given } }));
                   onPredict?.(correct);
                 }}
               />
@@ -387,11 +404,15 @@ function PipelineSteps({ pipe, sql, notes, predictions, predictMode = true, onPr
             </div>
           ) : (
             <motion.div key={stage.key} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} className="space-y-3">
-              {pred && answers[s.step] && (
-                <Callout tone={answers[s.step].correct ? 'ok' : 'bad'} title={answers[s.step].correct ? 'Your prediction was right' : pred.kind === 'rowcount' ? `Actual: ${stage.outCount} rows` : `Answer: ${pred.options?.[pred.answer ?? 0]}`}>
-                  <Md text={pred.explain} />
-                </Callout>
-              )}
+              {stagePreds.map((pred, k) => {
+                const a = stageAnswers[k];
+                if (!a) return null;
+                return (
+                  <Callout key={k} tone={a.correct ? 'ok' : 'bad'} title={a.correct ? 'Your prediction was right' : pred.kind === 'rowcount' ? `Actual: ${stage.outCount} rows` : `Answer: ${pred.options?.[pred.answer ?? 0]}`}>
+                    <Md text={pred.explain} />
+                  </Callout>
+                );
+              })}
               {legend.length > 0 && (
                 <div className="flex flex-wrap gap-3 text-[11px] text-muted">
                   {legend.map((l) => (

@@ -424,10 +424,10 @@ public class ExpenseService {
       .toList();
 }`,
       options: [
-        'Nothing; HALF_UP is the correct rounding mode',
+        'Nothing: HALF_UP is the right rounding mode for money, so each 33.33 share is exact',
         'Each share is 33.33, so the shares add to 99.99. A cent vanishes and the group no longer sums to zero',
-        'divide() throws for a non-terminating result',
-        'It should use double for speed',
+        'divide() throws ArithmeticException, because 100/3 has a non-terminating decimal result',
+        'BigDecimal is slow here; use double and round only when the balance is shown',
       ],
       answer: 1,
       why: "Rounding each share alone loses the residue. Use `total.allocate(n)` so the leftover cent goes to one fixed person. `divide` does not throw here, because a scale and rounding mode are given; that only happens without them.",
@@ -446,10 +446,10 @@ public class ExpenseService {
   }
 }`,
       options: [
-        'Nothing; merge is atomic',
-        'merge is atomic per pair only. A reader can see an expense half applied, and two threads calling add on the ArrayList can corrupt it',
-        'ConcurrentHashMap does not allow Money values',
-        'forEach must be replaced by a for loop',
+        'Nothing: merge is atomic, so each expense updates the ledger exactly once with no lock',
+        'merge is atomic per pair only: a reader can see an expense half applied, and parallel adds can corrupt the ArrayList',
+        'ConcurrentHashMap cannot safely hold Money values, so merge may lose updates',
+        'forEach over the shares is not thread-safe; a plain for loop would make the update safe',
       ],
       answer: 1,
       why: "Atomic per key is not atomic per expense. The rule \"the group sums to zero\" spans several keys and the list, so one group lock must cover them all. `ConcurrentHashMap` helps only when each key stands alone.",
@@ -467,10 +467,10 @@ public class ExpenseService {
   }
 }`,
       options: [
-        'It is faster and safe',
+        'It is faster and safe, because each pair of users is locked while its own share is written',
         'Deadlock: A pays and locks A then B, while B pays and locks B then A. Readers can also see half an expense',
-        'synchronized cannot be nested',
-        'It only fails when the users are in different groups',
+        'Nested synchronized blocks on two different objects are not allowed, so it fails to compile',
+        'It only fails when the users are in different groups, since each group has its own ledger',
       ],
       answer: 1,
       why: "Two locks taken in opposite orders is the classic deadlock. Even if you sort the locks, each share is applied separately, so readers see partial expenses. A single per-group lock is simpler and correct.",

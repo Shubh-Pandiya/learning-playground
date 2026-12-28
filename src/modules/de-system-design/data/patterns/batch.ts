@@ -1,5 +1,5 @@
 import type { Pattern } from '../../types';
-import { E, N, W, X, req } from './dsl';
+import { E, N, W, X, req } from './dsl.ts';
 
 /* ------------------------------------------------------------------ */
 /* 1. Batch ETL vs ELT                                                 */
@@ -90,15 +90,15 @@ export const batchElt: Pattern = {
       tag: 'problem',
       body: [
         'The quickest “pipeline” is no pipeline: connect Looker to the product Postgres and write SQL. It works for the first ten dashboards.',
-        'Then finance asks for MRR by plan by month over three years. That is a `GROUP BY` over 400M invoice-line rows on a **row store**: every row’s 30 columns are read to use 2, there are no per-column statistics to skip data, and the scan competes with checkout for CPU, IO and buffer cache.',
+        'Then finance asks for MRR by plan by month over three years. That is a `GROUP BY` over 400M invoice-line rows on a **row store** (a database that keeps each row’s columns together on disk). Every row’s 30 columns are read to use 2, and there are no per-column statistics to skip data.',
       ],
       add: ['db', 'prod', 'bi'],
       traffic: 3,
       predict: {
         question: 'Monday 9 a.m.: three times the usual dashboard load hits the database. What breaks first?',
-        options: ['Nothing, Postgres can handle it', 'Dashboards time out and customer requests slow down too', 'Only dashboards slow down; customers are isolated', 'The database runs out of disk'],
+        options: ['Nothing breaks: Postgres caches the hot tables, so repeated dashboard scans stay fast', 'Dashboards time out and customer requests slow down too', 'Only dashboards slow down; MVCC keeps customer writes isolated from the scans', 'The database runs out of disk'],
         answer: 1,
-        explain: 'Analytical scans and customer transactions share the same CPU, IO and buffer cache. A read replica protects the primary’s writes, but it still scans slowly, lags behind, and long queries get cancelled by replication conflicts on a hot standby.',
+        explain: 'The big scan runs on the same machine as checkout. Analytical scans and customer transactions share the same CPU, IO and buffer cache, so customers feel the slowdown too. A read replica protects the primary’s writes, but it still scans slowly, lags behind, and long queries get cancelled by replication conflicts on a hot standby.',
       },
       keyIdea: 'OLTP stores keep each row together for fast single-row reads and writes. Analytics reads a few columns over many rows. Different access pattern, different engine.',
     },
@@ -114,7 +114,7 @@ export const batchElt: Pattern = {
       chaos: 'outage',
       predict: {
         question: 'The database is in maintenance at 2 a.m. when the dump runs. What does finance see at 9 a.m.?',
-        options: ['An error on the dashboard', 'Yesterday’s numbers, flagged as stale', 'A missing day that looks like a revenue dip', 'Correct numbers, because the job retried'],
+        options: ['An error on the dashboard, since the load step finds no file to read', 'Yesterday’s numbers, flagged as stale', 'A missing day that looks like a revenue dip', 'Correct numbers, because the job retried once the DB came back up'],
         answer: 2,
         explain: 'Cron has no retries, no dependency on the dump succeeding and no alerting. The dashboard shows a dip instead of an error, and silent wrongness is worse than a loud failure.',
       },
@@ -123,15 +123,14 @@ export const batchElt: Pattern = {
       title: 'Rerun it by hand and count twice',
       tag: 'failure',
       body: [
-        'Someone notices and re-runs the script at 10 a.m. It does `INSERT INTO fct_invoices SELECT …` for yesterday, but half of yesterday was inserted before the crash.',
-        'Appending is not idempotent: running the job twice gives a different result from running it once. Every manual rerun, retry or overlap with the next night double-counts revenue.',
+        'Someone notices and re-runs the script at 10 a.m. It does `INSERT INTO fct_invoices SELECT …` for yesterday. The first run had crashed partway through.',
       ],
       kill: ['etl'],
       predict: {
         question: 'The ETL box restarts and the job runs again for the same day. What happens to MRR?',
-        options: ['Unchanged', 'Inflated by the rows written before the crash', 'Lower, because the second run overwrote the first', 'The job refuses to run twice'],
+        options: ['Unchanged, because the second run inserts exactly the same rows', 'Inflated by the rows written before the crash', 'Lower, because the second run overwrote the first', 'The job refuses to run twice'],
         answer: 1,
-        explain: 'A plain INSERT has no key to match on, so rows written before the crash are written again. The fix is to make each run replace its slice: overwrite the date partition, or MERGE on a primary key.',
+        explain: 'Half of yesterday was inserted before the crash. A plain INSERT has no key to match on, so those rows are written again. Appending is not **idempotent** (safe to repeat): running the job twice gives a different result from running it once. Every manual rerun, retry or overlap with the next night double-counts revenue. The fix is to make each run replace its slice: overwrite the date partition, or MERGE on a primary key.',
       },
       keyIdea: 'Idempotent means running a job N times gives the same result as running it once. Retries, reruns and backfills are only safe if every write is idempotent.',
     },
@@ -154,16 +153,16 @@ export const batchElt: Pattern = {
       tag: 'technique',
       body: [
         'Transforms are now SQL `SELECT` statements in a git repo. dbt turns each model into a table or view, builds the dependency DAG from `ref()` calls and runs it in order inside the warehouse.',
-        'Layers: **staging** (one model per source table: rename, cast, keep the latest row per key), **intermediate** (joins, e.g. Stripe customer → product account) and **marts** (`fct_mrr`, `dim_customer`) that BI reads. Tests (`unique`, `not_null`, `relationships`, accepted values) run on every build.',
+        'Layers: **staging** (one model per source table: rename and cast columns), **intermediate** (joins, e.g. Stripe customer → product account) and **marts** (`fct_mrr`, `dim_customer`) that BI reads. Tests (`unique`, `not_null`, `relationships`, accepted values) run on every build.',
         'The compute is the warehouse itself: it scans columnar data in parallel, so a join that took an hour on the ETL box takes a minute, and you pay only while it runs.',
       ],
       add: ['dbt'],
       chaos: 'replay',
       predict: {
         question: 'The connector re-delivers two hours of Stripe invoices after a retry. What happens to `fct_mrr`?',
-        options: ['Double-counted for those two hours', 'Unchanged: raw MERGEs by primary key and staging keeps one row per invoice_id', 'The dbt run fails on a uniqueness test', 'Lower, because rows were overwritten'],
+        options: ['Double-counted for those two hours, since the raw table appends each delivery', 'Unchanged: raw MERGEs by primary key and staging keeps one row per invoice_id', 'The dbt run fails on a uniqueness test until someone deletes the replayed rows', 'Lower, because MERGE deletes the earlier copies and some invoices vanish'],
         answer: 1,
-        explain: 'Both layers are keyed. The connector MERGEs on the primary key, and staging keeps one row per `invoice_id` (latest `updated_at`). Replays rewrite the same rows. A `unique` test on `invoice_id` would catch it if either key were missing.',
+        explain: 'Both layers are keyed. The connector MERGEs on the primary key, and staging does more than rename: it keeps only the latest row per `invoice_id` (by `updated_at`). Replays rewrite the same rows. A `unique` test on `invoice_id` would catch it if either key were missing.',
       },
     },
     {
@@ -201,35 +200,35 @@ export const batchElt: Pattern = {
     {
       id: 'elt-q1',
       q: 'What is the core difference between ETL and ELT?',
-      options: ['ELT is real-time, ETL is batch', 'ELT loads raw data first and transforms inside the warehouse; ETL transforms before loading', 'ETL uses SQL, ELT uses Python', 'ELT skips the transform step'],
+      options: ['ELT streams changes in near real time, while ETL moves data in nightly batches', 'ELT loads raw data first and transforms it in the warehouse; ETL transforms before loading', 'ETL transforms with SQL in the database; ELT transforms with Python on a separate server', 'ELT skips the separate transform server and lets BI tools shape the raw data'],
       answer: 1,
       why: 'The letters are the order. ELT keeps raw copies in the warehouse and transforms them there with SQL, which is what makes rebuilding history cheap.',
     },
     {
       id: 'elt-q2',
       q: 'An incremental dbt model without `unique_key` re-processes a 3-day lookback window on every run. What happens?',
-      options: ['Late rows are merged correctly', 'Every run appends the last 3 days again, so rows are duplicated', 'dbt deduplicates automatically', 'The run fails'],
+      options: ['Late rows are merged correctly, because dbt matches rows on all columns', 'Every run appends the last 3 days again, so rows are duplicated', 'dbt deduplicates the lookback window automatically using `updated_at`', 'The run fails, because an incremental model requires a key to compile'],
       answer: 1,
       why: 'Without a unique key the incremental strategy is a plain insert. With `unique_key`, dbt uses MERGE (or delete+insert) and overwrites instead.',
     },
     {
       id: 'elt-q3',
       q: 'Why does a query-based (`updated_at` cursor) extract miss hard deletes?',
-      options: ['Deletes are too fast to see', 'A deleted row no longer exists, so no query can return it', 'Postgres hides deleted rows from replicas', 'It doesn’t miss them'],
+      options: ['The cursor sees the delete, but the load has no rule for it, so it is dropped', 'A deleted row no longer exists, so no query can return it', 'Postgres hides deleted rows from read replicas, where extracts usually run', 'It doesn’t miss them; the extract sees the row vanish and drops it downstream'],
       answer: 1,
       why: 'A cursor query only sees rows that exist now. Log-based extraction reads the delete from the WAL. Without it you need soft deletes in the app or periodic full key comparisons.',
     },
     {
       id: 'elt-q4',
       q: 'When is ETL (transform before load) still the better choice?',
-      options: ['Always, it is cheaper', 'When PII must be removed before data is stored in the analytics platform', 'Whenever you use dbt', 'When hourly freshness is enough'],
+      options: ['When the warehouse is expensive, since ETL always uses less warehouse compute', 'When PII must be removed before data lands in the analytics platform', 'When you use dbt, because dbt models run before the data is loaded', 'When hourly freshness is enough and nobody needs raw history'],
       answer: 1,
       why: 'If raw data may not be stored (regulated PII), it has to be cleaned on the way in. Heavy non-SQL processing is the other classic reason.',
     },
     {
       id: 'elt-q5',
       q: 'Finance changes how MRR is defined. Which design restates three years of history fastest?',
-      options: ['Nightly ETL that keeps only report tables', 'ELT with raw tables kept in the warehouse and dbt models', 'Dashboards on the production database', 'A cron script that appends daily totals'],
+      options: ['Nightly ETL that keeps only report tables, since they are already aggregated', 'ELT with raw tables kept in the warehouse and dbt models', 'Dashboards on the production database, which always has the current data', 'A cron script that appends daily totals'],
       answer: 1,
       why: 'Change one model and rebuild it from raw. The other designs either never kept the inputs or can’t express history at all.',
     },
@@ -371,14 +370,14 @@ export const warehouse: Pattern = {
       tag: 'problem',
       body: [
         'The data team’s first idea: the connector already writes daily JSON exports to S3, so point a query engine at the folder and let analysts write SQL.',
-        'A typical question is `SELECT region, sum(gmv) … WHERE day = yesterday`. The files are row-oriented text with no statistics, so the engine can’t tell which files hold yesterday or skip the 118 columns nobody asked for.',
+        'A typical question is `SELECT region, sum(gmv) … WHERE day = yesterday`. The files are row-oriented JSON text, 120 columns wide.',
       ],
       add: ['db', 'conn', 'files', 'bi'],
       predict: {
         question: 'The export folder holds 3 TB. Roughly how much does that query read?',
-        options: ['Only yesterday’s rows of two columns', 'All 3 TB: every file, every column, parsed as text', 'Only the file headers', 'Nothing, results are cached'],
+        options: ['Only yesterday’s rows of two columns, because the filter is pushed down', 'All 3 TB: every file, every column, parsed as text', 'Only the file headers and the rows that match the date filter', 'Very little, because results from earlier runs are cached by the engine'],
         answer: 1,
-        explain: 'Without a columnar format, per-file statistics or a partition layout the engine understands, it must open and parse everything. That is why p99 is measured in tens of seconds or minutes.',
+        explain: 'The files carry no statistics, so the engine can’t tell which files hold yesterday or skip the 118 columns nobody asked for. Without a columnar format, per-file statistics or a partition layout the engine understands, it must open and parse everything. That is why p99 is measured in tens of seconds or minutes.',
       },
     },
     {
@@ -397,16 +396,16 @@ export const warehouse: Pattern = {
       title: 'Micro-partitions and pruning',
       tag: 'technique',
       body: [
-        'Snowflake stores every table as immutable **micro-partitions** of 50–500 MB (uncompressed), and keeps min/max, null count and distinct count per column for each one. `WHERE order_date = \'2026-11-24\'` is answered from metadata first: partitions whose date range excludes that day are never read. BigQuery (partitioning plus clustering) and Redshift (zone maps on sort keys) work the same way.',
-        'Pruning only works when the data is **clustered** on the filter column. Rows loaded in time order are naturally clustered by date. Filter by `customer_id` instead and every partition overlaps, so the query scans everything. A clustering key re-sorts the table in the background, which costs credits, so add one only for big tables with a dominant filter.',
+        'Snowflake stores every table as immutable **micro-partitions** of 50–500 MB (uncompressed), and keeps min/max, null count and distinct count per column for each one. `WHERE amount > 10000` is answered from metadata first: partitions whose max amount is below 10,000 are never read. BigQuery (partitioning plus clustering) and Redshift (zone maps on sort keys) work the same way.',
+        'Pruning only works when the table is **clustered** on the filter column: rows with similar values sit in the same micro-partitions. A clustering key re-sorts the table in the background, which costs credits, so add one only for big tables with a dominant filter.',
         'Updates never modify files in place: a DML writes new micro-partitions and commits a new metadata version atomically. That is also what gives you time travel (Snowflake keeps old versions for 1–90 days).',
       ],
       traffic: 0.25,
       predict: {
         question: 'A 3-year orders table was loaded day by day. How much does `WHERE order_date = yesterday` scan?',
-        options: ['All 3 years', 'About one day: data loaded in time order is naturally clustered by date', 'Nothing', 'Half the table'],
+        options: ['All 3 years, because there is no partition key on order_date', 'About one day: data loaded in time order is clustered by date', 'Nothing, because the result for yesterday is served from cache', 'About half, because pruning only works on sorted clustering keys'],
         answer: 1,
-        explain: 'Each micro-partition’s min/max order_date spans roughly one day, so pruning skips almost everything. Filter on a column with no correlation to load order and every partition matches. That is when a clustering key helps.',
+        explain: 'Rows loaded in time order are naturally clustered by date. Each micro-partition’s min/max order_date spans roughly one day, so pruning skips almost everything. Filter by `customer_id` instead and every partition overlaps, so the query scans everything. That is when a clustering key helps.',
       },
     },
     {
@@ -414,13 +413,13 @@ export const warehouse: Pattern = {
       tag: 'failure',
       body: [
         'Back to full load: 40 dashboard queries per second, and the hourly dbt build running on the same cluster.',
-        'A warehouse cluster runs a limited number of queries at once (Snowflake’s default `MAX_CONCURRENCY_LEVEL` is 8) and queues the rest. Queue time, not execution time, now dominates p99.',
+        'A warehouse cluster runs a limited number of queries at once. Snowflake’s default `MAX_CONCURRENCY_LEVEL` is 8.',
       ],
       predict: {
         question: 'Query load jumps to 40/s on one cluster that comfortably serves 15/s. What happens to p99?',
-        options: ['It roughly triples, in proportion to load', 'Queries queue, and p99 goes from seconds to most of a minute', 'The warehouse adds storage automatically', 'Queries fail with an error'],
+        options: ['It roughly triples, in proportion to the extra load on the cluster', 'Queries queue, and p99 goes from seconds to most of a minute', 'The warehouse adds more clusters automatically, so p99 stays flat', 'Queries past the limit fail fast with a concurrency error'],
         answer: 1,
-        explain: 'Past saturation, every new query waits for all those ahead of it. Latency grows non-linearly, and the dbt build competing for the same CPU makes it worse.',
+        explain: 'The cluster queues every query beyond its limit. Queue time, not execution time, now dominates p99. Past saturation, every new query waits for all those ahead of it. Latency grows non-linearly, and the dbt build competing for the same CPU makes it worse.',
       },
     },
     {
@@ -447,7 +446,7 @@ export const warehouse: Pattern = {
       kill: ['wbi'],
       predict: {
         question: 'One of four BI clusters fails during the Monday peak. What happens?',
-        options: ['Data is lost', 'Dashboards error until it comes back', 'Queries keep running on the other three, but p99 creeps past the target', 'Nothing at all'],
+        options: ['Recent data written by that cluster is lost until it is rebuilt', 'Dashboards routed to that cluster error until it comes back', 'Queries keep running on the other three, but p99 creeps up', 'Nothing: the provider swaps it before anyone notices'],
         answer: 2,
         explain: 'Compute is stateless, so no data is lost and the provider replaces the cluster. But 40 queries/s on 3 clusters is about 90% of capacity, and queues start to form until it returns.',
       },
@@ -458,15 +457,15 @@ export const warehouse: Pattern = {
       tag: 'tradeoff',
       body: [
         'Snowflake bills credits per second while a warehouse runs, and each size up doubles credits per hour (XS = 1, S = 2, M = 4 …). BigQuery on-demand bills per TB scanned, or you reserve slots. Redshift bills nodes per hour. It is the same principle everywhere: **bytes scanned × time running**.',
-        'Levers that cut cost without hurting users: auto-suspend after 60 s idle, the result cache (an identical query within 24 h costs nothing), pruning-friendly filters and clustering, incremental dbt models instead of full rebuilds, and a **max cluster count** that caps spend. Past the cap, extra load queues instead of costing more.',
+        'Levers that cut cost without hurting users: auto-suspend after 60 s idle, the result cache (an identical query within 24 h costs nothing), pruning-friendly filters and clustering, incremental dbt models instead of full rebuilds, and a **max cluster count** that caps spend.',
         'Watch for the opposite failure too: a 4XL warehouse left running all weekend for one forgotten query. Resource monitors and budgets alert or suspend.',
       ],
       traffic: 1.5,
       predict: {
         question: 'Traffic grows 50% but `BI_WH` is capped at 4 clusters. What happens?',
-        options: ['The bill grows 50%', 'Queries queue: p99 rises while the bill stays flat', 'Storage costs rise', 'The warehouse ignores the cap'],
+        options: ['The bill grows 50%, since the warehouse adds credits per query', 'Queries queue: p99 rises while the bill stays flat', 'Storage costs rise, because more queries spill to disk', 'The warehouse goes past the cap for short bursts of load'],
         answer: 1,
-        explain: 'The cap trades latency for cost. Raise it if the latency matters more than the money, or cut the work per query (pruning, aggregates, caching).',
+        explain: 'Past the cap, extra load waits in a queue instead of costing more. The cap trades latency for cost. Raise it if the latency matters more than the money, or cut the work per query (pruning, aggregates, caching).',
       },
     },
     {
@@ -482,35 +481,35 @@ export const warehouse: Pattern = {
     {
       id: 'wh-q1',
       q: 'Why does a columnar store make `SELECT sum(amount) FROM orders` cheaper than a row store?',
-      options: ['It caches every query', 'It reads only the `amount` column, which also compresses well', 'It keeps the table sorted by amount', 'It skips NULLs'],
+      options: ['It caches every aggregate, so repeat sums cost almost nothing', 'It reads only the `amount` column, which also compresses well', 'It keeps the table sorted by amount, so the sum can stop early', 'It skips NULL amounts and empty pages during the scan'],
       answer: 1,
       why: 'Column layout means one column’s bytes are contiguous and similar, so the query reads and decompresses a small fraction of the table.',
     },
     {
       id: 'wh-q2',
       q: 'Queries filter on `customer_id` but the table was loaded in date order. What helps most?',
-      options: ['A bigger warehouse size', 'A clustering key on customer_id (or a table clustered by it)', 'More clusters', 'A result cache'],
+      options: ['A bigger warehouse size, so the full scan finishes faster', 'A clustering key on customer_id (or a table clustered by it)', 'More clusters, so each query gets its own compute', 'A result cache for the most common customer lookups'],
       answer: 1,
       why: 'Pruning needs micro-partitions whose min/max ranges for the filter column don’t overlap. Clustering re-sorts data so they don’t. Bigger compute just scans everything faster.',
     },
     {
       id: 'wh-q3',
       q: 'Dashboards slow down at 9 a.m. because 60 people open them at once. Each query alone is fast. Which lever fits?',
-      options: ['Scale up to a larger size', 'Scale out: a multi-cluster warehouse / concurrency scaling', 'Add a clustering key', 'Turn off the result cache'],
+      options: ['Scale up to a larger size so each query gets more CPU', 'Scale out: a multi-cluster warehouse / concurrency scaling', 'Add a clustering key so each query prunes more data', 'Turn off the result cache so data is always fresh'],
       answer: 1,
       why: 'The problem is concurrency, not one heavy query. More clusters serve more queries in parallel; a bigger size makes individual queries faster.',
     },
     {
       id: 'wh-q4',
       q: 'What does storage/compute separation let you do that a classic shared-nothing MPP (data on the compute nodes) can’t?',
-      options: ['Store data in rows', 'Run several independent clusters on the same data, and suspend compute when idle', 'Avoid paying for storage', 'Skip query planning'],
+      options: ['Store data in rows as well as columns for mixed workloads', 'Run several clusters on the same data, and suspend compute when idle', 'Avoid paying for storage, since object storage is free to read', 'Skip query planning, because metadata lives next to the data'],
       answer: 1,
       why: 'With data in object storage, any number of stateless clusters can read it. You can isolate workloads and pay for compute only while it runs.',
     },
     {
       id: 'wh-q5',
       q: 'In BigQuery on-demand pricing, which change cuts a query’s cost?',
-      options: ['Adding `LIMIT 10`', 'Selecting fewer columns and filtering on the partition column', 'Running it at night', 'Using a bigger machine'],
+      options: ['Adding `LIMIT 10`, so the engine stops after ten rows', 'Selecting fewer columns and filtering on the partition column', 'Running it at night, when slots are cheaper and idle', 'Using more slots so the query finishes in less time'],
       answer: 1,
       why: 'On-demand bills bytes scanned. `LIMIT` doesn’t reduce the scan; column selection and partition/cluster pruning do.',
     },
@@ -659,15 +658,15 @@ export const orchestration: Pattern = {
       title: 'Rerun by hand, count twice',
       tag: 'failure',
       body: [
-        'Someone spots the gap and re-runs `etl.py` for 03:00. Except it had crashed halfway through its INSERTs, so part of 03:00 was already written.',
+        'Someone spots the gap and re-runs `etl.py` for 03:00. The 03:00 run had crashed halfway through its INSERTs.',
         'There is a second bug hiding in `now()`: a rerun at 10:15 computes 09:15–10:15, not 03:00–04:00. A task’s output depends on **when** it runs, not on **which interval** it is for.',
       ],
       kill: ['cron'],
       predict: {
         question: 'The VM reboots mid-run and cron starts the job again. What happens to that hour?',
-        options: ['It is processed once', 'Rows written before the crash are inserted again: double-counted', 'It is skipped', 'Cron detects the partial run and rolls it back'],
+        options: ['It is processed once, because cron runs each schedule only once', 'Rows written before the crash are inserted again: double-counted', 'It is skipped, because the next run starts from the current hour', 'Cron detects the partial run and rolls it back before restarting'],
         answer: 1,
-        explain: 'Plain INSERTs have no key and no transaction across the run, so the restart writes the same rows again. Retries are only safe when tasks are idempotent.',
+        explain: 'Part of the hour was already written before the crash. Plain INSERTs have no key and no transaction across the run, so the restart writes the same rows again. Retries are only safe when tasks are idempotent.',
       },
       keyIdea: 'A batch task must be a pure function of its interval: same interval in, same partition out, no matter when or how often it runs.',
     },
@@ -688,14 +687,14 @@ export const orchestration: Pattern = {
       title: 'Logical date and data interval',
       tag: 'technique',
       body: [
-        'Each DAG run covers a **data interval**. The hourly run for 10:00–11:00 has `logical_date = 10:00`, `data_interval_start = 10:00`, `data_interval_end = 11:00`, and it is triggered just **after** 11:00, when that hour is complete.',
+        'Each DAG run covers a **data interval** (the slice of time whose data it processes). The hourly run for 10:00–11:00 has `logical_date = 10:00`, `data_interval_start = 10:00` and `data_interval_end = 11:00`.',
         'Tasks use those values, never `now()`: extract `WHERE updated_at >= \'{{ data_interval_start }}\' AND updated_at < \'{{ data_interval_end }}\'`, write to `dt={{ ds }}/hr=10`. A run for 03:00 made at 10:15 now processes 03:00, which is what makes retries and backfills possible.',
       ],
       predict: {
         question: 'A daily DAG has `schedule="@daily"`. When does the run with logical date 14 March start?',
-        options: ['00:00 on 14 March', 'Just after 00:00 on 15 March, once the 14 March interval is over', 'Whenever the scheduler restarts', 'Noon on 14 March'],
+        options: ['At 00:00 on 14 March, at the start of the day it is named for', 'Just after 00:00 on 15 March, once the 14 March interval is over', 'Whenever the scheduler next restarts and parses the DAG file', 'At noon on 14 March, halfway through its data interval'],
         answer: 1,
-        explain: 'A run is triggered at the end of its data interval, because that is when the interval’s data is complete. It confuses everyone once, and then it is the whole point.',
+        explain: 'The hourly run for 10:00–11:00 starts just after 11:00, when that hour is complete. A daily run works the same way: a run is triggered at the end of its data interval, because that is when the interval’s data is complete. It confuses everyone once, and then it is the whole point.',
       },
     },
     {
@@ -703,15 +702,15 @@ export const orchestration: Pattern = {
       tag: 'failure',
       body: [
         'Orchestration doesn’t make a task idempotent by itself. Suppose the transform’s write step is `INSERT INTO finance_hourly SELECT …`.',
-        'Airflow retries it after a timeout, a backfill re-runs it, or an engineer clears the task to pick up a fix. Each time, the hour is appended again.',
+        'Airflow retries it after a timeout, a backfill re-runs it, or an engineer clears the task to pick up a fix.',
       ],
       add: ['append'],
       chaos: 'replay',
       predict: {
         question: 'An engineer clears and re-runs yesterday’s transform tasks after a bug fix. What happens?',
-        options: ['Yesterday is replaced with the fixed numbers', 'Yesterday now holds both the old and the new rows', 'Airflow skips tasks that already succeeded', 'The warehouse rejects duplicate rows'],
+        options: ['Yesterday is replaced with the fixed numbers', 'Yesterday now holds both the old and the new rows', 'Airflow skips tasks that already succeeded, so nothing changes', 'The warehouse rejects duplicate rows'],
         answer: 1,
-        explain: 'Warehouses don’t enforce primary keys on analytic tables (Snowflake and BigQuery constraints are informational). The append lands on top of the old rows, so the totals double.',
+        explain: 'Each rerun appends the hour again. Warehouses don’t enforce primary keys on analytic tables (Snowflake and BigQuery constraints are informational). The append lands on top of the old rows, so the totals double.',
       },
     },
     {
@@ -730,14 +729,14 @@ export const orchestration: Pattern = {
       tag: 'failure',
       body: [
         'The Airflow scheduler crashes at 01:00 and comes back at 07:00. Tasks already running on workers finish; nothing new starts.',
-        'With `catchup=True`, the scheduler sees six intervals with no run and creates them, oldest first, limited by `max_active_runs`. Because every task is idempotent per interval, catching up is just running those hours late.',
+        'The DAG has `catchup=True`, and every task is idempotent per interval.',
       ],
       kill: ['af'],
       predict: {
         question: 'The scheduler is down for 6 hours. What does finance see once it recovers?',
-        options: ['Six hours permanently missing', 'Late numbers that fill in hour by hour as catch-up runs, all correct', 'Doubled numbers for those hours', 'Nothing changes: the runs were skipped on purpose'],
+        options: ['Six hours permanently missing, since those schedules have passed', 'Late numbers that fill in hour by hour as catch-up runs, all correct', 'Doubled numbers for those hours, because runs overlap on catch-up', 'Nothing changes: the runs were skipped on purpose'],
         answer: 1,
-        explain: 'Missed intervals are scheduled on recovery, and each run reads its own interval from the raw zone. Late, not wrong. Use managed Airflow (MWAA, Cloud Composer, Astronomer) or a highly available scheduler pair for less downtime.',
+        explain: 'With `catchup=True`, the scheduler sees six intervals with no run and creates them, oldest first, limited by `max_active_runs`. Each run reads its own interval from the raw zone, so catching up is just running those hours late. Late, not wrong. Use managed Airflow (MWAA, Cloud Composer, Astronomer) or a highly available scheduler pair for less downtime.',
       },
     },
     {
@@ -767,8 +766,8 @@ export const orchestration: Pattern = {
       options: [
         '`INSERT INTO sales SELECT … WHERE dt = current_date - 1`',
         '`INSERT OVERWRITE sales PARTITION (dt=\'{{ ds }}\') SELECT … WHERE dt=\'{{ ds }}\'`',
-        'Appending to a CSV named with today’s timestamp',
-        'Updating a running counter with `+=` per row',
+        'Appending to a CSV file named with today’s timestamp, one per run',
+        'Updating a running total with `+=` per row, inside one transaction',
       ],
       answer: 1,
       why: 'It depends only on the logical date and replaces that partition atomically. The first option depends on when it runs and appends.',
@@ -776,21 +775,21 @@ export const orchestration: Pattern = {
     {
       id: 'orch-q2',
       q: 'The scheduler was down for 6 hours on an hourly DAG with `catchup=True`. What happens when it returns?',
-      options: ['Only the latest interval runs', 'It creates runs for the 6 missed intervals and runs them, bounded by `max_active_runs`', 'All tasks are marked failed', 'It waits for a manual backfill'],
+      options: ['Only the latest interval runs; the missed hours are dropped', 'It creates runs for the 6 missed intervals, bounded by `max_active_runs`', 'All tasks in the missed intervals are marked as failed', 'It waits for someone to start a manual backfill for the gap'],
       answer: 1,
       why: 'Catchup schedules every interval since the last run. That is safe only because each run processes its own interval idempotently.',
     },
     {
       id: 'orch-q3',
       q: 'Why should a long-waiting sensor use `mode="reschedule"` or be deferrable?',
-      options: ['It checks faster', 'A poking sensor holds a worker slot the whole time; reschedule/deferrable frees it between checks', 'It retries more', 'It is required for catchup'],
+      options: ['It checks for the file more often, so the DAG starts sooner', 'A poking sensor holds a worker slot the whole time; reschedule frees it', 'It retries more times before the sensor times out and fails', 'It is required for catchup runs to wait on older files'],
       answer: 1,
       why: 'Hundreds of sensors in poke mode can occupy every worker slot and deadlock the cluster while they wait.',
     },
     {
       id: 'orch-q4',
       q: 'Where should a 2 TB join run in an Airflow pipeline?',
-      options: ['In a PythonOperator on the Airflow worker', 'On Spark or the warehouse, submitted and monitored by an Airflow task', 'In the scheduler process', 'In the metadata database'],
+      options: ['In a PythonOperator on the Airflow worker, using pandas in chunks', 'On Spark or the warehouse, submitted and watched by an Airflow task', 'In the scheduler, so the join runs close to the DAG metadata', 'In the metadata database, which already holds the task state'],
       answer: 1,
       why: 'Airflow workers are sized for orchestration. Push heavy compute to engines built for it and keep the task a thin submit-and-wait.',
     },

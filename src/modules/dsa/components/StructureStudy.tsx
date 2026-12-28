@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ArrowRight, BookOpen, ChartNoAxesCombined, Check, FlaskConical } from 'lucide-react';
 import { isDue } from '@/shared/progress';
+import { useOptionOrder } from '@/shared/ui';
 import { comparisonSeries, curves, sizes } from '../lab/complexity';
 import type { LabCase, LabMethod, LabStudy } from '../lab/model';
 import { structureReferences } from '../lab/structure-guide';
@@ -124,6 +125,7 @@ export function CasesStudy({ cases, onRun }: { cases: LabCase[]; onRun: (item: L
 
 export function RecallStudy({ lessonId, check }: { lessonId: string; check: LabStudy['check'] }) {
   const [guess, setGuess] = useState<number | null>(null);
+  const order = useOptionOrder(`dsa:recall:${lessonId}`, check.options.length);
   const card = useDsa((s) => s.visualRecall[lessonId]);
   const grade = useDsa((s) => s.recordVisualRecall);
   const label = card && (isDue(card) ? 'Due now' : `Next review: ${new Date(card.due).toLocaleDateString()}`);
@@ -135,7 +137,7 @@ export function RecallStudy({ lessonId, check }: { lessonId: string; check: LabS
     <fieldset className="mt-4 min-w-0">
       <legend className="mb-2 text-sm font-semibold text-ink">{check.question}</legend>
       <div className="grid gap-2">
-        {check.options.map((option, i) => <button key={option} type="button" aria-pressed={i === guess} aria-disabled={guess !== null}
+        {order.map((i) => [i, check.options[i]] as const).map(([i, option]) => <button key={option} type="button" aria-pressed={i === guess} aria-disabled={guess !== null}
           onClick={() => {
             if (guess !== null) return;
             setGuess(i);

@@ -389,10 +389,10 @@ public class PushNotifier implements OrderListener {
   return Optional.empty();
 }`,
       options: [
-        'Nothing; the loop returns at the first free partner',
+        'Nothing: the loop returns at the first free partner, so each call assigns exactly one partner',
         'Both threads see the same partner as free, and both assign it. One partner gets two orders.',
-        'It should sort by rating instead',
-        'Optional should not be returned',
+        'Ranking only by distance sends both orders to slow partners; it should sort by rating first',
+        'setActiveOrder is a plain setter, so the second write throws and that restaurant gets an error',
       ],
       answer: 1,
       why: 'Checking and then setting is two steps with a gap between them. Use `compareAndSet(null, orderId)` so the check and the set happen as one atomic step.',
@@ -407,10 +407,10 @@ public void update(@PathVariable String id, @RequestBody OrderStatus next) {
   repo.save(o);
 }`,
       options: [
-        'It should be a POST',
-        'Any move is allowed, like DELIVERED back to PLACED. And without a version, a cancel and a READY at the same time silently overwrite each other.',
-        'findById should be cached',
-        'Nothing; JPA handles concurrency',
+        'Setting a status is not idempotent, so it should be a POST, not a PUT, to avoid unsafe retries',
+        'Any move is allowed, like DELIVERED back to PLACED; and with no version, concurrent updates silently overwrite each other',
+        'findById loads the full order graph on every call; it should be cached to keep the endpoint fast',
+        'Nothing: JPA wraps save() in a transaction, so concurrent updates are serialised by the database',
       ],
       answer: 1,
       why: 'The setter skips the lifecycle rules. Use `order.moveTo(next)`, which asks `canMoveTo`. Add `@Version` so the second save fails instead of winning silently.',
@@ -427,10 +427,10 @@ public Order updateStatus(String id, OrderStatus next) {
   return repo.save(o);
 }`,
       options: [
-        'SMS is more expensive than push',
-        'Messages go out before the commit. A slow SMS holds a database connection, a failed SMS rolls back a real status change, and the service is tied to each channel.',
-        'repo.save should come first only for style',
-        'It should use a static notifier',
+        'SMS and push are sent one after another; sending them in parallel would halve the latency',
+        'Messages go out before the commit: a slow SMS holds a DB connection, and a failed SMS rolls back a real status change',
+        'repo.save comes last, so the change is lost if push fails; moving save above the sends fixes it',
+        'The clients are built per request; a shared static notifier would reuse connections and fix the delay',
       ],
       answer: 1,
       why: 'Side effects must follow the commit and must not decide it. Save first, then tell `OrderListener`s, each sending on its own thread.',

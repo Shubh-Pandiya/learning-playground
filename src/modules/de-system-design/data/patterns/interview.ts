@@ -1,5 +1,5 @@
 import type { Pattern } from '../../types';
-import { E, N, W, X, req } from './dsl';
+import { E, N, W, X, req } from './dsl.ts';
 
 /* ------------------------------------------------------------------ */
 /* 17. Clickstream analytics                                            */
@@ -102,7 +102,7 @@ export const clickstream: Pattern = {
       add: ['events', 'tiny', 'rawobj', 'trino', 'bi'],
       predict: {
         question: 'Collectors PUT one S3 object per event at 100,000 events/s. What breaks first?',
-        options: ['Nothing: S3 scales infinitely', 'The writers can’t keep up, events are dropped, and the bucket fills with billions of tiny files that queries can’t scan', 'Only the cost goes up', 'Queries get faster because files are small'],
+        options: ['Nothing: S3 auto-partitions prefixes, so it absorbs any PUT rate', 'Writers can’t keep up, events drop, and billions of tiny files choke queries', 'Only cost: PUTs are billed per call, but every event still lands safely', 'Queries get faster, since each small file is read in parallel'],
         answer: 1,
         explain: 'Per-object PUT latency and per-prefix request limits cap the writers, and there is no buffer, so events are lost. The files that do land make every query list and open millions of objects.',
       },
@@ -122,7 +122,7 @@ export const clickstream: Pattern = {
       tag: 'technique',
       body: [
         'Replace the file-per-event writer with **Flink**. Per `anonymous_id` it deduplicates by `event_id`, enriches (geo-IP, device), and builds **session windows**: a session ends after 30 minutes without activity, measured in event time.',
-        'A **watermark** (for example max event time minus 10 minutes) says when a window is probably complete; allowed lateness keeps it updatable for hours, so a phone that was offline still lands its events in the right session.',
+        'A **watermark** (for example max event time minus 10 minutes) says when a window is probably complete. Allowed lateness keeps a window updatable for hours after that.',
         'Output goes to Iceberg tables `events` and `sessions`, committed exactly-once on each checkpoint.',
       ],
       add: ['flink', 'lake'],
@@ -130,9 +130,9 @@ export const clickstream: Pattern = {
       chaos: 'late',
       predict: {
         question: 'A phone was offline on the subway for 25 minutes and uploads 40 events at once. With event-time session windows, what happens?',
-        options: ['They form a new session at upload time', 'They are merged into the user’s session at the times they happened', 'They are dropped', 'They double the session count'],
+        options: ['They form a new session at upload time, separate from the old one', 'They are merged into the user’s session at the times they happened', 'They are dropped, since they arrive after the session window closed', 'They count as 40 one-event sessions, one per late event'],
         answer: 1,
-        explain: 'Event-time windows use the timestamps on the events, not the arrival time. Sessions that fall within the gap merge; allowed lateness keeps the window updatable.',
+        explain: 'A phone that was offline still lands its events in the right session. Event-time windows use the timestamps on the events, not the arrival time. Sessions that fall within the gap merge; allowed lateness keeps the window updatable.',
       },
     },
     {
@@ -140,14 +140,13 @@ export const clickstream: Pattern = {
       tag: 'failure',
       body: [
         'Flink commits on every checkpoint: 6 writers × every minute × each date/event partition is thousands of small files per hour, and millions per year.',
-        'Queries now spend most of their time listing and opening files. At 40 queries/s Trino queues, and p99 grows from seconds to tens of seconds as the table ages.',
       ],
       chaos: 'smallfiles',
       predict: {
         question: 'Nothing compacts the streaming table for a month. What happens?',
-        options: ['Data is lost', 'Numbers become wrong', 'Queries stay correct but get slower every day', 'Flink stops writing'],
+        options: ['Old data is lost once the file count limit is hit', 'Numbers drift, since readers skip unmerged files', 'Queries stay correct but get slower every day', 'Flink stops writing once manifests grow too big'],
         answer: 2,
-        explain: 'Small files are a performance failure, not a correctness one: planning and opening files dominates the query time.',
+        explain: 'Queries spend most of their time listing and opening files. At 40 queries/s Trino queues, and p99 grows from seconds to tens of seconds as the table ages. Small files are a performance failure, not a correctness one: planning and opening files dominates the query time.',
       },
     },
     {
@@ -165,7 +164,7 @@ export const clickstream: Pattern = {
       tag: 'tradeoff',
       body: [
         'Trino over a compacted lake answers in seconds, but the lake is only as fresh as the last commit (about a minute), and every live tile at the top of the hour is a distributed scan.',
-        'Add a **real-time OLAP** store (Pinot/Druid/ClickHouse). It ingests Flink’s output within seconds, pre-aggregates per minute, and answers funnel and active-user tiles in tens of milliseconds at thousands of QPS. The lake stays the system of record; the OLAP store keeps, say, 30 days.',
+        'Add a **real-time OLAP** store (Pinot/Druid/ClickHouse). It ingests Flink’s output within seconds, pre-aggregates per minute, and answers funnel and active-user tiles in tens of milliseconds at thousands of QPS.',
       ],
       add: ['olap'],
       keyIdea: 'Hot and cold data have different access patterns. Serve recent, pre-aggregated data from a real-time store and long history from cheap open tables, instead of one store that is bad at both.',
@@ -173,7 +172,7 @@ export const clickstream: Pattern = {
         question: 'What should the OLAP store NOT be in this design?',
         options: ['The source for live tiles', 'The only copy of the data', 'Pre-aggregated by minute', 'Fed from the stream'],
         answer: 1,
-        explain: 'OLAP stores are serving layers with limited retention and joins. If a bot rule changes, you recompute from the lake and reload; the lake is the source of truth.',
+        explain: 'The lake stays the system of record; the OLAP store keeps, say, 30 days. OLAP stores are serving layers with limited retention and joins. If a bot rule changes, you recompute from the lake and reload; the lake is the source of truth.',
       },
     },
     {
@@ -181,14 +180,14 @@ export const clickstream: Pattern = {
       tag: 'failure',
       body: [
         'A large share of web traffic is automated. Filter in layers: known user agents (the IAB spiders and bots list), data-centre IP ranges, and behaviour (100 page views a minute, no mouse events). **Flag, don’t delete**: write `is_bot` on the event, exclude it in metrics, and keep the raw rows so a better rule can be applied retroactively.',
-        'SDK retries resend the same batch. Flink keeps seen `event_id`s in keyed state for 24 hours, so a replayed hour changes nothing.',
+        'SDK retries also resend the same batch, and every event carries a client-generated `event_id`.',
       ],
       chaos: 'replay',
       predict: {
         question: 'A collector bug resends the last hour of events. What happens to page views?',
-        options: ['They double for that hour', 'Nothing: Flink drops event ids it has already seen', 'They are lost', 'Only the OLAP store doubles'],
+        options: ['They double for that hour, in both the lake and OLAP', 'Nothing: Flink drops event ids it has already seen', 'They are lost, since Kafka rejects repeated keys', 'Only the OLAP store doubles; the lake dedups'],
         answer: 1,
-        explain: 'Dedup on a client-generated id in keyed state makes replays idempotent. Both outputs are written from the deduplicated stream.',
+        explain: 'Flink keeps seen `event_id`s in keyed state for 24 hours, so a replayed hour changes nothing. Dedup on a client-generated id in keyed state makes replays idempotent. Both outputs are written from the deduplicated stream.',
       },
     },
     {
@@ -198,7 +197,7 @@ export const clickstream: Pattern = {
       kill: ['flink'],
       predict: {
         question: 'One of six Flink instances dies at 100 k events/s. What do dashboards see?',
-        options: ['Lost events', 'A short freshness dip, then correct numbers', 'Duplicated sessions', 'Nothing at all'],
+        options: ['Events from that instance’s partitions are lost', 'A short freshness dip, then correct numbers', 'Sessions in flight are duplicated on restart', 'Nothing, as a standby takes over instantly'],
         answer: 1,
         explain: 'Flink restarts from the last checkpoint on five instances (now running hotter, at ~80%). Kafka holds the unprocessed events, so live tiles lag for a minute and then catch up.',
       },
@@ -217,35 +216,35 @@ export const clickstream: Pattern = {
     {
       id: 'cs-q1',
       q: '3 billion events/day at ~1 KB each. Roughly what peak rate and daily raw volume do you design for?',
-      options: ['3.5 k/s and 300 GB/day', '~35 k/s average, ~100 k/s peak, ~3 TB/day', '1 M/s and 30 TB/day', '350 k/s and 3 PB/day'],
+      options: ['~3.5 k/s average, ~10 k/s peak, ~300 GB/day', '~35 k/s average, ~100 k/s peak, ~3 TB/day', '~350 k/s average, ~1 M/s peak, ~30 TB/day', '~35 k/s average and peak, ~3 TB/day'],
       answer: 1,
       why: '3e9 / 86,400 ≈ 35 k/s on average; with a ~3× peak, about 100 k/s. 3e9 × 1 KB ≈ 3 TB/day before compression.',
     },
     {
       id: 'cs-q2',
       q: 'Why do session windows need event time?',
-      options: ['They are faster', 'Mobile events arrive late and out of order; arrival-time sessions split or merge incorrectly', 'Kafka requires it', 'To save storage'],
+      options: ['Event time is cheaper to compute than wall clock time', 'Mobile events arrive late and out of order; arrival-time sessions break', 'Kafka orders events by event time inside each partition', 'Processing time can’t be used with keyed state in Flink'],
       answer: 1,
       why: 'Session boundaries depend on gaps between when actions happened. Arrival time compresses an offline session into a burst.',
     },
     {
       id: 'cs-q3',
       q: 'Why not serve the live dashboard straight from Trino over the lakehouse?',
-      options: ['Trino can’t read Iceberg', 'Freshness is bounded by commit intervals and each tile is a distributed scan taking seconds', 'It loses data', 'It doesn’t support SQL'],
+      options: ['Trino can’t read Iceberg tables while Flink is writing them', 'Freshness is bound by commits, and each tile is a seconds-long scan', 'Trino caches results, so tiles would show stale totals for hours', 'Iceberg allows only one concurrent reader per table snapshot at a time'],
       answer: 1,
       why: 'Real-time OLAP pre-aggregates and indexes for millisecond queries on seconds-fresh data. Trino is for flexible history queries.',
     },
     {
       id: 'cs-q4',
       q: 'What is the best way to handle bot traffic?',
-      options: ['Drop it at the collector', 'Flag it in the stream (`is_bot`), exclude it in metrics, keep raw rows for re-classification', 'Ignore it', 'Rate-limit all users'],
+      options: ['Drop it at the collector, so it never costs storage', 'Flag it in the stream (`is_bot`), exclude it in metrics, keep raw rows', 'Filter it in the dashboard query with a user-agent list', 'Rate-limit all users at the edge, so bots can’t flood'],
       answer: 1,
       why: 'Bot rules improve over time. Deleting at ingest makes past numbers impossible to fix; flagging lets you recompute.',
     },
     {
       id: 'cs-q5',
       q: 'The collector returns HTTP 200 to the SDK. When should it do that?',
-      options: ['As soon as the request is parsed', 'After the events are acknowledged by Kafka (acks=all)', 'After Flink processes them', 'After they reach the lakehouse'],
+      options: ['As soon as the request is parsed, to keep latency low', 'After the events are acknowledged by Kafka (acks=all)', 'After Flink processes them, so they are counted', 'After they reach the lakehouse and are queryable'],
       answer: 1,
       why: 'Acknowledging after the durable write makes the SDK retry on failure (at-least-once), and dedup later turns that into exactly-once. Waiting for downstream would couple the collector to every consumer.',
     },
@@ -406,7 +405,7 @@ export const adClick: Pattern = {
       chaos: 'replay',
       predict: {
         question: 'A consumer rebalance re-delivers the last 5 minutes of clicks to the counter service. What happens to the invoice?',
-        options: ['Nothing, Kafka delivers exactly once', 'Those clicks are counted twice and billed twice', 'They are dropped', 'The counter rejects duplicates'],
+        options: ['Nothing: Kafka delivers each message exactly once', 'Those clicks are counted twice and billed twice', 'They are dropped, as their offsets were committed', 'The counter rejects them by row version'],
         answer: 1,
         explain: '`+1` is not idempotent. Every redelivery, retry and replay adds again. It also can’t keep up: one row update per click is far below 90 k/s.',
       },
@@ -429,14 +428,13 @@ export const adClick: Pattern = {
       tag: 'failure',
       body: [
         'Keying by `ad_id` sends every click for an ad to one Flink subtask. When one ad gets 30% of all clicks, that subtask receives 27 k clicks/s while the other five idle. It falls behind, and Kafka lag grows for every ad sharing it.',
-        'Fix it with **two-phase aggregation**: append a salt (`ad_id#0..15`), count per salted key and minute, then merge the 16 partial counts per ad. Counts are decomposable (sum of partial sums), so the result is identical.',
       ],
       add: ['salt'],
       predict: {
         question: 'One ad holds 30% of clicks and its subtask is at 108%. What fixes it?',
-        options: ['Double the Flink instances', 'Salt the key and aggregate in two phases', 'Increase Kafka partitions only', 'Drop clicks for that ad'],
+        options: ['Double the Flink instances so the hot ad gets more CPU', 'Salt the key and aggregate in two phases', 'Increase Kafka partitions so the ad spreads over more', 'Raise the task’s memory so state fits on heap'],
         answer: 1,
-        explain: 'More instances don’t split a single key. Salting spreads the key over N subtasks; the merge stage only receives N partial counts per minute.',
+        explain: 'More instances don’t split a single key. Use **two-phase aggregation**: append a salt (`ad_id#0..15`), count per salted key and minute, then merge the 16 partial counts per ad. Counts are decomposable (a sum of partial sums), so the result is identical. Salting spreads the key over N subtasks; the merge stage only receives N partial counts per minute.',
       },
       goodToKnow: 'Flink SQL does this with `table.optimizer.agg-phase-strategy = TWO_PHASE` plus mini-batch, and distinct counts with `distinct-agg.split.enabled`.',
     },
@@ -444,14 +442,14 @@ export const adClick: Pattern = {
       title: 'Crash in the middle of a window',
       tag: 'failure',
       body: [
-        'A TaskManager is killed while windows are open. Flink restores offsets, dedup state and partial windows from the last checkpoint and re-reads from Kafka. Windows already emitted may be emitted again, and the upsert makes that harmless.',
+        'A TaskManager is killed while windows are open. The sink writes each window’s count as an upsert keyed by ad and minute.',
       ],
       chaos: 'crash',
       predict: {
         question: 'The job crashes 20 s after the last checkpoint and restarts. What happens to the counts for that minute?',
-        options: ['They lose 20 s of clicks', 'They are double-counted', 'They are correct: state rewinds with the offsets and the sink upserts', 'The minute is skipped'],
+        options: ['They lose the 20 s of clicks after the checkpoint', 'They are double-counted, since those clicks replay', 'They are correct: state rewinds with offsets and the sink upserts', 'The minute is skipped until the next window fires'],
         answer: 2,
-        explain: 'Replayable source + consistent checkpoint + idempotent sink = exactly-once effects, as in the exactly-once pattern.',
+        explain: 'Flink restores offsets, dedup state and partial windows from the last checkpoint and re-reads from Kafka. Windows already emitted may be emitted again, and the upsert makes that harmless. Replayable source + consistent checkpoint + idempotent sink = exactly-once effects, as in the exactly-once pattern.',
       },
     },
     {
@@ -470,14 +468,14 @@ export const adClick: Pattern = {
       tag: 'failure',
       body: [
         'An edge region loses connectivity, and its clicks arrive 4 minutes late. The watermark (2 minutes) has already closed those windows.',
-        'Allowed lateness (say 10 minutes) keeps windows updatable, and the upsert writes the corrected count. Anything later goes to a side output; the daily reconciliation counts it anyway, because it recomputes the whole day from raw.',
+        'The job keeps each window open for updates for 10 more minutes after the watermark passes. Every night, a batch job recounts the previous day from the raw click log.',
       ],
       chaos: 'late',
       predict: {
         question: 'A click from 12:03 arrives at 12:09, after the window closed. Where does it end up?',
-        options: ['In the 12:09 window', 'Dropped forever', 'In the 12:03 window (allowed lateness) and certainly in the daily reconciled total', 'It doubles the 12:03 count'],
+        options: ['In the 12:09 window, the time it was processed', 'Dropped, since its window closed at 12:04', 'In 12:03 (allowed lateness), and in the daily reconciled total', 'In a new 12:03 row, doubling that minute’s count'],
         answer: 2,
-        explain: 'Event time puts it in 12:03. Allowed lateness updates that window; anything beyond is still covered by the batch recomputation.',
+        explain: 'Event time puts it in 12:03. Allowed lateness keeps that window updatable, and the upsert writes the corrected count. Anything later goes to a side output, and the daily reconciliation, which recomputes the day from raw, still counts it.',
       },
     },
     {
@@ -496,7 +494,7 @@ export const adClick: Pattern = {
       kill: ['flink'],
       predict: {
         question: 'One of six Flink instances dies at 90 k clicks/s. What do advertisers see?',
-        options: ['Missing clicks', 'Double-billed clicks', 'Counts a few seconds behind, then correct', 'An empty dashboard'],
+        options: ['Clicks from the dead instance go missing', 'Clicks in flight are billed twice', 'Counts a few seconds behind, then correct', 'Dashboards go blank until the instance restarts'],
         answer: 2,
         explain: 'The survivors restore from the checkpoint and catch up from Kafka; salting keeps the load even across the five that remain (~72% each).',
       },
@@ -514,35 +512,35 @@ export const adClick: Pattern = {
     {
       id: 'ad-q1',
       q: 'Why is `UPDATE … SET clicks = clicks + 1` per click wrong for billing?',
-      options: ['SQL is slow', 'It is not idempotent: retries and replays add again', 'It loses precision', 'It needs a warehouse'],
+      options: ['The UPDATE takes a table lock, so concurrent clicks block each other', 'It is not idempotent: retries and replays add again', 'Integer counters overflow at high click rates', 'It needs a warehouse to aggregate later'],
       answer: 1,
       why: 'At-least-once delivery plus a non-idempotent write double counts. Dedup by id and upsert per window instead.',
     },
     {
       id: 'ad-q2',
       q: 'One ad gets 30% of clicks. What does salting change?',
-      options: ['It removes the ad’s clicks', 'It spreads the ad over N sub-keys for partial counts, then merges them', 'It adds Kafka brokers', 'It changes the window size'],
+      options: ['It samples the ad’s clicks to cut load', 'It spreads the ad over N sub-keys, then merges the partials', 'It moves the ad to its own Kafka partition', 'It shrinks the window so each emits sooner'],
       answer: 1,
       why: 'Two-phase aggregation works for decomposable aggregates like counts and sums. The merge stage handles N small partials per minute.',
     },
     {
       id: 'ad-q3',
       q: 'Why archive raw clicks from Kafka with a separate job rather than from the Flink aggregation job?',
-      options: ['It is cheaper', 'So a bug in the streaming logic can’t corrupt the evidence used to reconcile it', 'Flink can’t write Iceberg', 'Kafka requires it'],
+      options: ['It is cheaper: one raw-only job puts far less load on the Flink cluster', 'So a streaming bug can’t corrupt the evidence used to check it', 'Flink’s Iceberg sink can’t write raw and aggregates together', 'Kafka allows only one consumer group per topic for exports'],
       answer: 1,
       why: 'Reconciliation only finds bugs if its input is independent of the system being checked.',
     },
     {
       id: 'ad-q4',
       q: 'What is the difference between the watermark and allowed lateness?',
-      options: ['None', 'The watermark decides when a window first fires; allowed lateness keeps it updatable for late events afterwards', 'Allowed lateness is for processing time', 'The watermark drops duplicates'],
+      options: ['None: both set how long a window waits for data', 'Watermark decides when a window first fires; lateness keeps it updatable', 'Allowed lateness is for processing time; watermarks for event time', 'The watermark drops duplicate events; lateness handles the late ones'],
       answer: 1,
       why: 'Fire early for freshness, then update with late data until the lateness bound; anything later goes to a side output.',
     },
     {
       id: 'ad-q5',
       q: 'Which number should go on the invoice?',
-      options: ['The real-time count at midnight', 'The reconciled daily batch count from raw clicks, after late data has settled', 'The maximum of both', 'The advertiser’s own count'],
+      options: ['The real-time count at midnight, as advertisers saw it', 'The reconciled daily batch count from raw clicks', 'The higher of the real-time and batch counts', 'The advertiser’s own pixel count, to avoid disputes'],
       answer: 1,
       why: 'The batch recomputation sees all late data, applies the final fraud rules and is reproducible on demand for disputes.',
     },
@@ -694,45 +692,45 @@ export const logAnalytics: Pattern = {
       title: 'Napkin math, and the naive cluster',
       tag: 'problem',
       body: [
-        '100 k lines/s × 500 B = **50 MB/s ≈ 4.3 TB/day** raw. An inverted index with one replica stores roughly 2× that: ~9 TB/day. Keeping a year in the index means ~3 PB on SSD-backed nodes, hundreds of them.',
-        'The naive design ships every agent straight to one Elasticsearch cluster and keeps everything. Eight nodes keep up with normal traffic, just about, and the bill grows every day as retention fills up.',
+        '100 k lines/s × 500 B = **50 MB/s ≈ 4.3 TB/day** raw. An inverted index with one replica stores roughly 2× that: ~9 TB/day.',
+        'The naive design ships every agent straight to one Elasticsearch cluster and keeps everything. Eight nodes keep up with normal traffic, just about.',
       ],
       add: ['logs', 'esall', 'oncall'],
       predict: {
         question: 'What drives the size (and cost) of a log search cluster that keeps a year of data?',
-        options: ['Query volume', 'Ingest rate only', 'Retained, indexed bytes: retention × daily volume × index overhead × replicas', 'The number of services'],
+        options: ['Query volume: each search fans out to every node', 'Ingest rate: nodes are sized for peak lines per second', 'Retained indexed bytes: retention × volume × overhead × replicas', 'The number of services and distinct log fields'],
         answer: 2,
-        explain: 'Ingest sets a minimum node count, but retention multiplies storage. A year of indexed logs is ~50× the size of 7 days.',
+        explain: 'Keeping a year in the index means ~3 PB on SSD-backed nodes, hundreds of them, and the bill grows every day as retention fills up. Ingest sets a minimum node count, but retention multiplies storage. A year of indexed logs is ~50× the size of 7 days.',
       },
     },
     {
       title: 'An incident is a log storm',
       tag: 'failure',
       body: [
-        'A bad deploy makes every service log stack traces in a loop: volume triples exactly when on-call needs logs most. Indexing is CPU-heavy, the cluster saturates, bulk requests are rejected, and the agents’ small buffers overflow.',
+        'A bad deploy makes every service log stack traces in a loop: volume triples exactly when on-call needs logs most. Indexing is CPU-heavy, and each agent has only a small local buffer.',
       ],
       traffic: 3,
       predict: {
         question: 'Volume triples during an incident and agents send directly to the saturated cluster. What happens to the lines?',
-        options: ['They are indexed late', 'Agents’ buffers fill and lines are dropped: the logs from the incident itself go missing', 'Elasticsearch scales automatically', 'Nothing changes'],
+        options: ['They are indexed late, once the cluster recovers', 'Agents’ buffers fill and lines drop: incident logs go missing', 'Elasticsearch adds shards automatically to absorb it', 'Agents spill to local disk and replay every line once it recovers'],
         answer: 1,
-        explain: 'With nothing durable between agents and the index, overload means loss. The most important logs of the year are the ones you lose.',
+        explain: 'The cluster saturates, bulk requests are rejected, and the agents’ buffers overflow. With nothing durable between agents and the index, overload means loss. The most important logs of the year are the ones you lose.',
       },
     },
     {
       title: 'Kafka absorbs the storm',
       tag: 'technique',
       body: [
-        'Put **Kafka** between agents and indexing, with a **Flink** job that parses, enriches with service metadata and redacts secrets. Now a burst becomes consumer lag in Kafka, not lost lines, and the indexer catches up when the storm passes.',
+        'Put **Kafka** between agents and indexing, with a **Flink** job that parses, enriches with service metadata and redacts secrets.',
         'Decoupling also lets several consumers read the same logs: the index, a cold archive, a security detection job.',
       ],
       add: ['kafka', 'flink'],
       traffic: 1.5,
       predict: {
         question: 'Traffic is 1.5× and the search cluster can’t keep up. What happens now?',
-        options: ['Lines are dropped', 'Search falls behind (lag), but nothing is lost and it catches up', 'Kafka rejects producers', 'Duplicates appear in search'],
+        options: ['Lines are dropped once agent buffers fill', 'Search falls behind (lag), but nothing is lost and it catches up', 'Kafka rejects producers once consumers fall behind', 'Duplicates appear in search as the indexer retries'],
         answer: 1,
-        explain: 'The durable log in front of the slow consumer turns overload into delay. Size Kafka retention to cover the longest outage of any sink.',
+        explain: 'A burst becomes consumer lag in Kafka, not lost lines, and the indexer catches up when the storm passes. The durable log in front of the slow consumer turns overload into delay. Size Kafka retention to cover the longest outage of any sink.',
       },
     },
     {
@@ -751,15 +749,15 @@ export const logAnalytics: Pattern = {
       title: 'Compact the cold tier',
       tag: 'technique',
       body: [
-        'Six Flink writers commit every minute, so the cold table gathers thousands of small files a day and investigations over a month crawl. **Compaction** rewrites them into ~512 MB files sorted by service and level, so Trino reads only the row groups it needs. The same maintenance job drops partitions older than 13 months.',
+        'Six Flink writers commit every minute, so the cold table gathers thousands of small files a day, and investigations over a month crawl. A maintenance job also drops partitions older than 13 months.',
       ],
       add: ['compact'],
       chaos: 'smallfiles',
       predict: {
         question: 'A security analyst scans 30 days of auth logs for one IP. What makes that fast in the cold tier?',
-        options: ['More Kafka partitions', 'Large compacted Parquet files, partition pruning by day and column statistics', 'A bigger search cluster', 'Raw JSON files'],
+        options: ['More Kafka partitions, so the 30-day scan reads in parallel', 'Large compacted Parquet files, day pruning and column stats', 'A bigger search cluster that indexes 30 days of logs', 'Gzipped JSON files, which are smaller to read'],
         answer: 1,
-        explain: 'Columnar files with min/max statistics let Trino skip most data. Small files and text formats force it to open and parse everything.',
+        explain: '**Compaction** rewrites the small files into ~512 MB Parquet files sorted by service and level. Day partitions and per-column min/max statistics then let Trino skip most data and read only the row groups it needs. Small files and text formats force it to open and parse everything.',
       },
     },
     {
@@ -779,7 +777,7 @@ export const logAnalytics: Pattern = {
       kill: ['search'],
       predict: {
         question: 'One of ten search nodes dies. What happens?',
-        options: ['Recent logs are lost', 'Replicas take over, shards re-replicate in the background, and searches keep working', 'Search is down until it’s replaced', 'Kafka stops'],
+        options: ['Logs on that node since the last snapshot are lost', 'Replicas take over, shards re-replicate, and searches keep working', 'Search is down until the node is replaced', 'Indexing stops until the cluster is green again'],
         answer: 1,
         explain: 'With one replica per shard, every shard still has a copy. Indexing continues on the survivors (now ~74% busy), and Kafka buffers if they slow down.',
       },
@@ -804,21 +802,21 @@ export const logAnalytics: Pattern = {
     {
       id: 'log-q2',
       q: 'Why put Kafka between log agents and Elasticsearch?',
-      options: ['Kafka indexes logs', 'It buffers bursts and sink outages durably, so overload becomes lag instead of loss', 'It compresses logs to zero', 'Elasticsearch requires it'],
+      options: ['Kafka parses and indexes logs before they reach search', 'It buffers bursts and sink outages durably: overload becomes lag', 'It compresses logs, so the cluster stores far less', 'Elasticsearch can only ingest from a Kafka connector'],
       answer: 1,
       why: 'Agents have tiny buffers. A replicated log decouples producers from slower consumers and allows several consumers.',
     },
     {
       id: 'log-q3',
       q: 'What usually dominates the cost of a log search cluster?',
-      options: ['The number of dashboards', 'Indexed bytes retained (retention × volume × replicas)', 'The number of hosts', 'Kafka partitions'],
+      options: ['The number of dashboards and saved searches', 'Indexed bytes retained (retention × volume × replicas)', 'The number of hosts shipping logs', 'Kafka partitions and broker count'],
       answer: 1,
       why: 'Storage on index nodes scales with retention. Moving older data to object storage cuts most of it.',
     },
     {
       id: 'log-q4',
       q: 'Which sampling policy is most sensible?',
-      options: ['Sample errors at 1%', 'Index all errors, sample noisy info logs, archive 100% to cheap storage', 'Drop all info logs everywhere', 'Index everything forever'],
+      options: ['Sample errors and info logs at 1%, archive nothing', 'Index all errors, sample noisy info logs, archive 100% cheaply', 'Drop all info logs everywhere and keep only errors', 'Index everything for a year so nothing is ever missed'],
       answer: 1,
       why: 'Keep what you need for debugging fully indexed, reduce the noise, and keep a complete cheap archive for investigations.',
     },

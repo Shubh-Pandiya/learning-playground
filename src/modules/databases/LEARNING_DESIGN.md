@@ -10,7 +10,7 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 
 | rule | status | evidence | next step |
 |---|---|---|---|
-| L1 | met | `pages/Lesson.tsx`: prediction gates study; recall before reference; scenarios need 15 words before reveal; 5 distinct rapid-fire per lesson. |  |
+| L1 | met | `pages/Lesson.tsx`: prediction gates study; every reveal (recall, explain, scenarios, lab expected observation) stays locked until a 15+ word attempt (`REVEAL_MIN_WORDS`, `RevealButton`); review locks Study until recall is recorded; mix picks are scored once and saved (`progress.picks`); 5 distinct rapid-fire per lesson. |  |
 | L2 | met | `schedule.ts` `LADDER = [1, 3, 7, 21]`; lapse returns tomorrow; due reviews reported to home. |  |
 | L3 | met | Mix step per lesson and `/databases/mixed`. |  |
 | L4 | partial | Capstones have worked, faded and solo modes; lessons do not. | Add a worked example then a faded exercise per lesson. |

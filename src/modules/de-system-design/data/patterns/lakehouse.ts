@@ -1,5 +1,5 @@
 import type { Pattern } from '../../types';
-import { E, N, W, X, req } from './dsl';
+import { E, N, W, X, req } from './dsl.ts';
 
 /* ------------------------------------------------------------------ */
 /* 4. CDC into the lakehouse                                           */
@@ -92,15 +92,15 @@ export const cdcLakehouse: Pattern = {
       tag: 'problem',
       body: [
         'The obvious first try: every hour, `SELECT * FROM orders WHERE updated_at > :last_run`, and append the rows to the lake. This is **query-based CDC**.',
-        'It sees only the *current* state of rows that still exist. A row deleted since the last run simply isn’t returned. Two updates within the hour collapse into one. Rows whose `updated_at` wasn’t bumped (a trigger missing, a bulk `UPDATE` that forgot it) are never seen. And every poll is a range scan on the primary.',
+        'Each poll is a range scan on the primary database. Picture what the query can and can’t return.',
       ],
       add: ['db', 'poll', 'lake', 'trino', 'bi'],
       chaos: 'replay',
       predict: {
         question: 'A customer exercises their right to erasure, and support hard-deletes their orders. What does the lake show after the next poll?',
-        options: ['The orders disappear', 'The orders are still there: a deleted row matches no query', 'The orders are marked deleted', 'The poll fails'],
+        options: ['The orders disappear, since the poll mirrors the table as it is now', 'The orders are still there: a deleted row matches no query', 'The orders are marked deleted, because the row’s `updated_at` changed', 'The poll fails on a missing key and retries until support restores them'],
         answer: 1,
-        explain: 'Query-based CDC can’t see deletes unless the app soft-deletes. Hard deletes leave orphans in the lake forever, which is a compliance problem, not just an analytics one.',
+        explain: 'A poll sees only the *current* state of rows that still exist, so a row deleted since the last run simply isn’t returned. Two updates within the hour also collapse into one, and rows whose `updated_at` wasn’t bumped (a missing trigger, a bulk `UPDATE` that forgot it) are never seen. Query-based CDC can’t see deletes unless the app soft-deletes. Hard deletes leave orphans in the lake forever, which is a compliance problem, not just an analytics one.',
       },
     },
     {
@@ -108,16 +108,16 @@ export const cdcLakehouse: Pattern = {
       tag: 'failure',
       body: [
         'Next idea: the checkout service writes to Postgres, then publishes an `OrderUpdated` event to Kafka, and a stream job writes it to the lake.',
-        'Two writes to two systems are not atomic. If the process dies between the commit and the publish, the event is lost; if the publish succeeds but the transaction rolls back, Kafka has an order that never existed. Under concurrency the two systems can also see the updates in different orders.',
+        'That is two separate writes to two systems, one after the other.',
       ],
       add: ['dw', 'kafka', 'flink'],
       remove: ['poll'],
       chaos: 'crash',
       predict: {
         question: 'The checkout pod is OOM-killed right after `COMMIT`, before `producer.send()`. What happens?',
-        options: ['Kafka retries the send', 'The order exists in Postgres but never reaches the lake', 'Postgres rolls back', 'Flink notices the gap'],
+        options: ['Kafka retries the send once the pod restarts, so the event is only late', 'The order exists in Postgres but never reaches the lake', 'Postgres rolls back the order, since the session died before the send', 'Flink notices the missing offset and asks the app to resend the order'],
         answer: 1,
-        explain: 'Nothing links the two writes, so nothing can detect or repair the gap. The fix is a single source of truth: the database’s own log, or a transactional outbox table written in the same transaction and then captured by CDC.',
+        explain: 'Two writes to two systems are not **atomic** (all-or-nothing). If the process dies between the commit and the publish, the event is lost. If the publish succeeds but the transaction rolls back, Kafka has an order that never existed. Under concurrency the two systems can also see updates in different orders. Nothing links the two writes, so nothing can detect or repair the gap. The fix is a single source of truth: the database’s own log, or a transactional outbox table written in the same transaction and then captured by CDC.',
       },
       keyIdea: 'Never write to two systems and hope. Write once, to the database, and derive the stream from its commit log.',
     },
@@ -138,14 +138,14 @@ export const cdcLakehouse: Pattern = {
       title: 'Snapshot, then stream',
       tag: 'technique',
       body: [
-        'The WAL only holds recent changes, so the lake needs the existing rows first. Debezium starts with a **snapshot** of each table, then switches to streaming from the log position recorded when the snapshot began. No change is missed or applied twice.',
+        'The WAL only holds recent changes, so the lake needs the existing rows first. Debezium starts with a **snapshot** (a full copy) of each table, then switches to streaming changes from the log.',
         'Classic snapshots read whole tables in one long transaction. **Incremental snapshots** (the DBLog approach, also in Debezium) read the table in primary-key chunks interleaved with the live stream, using watermarks to drop chunk rows that a newer change has superseded. Snapshots can be paused, resumed, and re-run for one table later.',
       ],
       predict: {
         question: 'Why does a snapshot followed by streaming need a recorded log position?',
-        options: ['To compress the snapshot', 'So streaming starts exactly where the snapshot’s view of the table ends: nothing missed, nothing doubled', 'To speed up the snapshot', 'Kafka requires it'],
+        options: ['So the snapshot can be compressed against the log and stored more cheaply', 'So streaming starts exactly where the snapshot ends: nothing missed, nothing doubled', 'So the snapshot can be split by log range and read in parallel, which speeds it up a lot', 'Because Kafka needs a start offset before the connector can create the topic'],
         answer: 1,
-        explain: 'Changes made while the snapshot runs are in the log after that position. Streaming from it replays them on top of the snapshot, and MERGE by key makes any overlap harmless.',
+        explain: 'Debezium records the log position when the snapshot begins and streams from exactly there. Changes made while the snapshot runs are in the log after that position. Streaming from it replays them on top of the snapshot, and MERGE by key makes any overlap harmless.',
       },
     },
     {
@@ -174,15 +174,14 @@ export const cdcLakehouse: Pattern = {
       title: 'Streaming upserts make small files',
       tag: 'failure',
       body: [
-        'Committing every minute to 50 partitions writes thousands of small data files a day. Merge-on-read upserts also write **delete files** that every query must join against data files at read time.',
-        'Iceberg and Hudi offer two write modes. **Copy-on-write** rewrites every data file touched by an update: slow writes, fast reads. **Merge-on-read** writes small delta and delete files: fast writes, slower reads until they are compacted. Streaming CDC almost always uses merge-on-read.',
+        'Iceberg and Hudi offer two write modes. **Copy-on-write** rewrites every data file touched by an update. **Merge-on-read** writes small delta files plus **delete files** (lists of rows that no longer count). Streaming CDC almost always uses merge-on-read, and this job commits every minute to 50 partitions.',
       ],
       chaos: 'smallfiles',
       predict: {
         question: 'After a week of minute-level MERGE commits and no maintenance, what happens to analyst queries?',
-        options: ['Nothing, Trino is distributed', 'They slow down several times over: opening many small files and applying delete files dominate', 'They return wrong results', 'They fail'],
+        options: ['Nothing changes: Trino spreads the extra files across workers, so cost stays flat', 'They slow down several times over: opening small files and applying delete files dominate', 'They return wrong results, because readers ignore delete files that are not yet merged', 'They fail once the table passes the engine’s limit on files per partition'],
         answer: 1,
-        explain: 'The data is correct, just badly laid out. Query planning and per-file overhead grow with the file count, and every delete file is applied on read.',
+        explain: 'Committing every minute to 50 partitions writes thousands of small data files a day, and every query must join the delete files against the data files at read time. Copy-on-write means slow writes and fast reads; merge-on-read means fast writes and slower reads until the files are compacted. The data is correct, just badly laid out. Query planning and per-file overhead grow with the file count, and every delete file is applied on read.',
       },
     },
     {
@@ -208,21 +207,21 @@ export const cdcLakehouse: Pattern = {
     {
       id: 'cdc-q1',
       q: 'Why does `WHERE updated_at > :last_run` polling miss data?',
-      options: ['It is too slow', 'It can’t see hard deletes, collapses intermediate updates, and depends on every writer bumping `updated_at`', 'Postgres forbids it', 'It reads the WAL'],
+      options: ['It is too slow on big tables, so changes expire before the next poll reads them', 'It misses hard deletes, collapses intermediate updates, and needs every writer to bump `updated_at`', 'Postgres blocks long-running SELECTs on hot tables, so busy rows are skipped', 'It reads the WAL, which keeps only a short window of recent changes'],
       answer: 1,
       why: 'Query-based CDC sees current state only. Log-based CDC sees every committed change, including deletes.',
     },
     {
       id: 'cdc-q2',
       q: 'The Debezium connector has been down for two days. What should you worry about on the Postgres primary?',
-      options: ['Nothing, the connector is external', 'The replication slot retains WAL until the connector catches up, which can fill the disk', 'Lost transactions', 'Table locks'],
+      options: ['Nothing: the connector is external, so the primary just skips its changes', 'The replication slot holds WAL until the connector catches up, which can fill the disk', 'Lost transactions, because the slot drops changes older than one day', 'Table locks, since the slot pins the tables it is subscribed to'],
       answer: 1,
       why: 'Slots guarantee no change is missed by holding WAL. Monitor slot lag, and set `max_slot_wal_keep_size` as a safety cap.',
     },
     {
       id: 'cdc-q3',
       q: 'How is per-row ordering preserved from the database to the table?',
-      options: ['Kafka orders all messages globally', 'Topics are keyed by primary key, so each row’s changes stay in one partition in commit order, and the sink applies them by key and LSN', 'Flink sorts by wall-clock time', 'It isn’t; MERGE fixes ordering'],
+      options: ['Kafka orders all messages in a topic globally, so every change arrives in strict commit order', 'Topics are keyed by primary key, so a row’s changes stay in one partition in commit order', 'Flink sorts each window by wall-clock time before it writes to the table', 'It isn’t; MERGE by key always keeps the newest row, so order does not matter'],
       answer: 1,
       why: 'Order only matters per key, and a single partition per key preserves it. Global order would cap throughput at one partition.',
     },
@@ -236,7 +235,7 @@ export const cdcLakehouse: Pattern = {
     {
       id: 'cdc-q5',
       q: 'The app must publish an event whenever an order changes, and it must never disagree with the database. What is the safest design?',
-      options: ['Publish to Kafka, then commit', 'Commit, then publish to Kafka', 'Write the event to an outbox table in the same transaction and capture the outbox with CDC', 'Publish from a database trigger over HTTP'],
+      options: ['Publish to Kafka first, then commit, and roll back the order if the send fails', 'Commit first, then publish to Kafka with retries until the broker acknowledges', 'Write the event to an outbox table in the same transaction and capture it with CDC', 'Publish from a database trigger over HTTP, inside the same transaction as the order'],
       answer: 2,
       why: 'The transactional outbox makes the event part of the same commit, and CDC delivers it at least once in order. Dual writes in either order can disagree.',
     },
@@ -382,15 +381,15 @@ export const tableFormats: Pattern = {
       tag: 'problem',
       body: [
         'The first version: a small consumer reads from Kafka and writes one Parquet file per poll into folders. Trino reads the folders as a Hive table.',
-        'That is hundreds of files a minute, each a few KB. Before scanning anything, the query engine must **list** the folders (S3 listing is slow and paginated) and open every file’s footer.',
+        'That is hundreds of files a minute, each a few KB.',
       ],
       add: ['events', 'kafka', 'tw', 'files', 'trino', 'bi'],
       chaos: 'smallfiles',
       predict: {
         question: 'A day of this produces ~400,000 files for one table. Where does a 1-day query spend its time?',
-        options: ['Scanning data', 'Listing objects and opening file footers, long before scanning', 'Waiting for Kafka', 'Sorting'],
+        options: ['Scanning data, since every file is read in full', 'Listing objects and opening file footers, before any scan', 'Waiting for Kafka and Flink to finish flushing the latest files', 'Sorting the many small files back into time order'],
         answer: 1,
-        explain: 'Per-file overhead (listing, GET requests, footer parsing) dominates when files are tiny. Columnar formats only help when each file is large enough, typically 128 MB–1 GB.',
+        explain: 'Before scanning anything, the query engine must **list** the folders (S3 listing is slow and paginated) and open every file’s footer. Per-file overhead (listing, GET requests, footer parsing) dominates when files are tiny. Columnar formats only help when each file is large enough, typically 128 MB–1 GB.',
       },
     },
     {
@@ -398,16 +397,16 @@ export const tableFormats: Pattern = {
       tag: 'failure',
       body: [
         'Replace the per-poll writer with Flink, which buffers and writes a few large files per minute. Fast scans, but it is still “a folder of files”.',
-        'A folder has no commit. Files appear one at a time as they are uploaded, so a reader can see 7 of 10 files from a write. A writer that crashes leaves partial files behind, and its retry writes the same rows again in new files. Two jobs writing the same folder can overwrite each other.',
+        'A folder has no commit step. Each file becomes visible as soon as its upload finishes.',
       ],
       add: ['flink'],
       remove: ['tw'],
       chaos: 'crash',
       predict: {
         question: 'Flink crashes after uploading 7 of the 10 files of a checkpoint, then restarts from the checkpoint. What does Trino see?',
-        options: ['Only complete data', 'The 7 orphan files plus the 10 rewritten ones: partial data then duplicates', 'Nothing until it finishes', 'An error'],
+        options: ['Only complete data, because Flink checkpoints are exactly-once', 'The 7 orphan files plus the 10 rewritten ones: partial data, then duplicates', 'Nothing new until the restarted checkpoint finishes all 10 files', 'A read error, because the folder holds data files with no matching manifest entry'],
         answer: 1,
-        explain: 'Nothing marks those 7 files as uncommitted, so every reader that lists the folder includes them. Plain folders can’t give you atomicity or isolation.',
+        explain: 'A reader can see 7 of 10 files from a write. A writer that crashes leaves partial files behind, and its retry writes the same rows again in new files. Two jobs writing the same folder can also overwrite each other. Nothing marks those 7 files as uncommitted, so every reader that lists the folder includes them. Plain folders can’t give you atomicity or isolation.',
       },
     },
     {
@@ -427,14 +426,14 @@ export const tableFormats: Pattern = {
       title: 'Snapshots and time travel',
       tag: 'technique',
       body: [
-        'Every commit creates a new snapshot, and old ones stay readable until they expire. `SELECT … FROM clicks FOR TIMESTAMP AS OF \'2026-11-23 09:00\'` reproduces a report exactly; `CALL system.rollback_to_snapshot(…)` undoes a bad deploy in seconds, because only the pointer moves.',
+        'Every commit creates a new snapshot, and old ones stay readable until they expire. `SELECT … FROM clicks FOR TIMESTAMP AS OF \'2026-11-23 09:00\'` reproduces a report exactly.',
         'Snapshots cost storage: files replaced by later commits are kept for as long as a snapshot references them. `expire_snapshots` (e.g. keep 7 days) deletes the unreachable files. Time travel only reaches back as far as you retain.',
       ],
       predict: {
         question: 'A buggy job overwrote yesterday’s partition with garbage at 10:00. What is the fastest fix?',
-        options: ['Recompute from Kafka', 'Roll the table back to the snapshot before 10:00, or rewrite the partition from it', 'Restore S3 from backup', 'Delete the folder'],
+        options: ['Recompute the partition from Kafka, which still holds yesterday’s events', 'Roll the table back to the snapshot before 10:00, or rewrite the partition from it', 'Restore the S3 prefix from the bucket’s versioned backup to 09:59', 'Delete the partition folder, then re-run yesterday’s job from scratch'],
         answer: 1,
-        explain: 'The old files are still referenced by the earlier snapshot. Rollback is a metadata change, no data copy. Then fix the job and re-run.',
+        explain: '`CALL system.rollback_to_snapshot(…)` undoes a bad deploy in seconds, because only the table’s pointer moves. The old files are still referenced by the earlier snapshot. Rollback is a metadata change, no data copy. Then fix the job and re-run.',
       },
     },
     {
@@ -492,14 +491,14 @@ export const tableFormats: Pattern = {
     {
       id: 'tf-q1',
       q: 'What makes an Iceberg commit atomic?',
-      options: ['S3 transactions', 'Writing data files first, then atomically swapping the catalog’s pointer to the new metadata file', 'A lock on the folder', 'Writing all files in one PUT'],
+      options: ['S3 now supports multi-object transactions, which Iceberg uses per commit', 'Writing data files first, then swapping the catalog’s pointer to the new metadata', 'A lock on the table folder, held by the writer until all files land', 'Writing all data and metadata files in one multipart PUT request'],
       answer: 1,
       why: 'Object stores have no multi-object transactions. Table formats get atomicity from a single compare-and-swap on the metadata pointer (catalog, or a conditional put of the next log entry in Delta).',
     },
     {
       id: 'tf-q2',
       q: 'Why can Iceberg rename a column without rewriting data?',
-      options: ['Parquet supports renames', 'Columns are tracked by field id in metadata, so names are just labels', 'It rewrites lazily', 'It can’t'],
+      options: ['Parquet stores a rename map in each file footer', 'Columns are tracked by field id, so names are just labels', 'It rewrites the affected files lazily, during the next compaction', 'It can’t; a rename is a drop plus an add with a backfill'],
       answer: 1,
       why: 'Name-based resolution (Hive) breaks or mis-reads on rename. Id-based resolution keeps old files readable under any new name.',
     },
@@ -513,14 +512,14 @@ export const tableFormats: Pattern = {
     {
       id: 'tf-q4',
       q: 'Time travel to 30 days ago fails with “snapshot not found”. Why?',
-      options: ['Iceberg doesn’t support it', 'Snapshot expiry removed it: retention was shorter than 30 days', 'The catalog is down', 'Compaction corrupted it'],
+      options: ['Iceberg keeps time travel for 7 days only; that limit is by design', 'Snapshot expiry removed it: retention was shorter than 30 days', 'The catalog is down, so older metadata cannot be listed', 'Compaction rewrote the files and corrupted the old snapshot'],
       answer: 1,
       why: 'Time travel reaches back only as far as snapshot retention. Longer retention costs more storage for files that later commits replaced.',
     },
     {
       id: 'tf-q5',
       q: 'What does hidden partitioning give you?',
-      options: ['Encrypted partitions', 'Partitions derived from a column by a transform (e.g. `days(ts)`), so queries filter on the column and the layout can evolve', 'Partitions invisible to writers', 'No partitions at all'],
+      options: ['Partitions are encrypted and hidden from users who lack the right grants', 'Partitions derived from a column by a transform like `days(ts)`, so queries filter on the column', 'Writers never see the partition layout, so they cannot write to the wrong one', 'The engine picks partitions at read time, so no layout is stored at all'],
       answer: 1,
       why: 'Users never filter on a separate `dt` column, so they can’t forget to, and the transform can change for new data without breaking queries.',
     },
@@ -674,15 +673,15 @@ export const medallion: Pattern = {
       tag: 'problem',
       body: [
         'Today: a streaming job reads Kafka, parses, deduplicates, joins and aggregates, and writes dashboard tables directly. It is fast to build and there is only one table to look at.',
-        'But the only copy of the raw input is Kafka, kept for 7 days. Once a logic bug is older than that, the wrong numbers are permanent. And a schema change in the events breaks the job and the dashboards at the same moment.',
+        'But the only copy of the raw input is Kafka, kept for 7 days. And a schema change in the events breaks the job and the dashboards at the same moment.',
       ],
       add: ['events', 'kafka', 'sss', 'gold', 'trino', 'bi'],
       chaos: 'schema',
       predict: {
         question: 'You find the churn logic has been wrong for 30 days. Kafka keeps 7. What can you fix?',
-        options: ['All 30 days, from Kafka', 'Only the last 7 days; the rest is lost unless raw data was kept somewhere else', 'Nothing', 'All 30 days, from the dashboard tables'],
+        options: ['All 30 days, from Kafka, by rewinding the consumer group offsets', 'Only the last 7 days; the rest is lost unless raw data was kept elsewhere', 'Nothing, because Kafka compacts the topic once events are consumed', 'All 30 days, by re-running the corrected logic on the dashboard tables'],
         answer: 1,
-        explain: 'Derived tables can’t be “un-aggregated”. Without a durable raw copy, history older than the log’s retention can’t be recomputed. Gold isn’t a replay source.',
+        explain: 'Once a logic bug is older than Kafka’s retention, the wrong numbers are permanent. Derived tables can’t be “un-aggregated”. Without a durable raw copy, history older than the log’s retention can’t be recomputed. Gold isn’t a replay source.',
       },
     },
     {
@@ -700,16 +699,16 @@ export const medallion: Pattern = {
       title: 'Silver: clean and conform once',
       tag: 'technique',
       body: [
-        'Split cleaning from modelling. **Silver** holds source-aligned entities that are typed, deduplicated (by event id or primary key, applying CDC as MERGE), with ids, currencies and time zones conformed. It is the “single version of the facts”, not of any report.',
-        'Everyone downstream builds on silver, so dedup and conforming happen once instead of in every dashboard query. The Spark job is idempotent per partition, so reprocessing a day replaces it.',
+        'Split cleaning from modelling. **Silver** holds source-aligned entities: typed, with ids, currencies and time zones conformed (made consistent across sources). It is the “single version of the facts”, not of any report.',
+        'Gold models and dashboards read silver. The Spark job is idempotent per partition, so reprocessing a day replaces it.',
       ],
       add: ['silver', 'dbt'],
       chaos: 'replay',
       predict: {
         question: 'Where should duplicate events be removed?',
-        options: ['In bronze, before landing', 'In silver, once, by a stable key', 'In every gold model', 'In the BI tool'],
+        options: ['In bronze, before landing, so no layer sees them', 'In silver, once, by a stable key', 'In every gold model, so each can pick its rule', 'In the BI tool, where the metric is defined'],
         answer: 1,
-        explain: 'Bronze must keep exactly what arrived (including duplicates) so it stays a faithful replay source. Dedup once in silver, and everything downstream inherits it.',
+        explain: 'Silver dedups by event id or primary key, applying CDC as MERGE. Everyone downstream builds on silver, so this happens once instead of in every dashboard query. Bronze must keep exactly what arrived (including duplicates) so it stays a faithful replay source. Dedup once in silver, and everything downstream inherits it.',
       },
     },
     {
@@ -745,15 +744,14 @@ export const medallion: Pattern = {
       title: 'Backfill from bronze',
       tag: 'case',
       body: [
-        'The churn definition changes: paused accounts no longer count as churned. Fix the silver logic, re-run silver for the affected partitions from bronze, then rebuild the gold models. Sources are not touched, and every layer overwrites its partitions idempotently.',
-        'Late events are the same story: they land in a later bronze partition, and the next silver run picks them up through a lookback window or a MERGE by key.',
+        'The churn definition changes: paused accounts no longer count as churned. You fix the silver logic. Now a year of history must be rebuilt with the new rule.',
       ],
       chaos: 'late',
       predict: {
         question: 'A year-long backfill is needed after a silver logic fix. What do you read?',
-        options: ['The source APIs and databases again', 'Bronze, which still holds every raw input', 'Gold', 'Kafka'],
+        options: ['The source APIs and databases again', 'Bronze, which still holds every raw input', 'Gold, since it holds a year of aggregates', 'Kafka, by replaying the topic from the start'],
         answer: 1,
-        explain: 'That is what bronze is for. Re-reading sources is slow, may hit API limits, and sources often no longer have the history.',
+        explain: 'Re-run silver for the affected partitions from bronze, then rebuild the gold models. Sources are not touched, and every layer overwrites its partitions idempotently. Late events work the same way: they land in a later bronze partition, and the next silver run picks them up through a lookback window or a MERGE by key. That is what bronze is for. Re-reading sources is slow, may hit API limits, and sources often no longer have the history.',
       },
     },
     {
@@ -777,28 +775,28 @@ export const medallion: Pattern = {
     {
       id: 'med-q1',
       q: 'Why should bronze keep duplicates and malformed records?',
-      options: ['It is cheaper to skip cleaning', 'Bronze must be a faithful copy of what arrived, so any later logic can be replayed from it', 'Gold needs duplicates', 'It shouldn’t'],
+      options: ['Cleaning is expensive, so bronze skips it to keep ingestion cheap and fast', 'Bronze must be a faithful copy of what arrived, so any later logic can be replayed', 'Gold needs the duplicates to compute event counts that match the source', 'It shouldn’t; bronze is where data is validated before anyone sees it'],
       answer: 1,
       why: 'Anything dropped in bronze is gone forever. Cleaning rules change; raw data shouldn’t.',
     },
     {
       id: 'med-q2',
       q: 'Which layer is source-aligned and which is consumer-aligned?',
-      options: ['Gold is source-aligned, silver consumer-aligned', 'Silver is source-aligned (clean entities), gold consumer-aligned (models and metrics)', 'Both are consumer-aligned', 'Bronze is consumer-aligned'],
+      options: ['Gold is source-aligned (one table per source system); silver is consumer-aligned', 'Silver is source-aligned (clean entities); gold is consumer-aligned (metrics)', 'Both are consumer-aligned; only bronze mirrors the sources', 'Bronze is consumer-aligned, since analysts query raw data directly'],
       answer: 1,
       why: 'Silver mirrors source entities cleaned and conformed; gold reshapes them for specific uses.',
     },
     {
       id: 'med-q3',
       q: 'A silver audit fails because a source started sending `amount` as a string. What should happen?',
-      options: ['Publish anyway, and fix later', 'The batch isn’t published, gold keeps the last good data, and owners are alerted', 'Drop the column', 'Cast to null silently'],
+      options: ['Publish anyway with a warning, then fix the cast in the next run', 'The batch isn’t published, gold keeps the last good data, and owners are alerted', 'Drop the `amount` column from silver until the source fixes it', 'Cast bad values to null silently so the pipeline stays green'],
       answer: 1,
       why: 'Write-audit-publish turns bad input into a delay at a known boundary instead of wrong numbers downstream.',
     },
     {
       id: 'med-q4',
       q: 'When is a full three-layer medallion overkill?',
-      options: ['Never', 'With a single simple source and one consumer, where raw plus one modelled layer gives the same guarantees', 'When using Delta', 'When data is streaming'],
+      options: ['Never: three layers are the standard for any lakehouse', 'With one simple source and one consumer, where raw plus one modelled layer is enough', 'When using Delta, since its log already gives you bronze and silver', 'When data is streaming, because layers add too much latency'],
       answer: 1,
       why: 'Layers are a means: replayability, single cleaning, gated consumption. Add layers when they buy those, not by default.',
     },

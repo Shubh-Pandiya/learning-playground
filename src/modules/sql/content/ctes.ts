@@ -271,13 +271,13 @@ ORDER BY status`,
         bugLines: [7],
         options: [
           {
-            text: 'The main SELECT reads `orders` with the statement’s snapshot, taken before the UPDATE — it never sees the CTE’s changes. Use the RETURNING rows.',
+            text: 'The main SELECT reads `orders` with the snapshot taken before the UPDATE, so it never sees the change. Use RETURNING.',
             correct: true,
             why: 'All sub-statements of one statement share a snapshot. The UPDATE did run (data-modifying CTEs always execute), but the report reads pre-update rows.',
           },
-          { text: 'The UPDATE never runs because `cancelled` is not referenced in the main query.', why: 'Data-modifying CTEs always run to completion exactly once, referenced or not.' },
-          { text: 'It needs `AS MATERIALIZED` to execute the UPDATE first.', why: 'Data-modifying CTEs are already materialized; ordering is not the issue — visibility is.' },
-          { text: 'GROUP BY status should be GROUP BY 1.', why: 'Same grouping; cosmetic.' },
+          { text: 'The UPDATE never runs, because `cancelled` is not referenced anywhere in the main query.', why: 'Data-modifying CTEs always run to completion exactly once, referenced or not.' },
+          { text: 'It needs `AS MATERIALIZED`, so the UPDATE is forced to execute before the main SELECT reads.', why: 'Data-modifying CTEs are already materialized; ordering is not the issue — visibility is.' },
+          { text: 'The UPDATE and the SELECT deadlock on the same rows, so the breakdown is empty.', why: 'Both parts run in one statement and one transaction; there is no lock wait between them. The report just reads the pre-update snapshot.' },
         ],
         fixedSql: `WITH cancelled AS (
   UPDATE orders SET status = 'cancelled'
@@ -309,13 +309,13 @@ WHERE user_id = 4242`,
         bugLines: [1],
         options: [
           {
-            text: 'MATERIALIZED is a fence: all 200k orders are aggregated for 20k users before `user_id = 4242` is applied to the CTE Scan. Without it, Postgres inlines the CTE and pushes the filter down to the index.',
+            text: 'MATERIALIZED is a fence: all orders are aggregated before `user_id = 4242` applies, so the index can’t be used.',
             correct: true,
             why: 'Materialized: Seq Scan + HashAggregate over the whole table. Inlined: Bitmap Index Scan on bo_user for ~15 rows, then a tiny aggregate.',
           },
-          { text: 'The index on user_id is not used because of GROUP BY.', why: 'It is used as soon as the predicate can reach the scan — the fence is what stops it.' },
-          { text: 'COUNT(*) forces a full scan; use COUNT(user_id).', why: 'Both count the same rows; the cost is in what gets scanned, not how it is counted.' },
-          { text: 'The CTE should be replaced with a temp table.', why: 'That still aggregates the whole table; the fix is to let the filter reach the scan.' },
+          { text: 'The index on user_id is not used because GROUP BY forces Postgres to read every row first.', why: 'It is used as soon as the predicate can reach the scan — the fence is what stops it.' },
+          { text: 'COUNT(*) forces a full table scan; COUNT(user_id) could be answered from the index alone.', why: 'Both count the same rows; the cost is in what gets scanned, not how it is counted.' },
+          { text: 'The CTE should be a temp table, so its aggregated rows get statistics and an index.', why: 'That still aggregates the whole table; the fix is to let the filter reach the scan.' },
         ],
         fixedSql: `WITH user_totals AS (
   SELECT user_id, COUNT(*) AS orders, SUM(amount) AS revenue
@@ -625,13 +625,13 @@ ORDER BY depth, name`,
         bugLines: [9],
         options: [
           {
-            text: 'The cap silently truncates the real org: depth-3 people (Sara, Tom, Xia) disappear. Guard cycles with the path array instead.',
+            text: 'The cap silently cuts the real org: depth-3 people (Sara, Tom, Xia) vanish. Guard cycles with the path array.',
             correct: true,
             why: 'The org is 4 levels deep. The path is already carried, so `e.id <> ALL (o.path)` stops cycles without cutting legitimate depth.',
           },
-          { text: 'It should use UNION to stop infinite loops.', why: 'UNION only drops identical rows; depth and path differ on every lap, so it would not stop a cycle.' },
-          { text: 'The anchor should start from all employees.', why: 'Then every subtree is repeated under every root — a different query (a closure table).' },
-          { text: '`o.depth < 2` should be in the outer WHERE.', why: 'In the outer query it no longer protects against runaway recursion; it is still a truncation.' },
+          { text: 'It should use UNION instead of UNION ALL, which already stops infinite loops on its own.', why: 'UNION only drops identical rows; depth and path differ on every lap, so it would not stop a cycle.' },
+          { text: 'The anchor should start from all employees, so people at every depth are reached.', why: 'Then every subtree is repeated under every root — a different query (a closure table).' },
+          { text: '`o.depth < 2` belongs in the outer WHERE, where it limits rows without changing the walk.', why: 'In the outer query it no longer protects against runaway recursion; it is still a truncation.' },
         ],
         fixedSql: `WITH RECURSIVE org AS (
   SELECT id, name, 0 AS depth, ARRAY[id] AS path
@@ -670,13 +670,13 @@ ORDER BY hired_at`,
         bugLines: [9],
         options: [
           {
-            text: 'The date filter inside the recursive member prunes whole subtrees: Priya (hired 2018) is rejected, so her reports Sara and Tom are never reached.',
+            text: 'The date filter in the recursive member prunes subtrees: Priya (hired 2018) is rejected, so Sara and Tom are never reached.',
             correct: true,
             why: 'A row rejected in the recursive step is never expanded. Walk the full tree, then filter in the outer query.',
           },
-          { text: 'The join should be `e.id = t.manager_id`.', why: 'That would walk up to Maya — the direction is correct here.' },
-          { text: '`depth > 0` removes the new hires.', why: 'It only removes Noah himself (depth 0).' },
-          { text: 'The date literal is compared as text.', why: '`date \'2020-01-01\'` is a typed date; the comparison is correct.' },
+          { text: 'The join should be `e.id = t.manager_id`, since the recursion has to follow the manager link.', why: 'That would walk up to Maya — the direction is correct here.' },
+          { text: '`depth > 0` removes the new hires, because they sit at the first level below Noah.', why: 'It only removes Noah himself (depth 0).' },
+          { text: 'The date literal is compared as text, so ‘2020-01-01’ sorts wrongly against hire dates.', why: '`date \'2020-01-01\'` is a typed date; the comparison is correct.' },
         ],
         fixedSql: `WITH RECURSIVE team AS (
   SELECT id, name, hired_at, 0 AS depth
@@ -990,13 +990,13 @@ ORDER BY d.day`,
         bugLines: [6],
         options: [
           {
-            text: 'The status filter in WHERE is NULL for days without orders, removing them; move it into the ON clause.',
+            text: 'The status filter in WHERE is NULL on days with no orders, removing them; move it into ON.',
             correct: true,
             why: 'Empty days carry a NULL-extended order row; `NULL = \'paid\'` is not TRUE, so WHERE drops exactly the zero days.',
           },
-          { text: 'generate_series returns timestamps, so the join never matches.', why: 'The cast makes them match — 4 days do match. The missing days are removed afterwards.' },
-          { text: 'COUNT(o.id) should be COUNT(*).', why: 'COUNT(*) would report 1 on empty days once they are back; COUNT(o.id) is correct.' },
-          { text: 'GROUP BY d.day should be GROUP BY 1.', why: 'Equivalent grouping; not the cause.' },
+          { text: 'generate_series returns timestamps, so the join to the date column never matches on any day.', why: 'The cast makes them match — 4 days do match. The missing days are removed afterwards.' },
+          { text: 'COUNT(o.id) should be COUNT(*), so days with no orders still count as a row.', why: 'COUNT(*) would report 1 on empty days once they are back; COUNT(o.id) is correct.' },
+          { text: 'GROUP BY d.day should be GROUP BY 1, or empty days collapse into one group.', why: 'Equivalent grouping; not the cause.' },
         ],
         fixedSql: `SELECT d.day::date AS day,
        COUNT(o.id) AS orders,
@@ -1022,13 +1022,13 @@ ORDER BY d.day`,
         bugLines: [3],
         options: [
           {
-            text: 'Casting created_at to date hides the indexed column, so Postgres seq-scans and sorts all 200k orders. Join on a half-open timestamp range instead.',
+            text: 'Casting created_at to date hides the indexed column, so Postgres scans all orders. Join on a timestamp range.',
             correct: true,
             why: 'With `created_at >= d.day AND created_at < d.day + 1 day` the plan becomes a Nested Loop with one Index Scan using bo_created per day.',
           },
-          { text: 'generate_series is slow; use a recursive CTE.', why: 'The Function Scan produces 7 rows instantly; the fact-table access is the cost.' },
-          { text: 'LEFT JOIN prevents index use; use an inner join.', why: 'Outer joins can use index nested loops; the cast is what blocks it — and an inner join would drop empty days.' },
-          { text: 'COUNT(o.id) should be COUNT(*).', why: 'Changes semantics for empty days and not the plan.' },
+          { text: 'generate_series is slow for date ranges; a recursive CTE would generate the days faster.', why: 'The Function Scan produces 7 rows instantly; the fact-table access is the cost.' },
+          { text: 'The LEFT JOIN prevents index use; an inner join would let Postgres use bo_created.', why: 'Outer joins can use index nested loops; the cast is what blocks it — and an inner join would drop empty days.' },
+          { text: 'COUNT(o.id) should be COUNT(*), which Postgres can answer without reading rows.', why: 'Changes semantics for empty days and not the plan.' },
         ],
         fixedSql: `SELECT d.day::date AS day, COUNT(o.id) AS orders
 FROM generate_series(date '2024-12-01', date '2024-12-07', interval '1 day') AS d(day)

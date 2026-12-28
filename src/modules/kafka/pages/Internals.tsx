@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Clock, Cpu, Hash, Lock, MessageSquare, Scale, Target, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button } from '@/shared/ui';
+import { Button, useOptionOrder } from '@/shared/ui';
 import { DIVES, diveById } from '../data/internals';
 import { LESSONS } from '../data/lessons';
 import { useKafka } from '../store';
@@ -71,6 +71,7 @@ export function DivePage() {
     if (dive) st.setDive(dive.id, i);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
+  const order = useOptionOrder(`kafka:dive:${dive?.id ?? ''}:${i}`, dive?.frames[i]?.predict?.options.length ?? 0);
   if (!dive) return <Navigate to="/kafka/internals" replace />;
   const f = dive.frames[i];
   const ans = answers[i];
@@ -121,7 +122,8 @@ export function DivePage() {
                     <Rich text={f.predict.q} />
                   </p>
                   <div className="mt-2 grid gap-1.5">
-                    {f.predict.options.map((o, k) => {
+                    {order.map((k, pos) => {
+                      const o = f.predict!.options[k];
                       const isAns = k === f.predict!.answer;
                       return (
                         <button
@@ -136,7 +138,7 @@ export function DivePage() {
                             ans !== undefined && !isAns && ans !== k && 'border-line opacity-50',
                           )}
                         >
-                          <span className="font-mono text-[11px] text-faint">{String.fromCharCode(65 + k)}</span>
+                          <span className="font-mono text-[11px] text-faint">{String.fromCharCode(65 + pos)}</span>
                           <span className="flex-1">
                             <Rich text={o} />
                           </span>

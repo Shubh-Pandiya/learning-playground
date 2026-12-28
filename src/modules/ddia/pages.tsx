@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, CheckCircle, RotateCcw } from 'lucide-react';
 import { Button, CodeBlock, ProgressBar, Tag } from '@/shared/ui';
+import { RevealButton } from '@/shared/ui/RevealButton';
 import { CHAPTERS, COVERAGE, getLesson, LESSONS, lessonPath, LOOP, PARTS, type Step } from './curriculum';
 import { checkMath, nextLesson, revisionPlan } from './schedule';
 import { useDdia } from './store';
@@ -52,20 +53,35 @@ function Scenario({ lesson, index }: { lesson: Lesson; index: 0 | 1 }) {
   const draft = useDdia((state) => state.progress.drafts[key] ?? '');
   const [reveal, setReveal] = useState(false);
   return <div className="space-y-3 rounded-lg border border-line p-3"><Draft id={key} label={s.q} />
-    <Button size="sm" disabled={words(draft) < 10} onClick={() => setReveal(true)}>Compare scenario reasoning</Button>
+    <RevealButton words={words(draft)} onReveal={() => setReveal(true)}>Compare scenario reasoning</RevealButton>
     {reveal && <div className="space-y-2 text-sm leading-relaxed text-muted"><p>{s.a}</p><p><strong className="text-ink">Senior follow-up:</strong> {s.followUp}</p></div>}
   </div>;
 }
-function Mixed({ lesson, onComplete }: { lesson: Lesson; onComplete?: () => void }) {
+function Mixed({ lesson, onComplete, fresh = false }: { lesson: Lesson; onComplete?: () => void; fresh?: boolean }) {
   const index = LESSONS.indexOf(lesson);
   const other = [...LESSONS.slice(index + 1), ...LESSONS.slice(0, index)].find((l) => l.chapter !== lesson.chapter)!;
   const items = [lesson, other], [revealed, setRevealed] = useState<string[]>([]);
+  const drafts = useDdia((s) => s.progress.drafts), save = useDdia((s) => s.draft);
+  // Review (`fresh`): start from an empty box; the last saved answer is offered only after this attempt.
+  const [typed, setTyped] = useState<Record<string, string>>({}), [previous, setPrevious] = useState<Record<string, string>>({}), [showLast, setShowLast] = useState<string[]>([]);
   return <div className="space-y-4"><p className="text-sm text-muted">Switch mechanisms. Answer both prompts before comparing. There is no keyword-based automatic grading.</p>
-    {items.map((l, i) => <div key={l.id} className="space-y-3 rounded-lg border border-line p-3">
-      <Draft id={`${lesson.id}:mix:${l.id}`} label={l.questions[i].q} />
-      <Button size="sm" onClick={() => setRevealed((r) => [...new Set([...r, l.id])])}>Reveal reference</Button>
-      {revealed.includes(l.id) && <p className="text-sm leading-relaxed text-muted">{l.questions[i].a} <Link to={lessonPath(l.id)} className="text-accent underline">Study {l.title}</Link></p>}
-    </div>)}
+    {items.map((l, i) => {
+      const key = `${lesson.id}:mix:${l.id}`, text = fresh ? typed[key] ?? '' : drafts[key] ?? '', done = revealed.includes(l.id);
+      return <div key={l.id} className="space-y-3 rounded-lg border border-line p-3">
+        {fresh ? <label className="block space-y-2 text-sm"><span>{l.questions[i].q}</span>
+          <textarea rows={4} value={text} readOnly={done} onChange={(e) => setTyped((t) => ({ ...t, [key]: e.target.value }))} className="block w-full resize-y rounded-lg border border-line bg-paper p-3 leading-relaxed focus:border-accent" />
+          <span className="block text-xs text-faint">Fresh recall · {words(text)} words. Your earlier answer stays hidden until you compare.</span>
+        </label> : <Draft id={key} label={l.questions[i].q} />}
+        {!done && <RevealButton words={words(text)} onReveal={() => {
+          if (fresh) { setPrevious((p) => ({ ...p, [key]: drafts[key] ?? '' })); save(key, text); }
+          setRevealed((r) => [...new Set([...r, l.id])]);
+        }}>Reveal reference</RevealButton>}
+        {done && <p className="text-sm leading-relaxed text-muted">{l.questions[i].a} <Link to={lessonPath(l.id)} className="text-accent underline">Study {l.title}</Link></p>}
+        {done && fresh && previous[key]?.trim() && (showLast.includes(key)
+          ? <p className="rounded-lg border-l-2 border-line bg-paper p-3 text-sm leading-relaxed text-muted"><strong className="text-ink">My last answer:</strong> {previous[key]}</p>
+          : <Button size="sm" variant="ghost" onClick={() => setShowLast((k) => [...k, key])}>Show my last answer</Button>)}
+      </div>;
+    })}
     {onComplete && <Button disabled={revealed.length < 2} onClick={onComplete}>I compared both mechanisms and repaired my reasoning</Button>}
   </div>;
 }
@@ -74,7 +90,9 @@ function LessonContent({ lesson: l }: { lesson: Lesson }) {
   const p = useDdia((s) => s.progress), complete = useDdia((s) => s.complete), record = useDdia((s) => s.review), saveGaps = useDdia((s) => s.gaps), save = useDdia((s) => s.draft);
   const unit = p.units[l.id], [reviewSession] = useState(() => Date.now());
   const [step, setStep] = useState<Step>(reviewing ? 'recall' : section ? 'study' : LOOP.find((s) => !unit?.steps.includes(s)) ?? 'study');
-  const [revealed, setRevealed] = useState(false), [covered, setCovered] = useState<number[]>([]), [reviewDone, setReviewDone] = useState(false), [mathChecked, setMathChecked] = useState(false);
+  const [revealed, setRevealed] = useState(false), [covered, setCovered] = useState<number[]>([]), [reviewDone, setReviewDone] = useState(false), [mathChecked, setMathChecked] = useState(false), [showObserve, setShowObserve] = useState(false);
+  // In review, the reference stays closed until this recall is recorded: retrieval before rereading.
+  const [recalled, setRecalled] = useState(false), studyLocked = reviewing && !recalled;
   const key = (name: string) => `${l.id}:${name}`;
   const recallKey = key(reviewing ? `review:${reviewSession}` : 'recall');
   const mathInput = p.drafts[key('math')] ?? '', correct = checkMath(mathInput, l.math.answer);
@@ -82,6 +100,7 @@ function LessonContent({ lesson: l }: { lesson: Lesson }) {
   const index = LESSONS.indexOf(l), next = LESSONS[index + 1];
   const advance = (s: Step) => {
     complete(l.id, s);
+    if (s === 'recall') setRecalled(true);
     setRevealed(false);
     const nextStep = LOOP[LOOP.indexOf(s) + 1];
     if (nextStep) setStep(nextStep);
@@ -90,13 +109,14 @@ function LessonContent({ lesson: l }: { lesson: Lesson }) {
     if (section && step === 'study') document.getElementById(section)?.scrollIntoView({ block: 'center' });
   }, [section, step]);
   return <Page title={l.title} sub={`Chapter ${l.chapter}: ${chapter.title}. ${index ? `Suggested prerequisite: ${LESSONS[index - 1].title}.` : 'Start here; no distributed-systems prerequisite.'}`}>
-    <div className="flex flex-wrap gap-2" aria-label="Lesson activities">{LOOP.map((s, i) => <button key={s} onClick={() => { setStep(s); setRevealed(false); }} aria-current={step === s ? 'step' : undefined} className={`rounded-lg border px-3 py-2 text-sm capitalize ${step === s ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted'}`}>{unit?.steps.includes(s) ? '✓ ' : `${i + 1}. `}{s}</button>)}</div>
+    <div className="flex flex-wrap gap-2" aria-label="Lesson activities">{LOOP.map((s, i) => { const locked = s === 'study' && studyLocked; return <button key={s} aria-disabled={locked || undefined} aria-describedby={locked ? 'ddia-study-locked' : undefined} onClick={() => { if (locked) return; setStep(s); setRevealed(false); }} aria-current={step === s ? 'step' : undefined} className={`rounded-lg border px-3 py-2 text-sm capitalize ${step === s ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted'} ${locked ? 'cursor-not-allowed opacity-60' : ''}`}>{locked ? 'Locked: ' : unit?.steps.includes(s) ? '✓ ' : `${i + 1}. `}{s}</button>; })}</div>
+    {studyLocked && <p id="ddia-study-locked" className="text-xs text-muted">Study is locked during review. Recall from memory and record your result first; then the reference reopens.</p>}
     {reviewing && <Panel title="Retrieve before rereading"><p className="text-sm text-muted">Reconstruct the mechanism first. Compare honestly: 80% reference coverage records a pass; a lapse returns tomorrow. This is learner self-assessment, not an independent grade.</p></Panel>}
     {step === 'predict' && <Panel title="Try first: make a prediction">
       <Draft id={key('predict')} label={`Where would ${l.title.toLowerCase()} help, and what might break? Use your own example.`} />
       <Button disabled={words(p.drafts[key('predict')] ?? '') < 10} onClick={() => advance('predict')}>Save prediction and study</Button>
     </Panel>}
-    {step === 'study' && <div className="space-y-4">
+    {step === 'study' && !studyLocked && <div className="space-y-4">
       {!unit?.steps.includes('predict') && <Panel title="Browsing the reference"><p className="text-sm text-muted">For a stronger learning loop, predict before reading. Reference browsing alone does not complete this lesson.</p><Button size="sm" onClick={() => setStep('predict')}>Make a prediction</Button></Panel>}
       <Panel title="1. Intuition"><p className="text-sm leading-relaxed text-muted">{l.intuition}</p></Panel>
       <Panel title="2. Architecture"><Architecture diagram={l.diagram} /></Panel>
@@ -117,16 +137,16 @@ function LessonContent({ lesson: l }: { lesson: Lesson }) {
     </div>}
     {step === 'recall' && <Panel title="Reconstruct, then compare">
       <Draft id={recallKey} label="Draw with words: name the components, connect them with arrows, then explain one failure and one trade-off. Do not look back yet." rows={7} />
-      <Button disabled={words(p.drafts[recallKey] ?? '') < 20} onClick={() => setRevealed(true)}>Compare my reconstruction</Button>
+      <RevealButton size="md" words={words(p.drafts[recallKey] ?? '')} min={20} onReveal={() => setRevealed(true)}>Compare my reconstruction</RevealButton>
       {revealed && <div className="space-y-4"><Architecture diagram={l.diagram} /><p className="text-sm text-muted">Tick only concepts your original explanation actually covered.</p>
         {l.concepts.map((c, i) => <label key={c.term} className="flex items-start gap-2 rounded-lg border border-line p-3 text-sm"><input type="checkbox" className="mt-1 accent-accent" disabled={reviewDone} checked={covered.includes(i)} onChange={(e) => setCovered((current) => e.target.checked ? [...current, i] : current.filter((x) => x !== i))} /><span><strong>{c.term}</strong><span className="mt-1 block leading-relaxed text-muted">{c.explanation}</span></span></label>)}
-        {reviewing && unit?.learnedAt !== undefined ? <><Button disabled={reviewDone} onClick={() => { record(l.id, covered.length / l.concepts.length >= 0.8, l.concepts.filter((_, i) => !covered.includes(i)).map((c) => c.term)); setReviewDone(true); }}>{covered.length / l.concepts.length >= 0.8 ? 'Record passed review' : 'Record lapse and repair'}</Button>{reviewDone && <p role="status" className="text-sm text-accent">Review saved. {covered.length / l.concepts.length >= 0.8 ? 'The next retention step is scheduled.' : 'Return tomorrow; repair the unchecked concepts.'}</p>}</>
+        {reviewing && unit?.learnedAt !== undefined ? <><Button disabled={reviewDone} onClick={() => { record(l.id, covered.length / l.concepts.length >= 0.8, l.concepts.filter((_, i) => !covered.includes(i)).map((c) => c.term)); setReviewDone(true); setRecalled(true); }}>{covered.length / l.concepts.length >= 0.8 ? 'Record passed review' : 'Record lapse and repair'}</Button>{reviewDone && <p role="status" className="text-sm text-accent">Review saved. {covered.length / l.concepts.length >= 0.8 ? 'The next retention step is scheduled.' : 'Return tomorrow; repair the unchecked concepts.'}</p>}</>
           : <Button onClick={() => { saveGaps(l.id, l.concepts.filter((_, i) => !covered.includes(i)).map((c) => c.term)); advance('recall'); }}>Save gaps and explain why</Button>}
       </div>}
     </Panel>}
     {step === 'explain' && <Panel title="Explain it to a new teammate">
       <Draft id={key('explain')} label="Use an everyday example, a number, the mechanism, what you gain, what you lose and when you would choose differently." rows={6} />
-      <Button disabled={words(p.drafts[key('explain')] ?? '') < 40} onClick={() => setRevealed(true)}>Compare my explanation</Button>
+      <RevealButton size="md" words={words(p.drafts[key('explain')] ?? '')} min={40} onReveal={() => setRevealed(true)}>Compare my explanation</RevealButton>
       {revealed && <div className="space-y-3 text-sm text-muted"><p>{l.intuition}</p><p>{l.tradeoff.gain} {l.tradeoff.cost} {l.tradeoff.avoid}</p><Button onClick={() => advance('explain')}>I compared and repaired my explanation</Button></div>}
     </Panel>}
     {step === 'mix' && <Panel title="Interleave: choose from the workload"><Mixed lesson={l} onComplete={() => advance('mix')} /></Panel>}
@@ -134,7 +154,7 @@ function LessonContent({ lesson: l }: { lesson: Lesson }) {
       <p className="text-sm leading-relaxed">{l.lab.task}</p><Experiment key={l.id} kind={l.lab.kind} />
       {l.lab.link && <Link to={l.lab.link} target="_blank" className="block text-sm text-accent underline">Related playground (new tab)</Link>}
       <Draft id={key('lab')} label="What changed when you altered one control? Explain the observed result and a limitation of the model." />
-      <details className="text-sm"><summary className="cursor-pointer text-accent">Expected observation after attempting</summary><p className="mt-2 leading-relaxed text-muted">{l.lab.observe}</p></details>
+      <RevealButton words={words(p.drafts[key('lab')] ?? '')} onReveal={() => setShowObserve(true)}>Show the expected observation</RevealButton>{showObserve && <p className="text-sm leading-relaxed text-muted">{l.lab.observe}</p>}
       <label className="block space-y-2 text-sm"><span>{l.math.prompt}</span><span className="block text-xs text-faint">Answer in {l.math.unit}; tolerance is 1% (minimum absolute tolerance 0.001).</span>
         <input aria-label={`Numeric answer in ${l.math.unit}`} inputMode="decimal" value={mathInput} onChange={(e) => { save(key('math'), e.target.value); setMathChecked(false); }} className="block w-full rounded-lg border border-line bg-paper p-3" />
       </label><Button disabled={!mathInput.trim()} onClick={() => setMathChecked(true)}>Check calculation</Button>
@@ -167,7 +187,7 @@ export function ReviewPage() {
   const gaps = LESSONS.filter((l) => p.units[l.id]?.gaps.length);
   return <Page title="Mixed recall and gap repair" sub="Recall without the source, compare the actual mechanism, and target what you missed.">
     <Panel title="Spaced revision">{rev.items.length ? <ul className="space-y-3">{rev.items.map((r) => <li key={r.lesson.id}><Link to={lessonPath(r.lesson.id, true)} className="text-sm text-accent underline">{r.lesson.title}</Link><p className="text-xs text-muted">{r.reason}</p></li>)}</ul> : <p className="text-sm text-muted">No spaced reviews due. Use mixed recall below to practise choosing between mechanisms.</p>}</Panel>
-    <Panel title="Mix two mechanisms"><Mixed key={index} lesson={LESSONS[index]} /><Button onClick={() => setIndex((i) => (i + 5) % LESSONS.length)}>Another pair</Button></Panel>
+    <Panel title="Mix two mechanisms"><Mixed key={index} lesson={LESSONS[index]} fresh /><Button onClick={() => setIndex((i) => (i + 5) % LESSONS.length)}>Another pair</Button></Panel>
     <Panel title="Your gap log">{gaps.length ? gaps.map((l) => <div key={l.id} className="rounded-lg border border-line p-3"><Link to={lessonPath(l.id, p.units[l.id]?.learnedAt !== undefined)} className="text-sm text-accent underline">{l.title}</Link><p className="mt-1 text-sm text-muted">{p.units[l.id].gaps.join(' · ')}</p></div>) : <p className="text-sm text-muted">No gaps recorded yet. Unchecked concepts from recall comparisons appear here; later review comparisons update them.</p>}</Panel>
   </Page>;
 }

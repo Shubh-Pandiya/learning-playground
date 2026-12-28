@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Bug, CheckCircle2, Gauge, Loader2, MessagesSquare, XCircle } from 'lucide-react';
-import { Button, Callout, Tag } from '@/shared/ui';
+import { Button, Callout, Tag, useOptionOrder } from '@/shared/ui';
 import { cn } from '@/shared/cn';
 import type { Concept, JudgmentItem } from '../types';
 import { runQuery, type QueryResult } from '../engine/db';
@@ -46,6 +46,7 @@ export function JudgmentCard({ concept, item, onDone }: { concept: Concept; item
 
   const lineHit = linesChecked && lines.some((l) => item.bugLines.includes(l));
   const correct = picked !== null && !!item.options[picked].correct;
+  const order = useOptionOrder(`sql:judgment:${concept.id}:${item.id}`, item.options.length);
 
   const choose = (i: number) => {
     setPicked(i);
@@ -131,7 +132,8 @@ export function JudgmentCard({ concept, item, onDone }: { concept: Concept; item
           <div className="text-[12px] text-muted">
             <b className="text-ink">Step 2.</b> What’s the diagnosis?
           </div>
-          {item.options.map((o, i) => {
+          {order.map((i) => {
+            const o = item.options[i];
             const show = picked !== null && (i === picked || (correct && o.correct));
             return (
               <div key={i}>

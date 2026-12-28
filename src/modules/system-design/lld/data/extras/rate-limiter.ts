@@ -373,10 +373,10 @@ public enum Algorithm { TOKEN_BUCKET, FIXED_WINDOW, SLIDING_LOG, SLIDING_COUNTER
   return l;
 }`,
       options: [
-        "Nothing; `ConcurrentHashMap` makes it thread-safe",
-        "Check-then-act: two first requests can both see null and both create a limiter, so the key briefly gets double the limit",
-        "It throws `ConcurrentModificationException` under load",
-        "`get` should be replaced by `containsKey`",
+        'Nothing: `ConcurrentHashMap` makes the get and the put thread-safe, so the method is safe',
+        'Check-then-act: two first requests can both see null and create limiters, so the key briefly gets double the limit',
+        'It throws `ConcurrentModificationException` when another thread adds a key during the get',
+        '`get` should be `containsKey`, because get returns null for both a missing key and a null value',
       ],
       answer: 1,
       why: "Each call is thread-safe on its own, but lines 2 to 5 are a sequence. Both threads pass line 3, and one `put` overwrites the other. `computeIfAbsent` makes check and create a single atomic step.",
@@ -397,10 +397,10 @@ public boolean tryAcquire() {
   return tokens.getAndUpdate(t -> t > 0 ? t - 1 : 0) > 0;
 }`,
       options: [
-        "Yes; every field is atomic or volatile",
-        "No; refill reads and writes two fields as separate steps, so two threads can both add the same tokens or erase a take",
-        "No, but only because `volatile` should be `final`",
-        "Yes, as long as the clock is monotonic",
+        'Yes: tokens is atomic and lastRefill is volatile, so every thread sees the latest values',
+        'No: refill reads and writes two fields in separate steps, so two threads can add the same tokens or undo a take',
+        'No, but only because `lastRefill` should be an AtomicLong too; then both fields are atomic',
+        'Yes, as long as `nanoTime` is monotonic, so `earned` can never be negative',
       ],
       answer: 1,
       why: "Two threads can read the same `lastRefill` and both add `earned`. Line 8 is also get-then-set, so a take that lands in between is undone. The rule spans tokens and lastRefill together. Use `synchronized`, or one immutable state record in an `AtomicReference` with a CAS loop.",
@@ -421,10 +421,10 @@ public boolean tryAcquire() {
   }
 }`,
       options: [
-        "`synchronized` blocks are deprecated in Java 17",
+        'A static lock is not visible to other threads until the class loads, so early calls skip it',
         "The lock is static, so every request for every key waits on one lock and the limiter becomes the bottleneck",
-        "It should use `ReentrantLock` for fairness",
-        "`refill` should run outside the lock",
+        'It should use a fair `ReentrantLock`, so no request is starved under heavy load',
+        '`refill` should run outside the lock so the time math does not slow down other callers',
       ],
       answer: 1,
       why: "Buckets of different keys share nothing, but one static lock makes them all wait for each other. Lock on the bucket instance instead. Refill must stay inside the lock, because it writes the same fields.",

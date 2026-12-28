@@ -1,5 +1,5 @@
 import type { Pattern } from '../../types';
-import { E, N, W, X, req } from './dsl';
+import { E, N, W, X, req } from './dsl.ts';
 
 export const realtimeOlap: Pattern = {
   id: 'realtime-olap',
@@ -96,7 +96,7 @@ export const realtimeOlap: Pattern = {
       add: ['db', 'pa', 'api'],
       predict: {
         question: 'Moving the dashboard queries to a read replica: does that fix it?',
-        options: ['Yes, replicas scale reads infinitely', 'It protects checkout a bit, but a row store still can’t do 3,000 scan-and-aggregate queries/s fast', 'Yes, if you add an index on seller_id', 'Only if you use MySQL'],
+        options: ['Yes: replicas scale reads out, so add one per 500 queries/s', 'It protects checkout, but a row store still can’t serve 3,000 aggregations/s', 'Yes, if the replica also gets a composite index on (seller_id, ts)', 'Yes, once the replica’s buffer pool is big enough to hold the table'],
         answer: 1,
         explain: 'A replica isolates the blast radius, but every query still scans and aggregates rows. Row-oriented OLTP engines are built for point reads and writes, not analytics at high concurrency.',
       },
@@ -143,14 +143,13 @@ export const realtimeOlap: Pattern = {
       tag: 'technique',
       body: [
         '**Rollup** pre-aggregates at ingestion: if the dashboard never needs single events, store one row per (seller, listing, minute, country, device) with counts and sums. Often 10–100× fewer rows.',
-        '**Sorted column**: sort segments by seller_id so one seller’s rows are contiguous. **Inverted indexes** on country and device turn filters into bitmap intersections. A **star-tree index** (Pinot) pre-computes aggregates for chosen dimension combinations, so a group-by reads a few hundred pre-aggregated rows instead of millions.',
-        'Partition the Kafka topic and the table by seller_id, and a query touches only the servers that hold that seller.',
+        'Pinot and Druid also let you choose how rows are laid out: which column each segment (a chunk of the table) is sorted by, which columns get indexes, and how the table is split across servers.',
       ],
       predict: {
         question: 'Every dashboard query filters on one seller. Which layout choice helps most?',
-        options: ['Sort and partition segments by seller_id', 'An inverted index on event_id', 'Bigger servers', 'Store events as JSON'],
+        options: ['Sort and partition segments by seller_id', 'An inverted index on event_id', 'Range-partition the table by event date', 'A bloom filter on every column in each segment'],
         answer: 0,
-        explain: 'Sorting by seller_id makes each query read one contiguous range; partitioning by it prunes whole servers and segments. Indexes on high-cardinality ids that nobody filters on just waste memory.',
+        explain: 'Sort segments by seller_id (a **sorted column**), so one seller’s rows are contiguous and each query reads one range. Partition the Kafka topic and the table by seller_id too, so a query touches only the servers and segments that hold that seller. **Inverted indexes** map each value of a column to its rows; they belong on columns people filter by, such as country and device, not on ids nobody filters on. A **star-tree index** (Pinot) pre-computes aggregates for chosen dimension combinations, so a group-by reads a few hundred pre-aggregated rows instead of millions.',
       },
       keyIdea: 'Design the table for the query: roll up what you never drill into, sort by the filter everyone uses, index the dimensions people slice by.',
     },
@@ -189,35 +188,35 @@ export const realtimeOlap: Pattern = {
     {
       id: 'ro-q1',
       q: 'Why is a cloud warehouse a poor fit for a dashboard serving 3,000 queries/s?',
-      options: ['It can’t store enough data', 'Queries take seconds and each cluster runs only a few at once, so concurrency costs explode', 'It doesn’t support SQL', 'It can’t ingest from Kafka'],
+      options: ['It can’t store a year of raw events at this scale', 'Queries take seconds and few run at once, so concurrency costs explode', 'Its result cache is cleared on every new data load', 'It can only ingest from Kafka in hourly batch loads'],
       answer: 1,
       why: 'Warehouses are built for throughput on big queries, not thousands of small concurrent ones. Concurrency limits and per-query latency make it slow and expensive.',
     },
     {
       id: 'ro-q2',
       q: 'What happens when a Pinot/Druid real-time segment is sealed?',
-      options: ['It is deleted', 'It becomes an immutable, compressed, indexed segment in deep storage, served by historical/offline servers', 'It is sent back to Kafka', 'It is merged into the warehouse'],
+      options: ['It is dropped once its rows are flushed to the warehouse', 'It becomes immutable, compressed and indexed in deep storage', 'It is re-published to Kafka for downstream consumers', 'It is merged into the previous segment in memory to save space'],
       answer: 1,
       why: 'Consuming segments are mutable and in memory. Sealing converts them into optimized immutable segments that can be replicated and rebuilt from deep storage.',
     },
     {
       id: 'ro-q3',
       q: 'What does rollup at ingestion trade away?',
-      options: ['Freshness', 'The ability to query individual events below the rollup grain', 'Durability', 'Query speed'],
+      options: ['Freshness, since rows wait for the rollup window', 'Querying single events below the rollup grain', 'Durability, since raw rows are not replicated', 'Query speed, since every read must re-aggregate'],
       answer: 1,
       why: 'Rollup stores aggregates at a chosen grain. It shrinks data and speeds queries, but you can no longer drill into single events or dimensions you rolled away.',
     },
     {
       id: 'ro-q4',
       q: 'Which query is a real-time OLAP store worst at?',
-      options: ['Count of orders per hour for one seller', 'Top 10 listings by views today', 'A join of two billion-row tables on a non-partition key', 'Filter by country and device'],
+      options: ['Count of orders per hour for one seller', 'Top 10 listings by views today', 'A join of two billion-row tables on a non-partition key', 'Filtering by country and device across the last 7 days of data'],
       answer: 2,
       why: 'Big shuffling joins are what warehouses and Spark are for. Real-time OLAP expects denormalized tables, with joins done upstream in the stream processor.',
     },
     {
       id: 'ro-q5',
       q: 'Queries filter on one seller. How do you keep each query from touching every server?',
-      options: ['Add more replicas', 'Partition the Kafka topic and the table by seller_id so the broker prunes to the servers holding that seller', 'Use a bigger cache', 'Store data in JSON'],
+      options: ['Add more replicas so each server holds less data', 'Partition the topic and table by seller_id so the broker prunes servers', 'Put a result cache in front of the broker, keyed by seller', 'Add an inverted index on seller_id on every server'],
       answer: 1,
       why: 'Partition-aware routing lets the broker query only the segments for that seller: less fan-out, lower tail latency, more queries per second.',
     },
@@ -362,13 +361,13 @@ export const smallFiles: Pattern = {
       tag: 'technique',
       body: [
         'Replace the consumer with Flink. It buffers rows and commits files only on each checkpoint, atomically and exactly-once.',
-        'Better, but still small: 3 writers × a few partitions × one commit per minute is thousands of files a day, a few MB each. Look at the query p99: Trino now opens and plans over far more files than it needs.',
+        'Better, but each writer still writes a new file for every partition it touches, on every commit. Look at the query p99: Trino now opens and plans over far more files than it needs.',
       ],
       add: ['flink'],
       remove: ['tiny'],
       predict: {
         question: 'Flink commits every 60 s with 3 parallel writers into 24 hourly partitions per day. Files per day, roughly?',
-        options: ['3', 'About 4,300 (3 writers × 1,440 commits), more if writers touch several partitions', '1 per partition', '40,000'],
+        options: ['About 72 (3 writers × 24 hourly partitions)', 'About 4,300 (3 × 1,440 commits), more with several partitions', 'About 24: Iceberg appends to one file per partition', 'About 1,440, one file per commit for the whole job'],
         answer: 1,
         explain: 'Each writer writes at least one file per commit for each partition it touches. 3 × 1,440 = 4,320 files a day, and late events that touch an older partition add more. Each file is only a few MB.',
       },
@@ -404,7 +403,7 @@ export const smallFiles: Pattern = {
       ],
       predict: {
         question: 'A table partitioned by (day, country) with 200 countries gets a commit every minute from 3 writers. Worst case files per day?',
-        options: ['600', 'About 860,000 (1,440 × 3 × 200)', '1,440', '200'],
+        options: ['600 (3 writers × 200 countries)', 'About 860,000 (1,440 × 3 × 200)', '4,320 (1,440 commits × 3 writers)', '288,000 (1,440 commits × 200 countries)'],
         answer: 1,
         explain: 'Every writer can touch every country partition on every commit. Over-partitioning is the fastest way to create small files. Partition by day, and sort by country inside files.',
       },
@@ -413,14 +412,14 @@ export const smallFiles: Pattern = {
       title: 'Commit interval vs freshness',
       tag: 'tradeoff',
       body: [
-        'The commit interval sets both freshness and file count. Every 10 s: fresh, 6× the files. Every 5 min: fewer, bigger files, data up to 5 minutes old. Choose the longest interval the freshness requirement allows.',
+        'The commit interval sets both freshness and file count. Every 10 s: fresh, with 6× the files of a 1-minute interval. Every 5 min: fewer, bigger files, but data up to 5 minutes old.',
         'Compaction makes short intervals affordable but not free: rewriting data costs compute, and very frequent commits also bloat metadata (one snapshot per commit).',
       ],
       predict: {
         question: 'Editors accept 5 minutes of delay. What commit interval would you choose?',
-        options: ['1 s, as fresh as possible', 'About 1–2 minutes: well within the requirement, with far fewer files', '1 hour', 'Once a day'],
+        options: ['Every second, so data is always as fresh as possible', 'About 1–2 minutes: inside the target, with far fewer files', 'Exactly 5 minutes, to match the target with fewest files', 'Every 15 seconds, which gives plenty of headroom and still few files'],
         answer: 1,
-        explain: 'Leave headroom under the freshness target, but don’t commit more often than you need. Every commit costs files, metadata and compaction work.',
+        explain: 'Choose the longest interval that still leaves headroom under the freshness target. Data also takes time to reach a commit, so committing every 5 minutes would sometimes miss the target. Don’t commit more often than you need, either. Every commit costs files, metadata and compaction work.',
       },
     },
     {
@@ -442,35 +441,35 @@ export const smallFiles: Pattern = {
     {
       id: 'sf-q1',
       q: 'Why do many small files slow queries even when total data is unchanged?',
-      options: ['Parquet compresses small files badly only', 'Each file adds open, request and metadata cost, and planning must list and read stats for every file', 'Small files are stored on slower disks', 'They break ACID'],
+      options: ['Parquet compresses small files badly, so more bytes are read', 'Each file adds open, request and metadata cost, and planning reads every file’s stats', 'Small files spread over more S3 prefixes, which lowers read throughput', 'Small files break row-group alignment, so predicate pushdown is disabled'],
       answer: 1,
       why: 'Per-file overhead (S3 requests, footers, manifest entries, task scheduling) dominates when files are a few KB or MB.',
     },
     {
       id: 'sf-q2',
       q: 'What does compaction do in Iceberg, Delta or Hudi?',
-      options: ['Deletes old data', 'Rewrites many small files into fewer large ones and commits the result atomically as a new snapshot', 'Compresses Kafka topics', 'Merges two tables'],
+      options: ['Deletes data older than the retention period', 'Rewrites small files into fewer large ones, committed as a new snapshot', 'Merges delete files into the manifest list, without touching any data files', 'Compresses existing files in place with a stronger codec'],
       answer: 1,
       why: 'Compaction is a rewrite committed like any other change, so readers see either the old or new files, never a mix.',
     },
     {
       id: 'sf-q3',
       q: 'Which change creates more small files?',
-      options: ['Increasing the checkpoint interval', 'Adding a partition column with high cardinality', 'Running compaction hourly', 'Sorting within files'],
+      options: ['Increasing the checkpoint interval', 'Adding a partition column with high cardinality', 'Running compaction every hour instead of once a day', 'Sorting rows within each file by a column'],
       answer: 1,
       why: 'Each commit writes at least one file per partition touched, so more partitions means more, smaller files.',
     },
     {
       id: 'sf-q4',
       q: 'You run compaction but storage keeps growing. What did you forget?',
-      options: ['A bigger cluster', 'Snapshot expiry and orphan-file cleanup: old snapshots keep the replaced small files alive', 'More partitions', 'A faster commit interval'],
+      options: ['Compaction’s target file size is too small to merge anything', 'Snapshot expiry and orphan cleanup: old snapshots keep small files alive', 'Compaction must also run on manifests, which hold the data', 'A longer commit interval, so fewer new files are written'],
       answer: 1,
       why: 'Compaction adds new files; the old ones stay referenced by older snapshots for time travel until you expire them.',
     },
     {
       id: 'sf-q5',
       q: 'Freshness target is 10 minutes. Which commit interval is a sensible starting point?',
-      options: ['1 second', 'A few minutes', '1 hour', '1 day'],
+      options: ['Every second', 'A few minutes', 'Exactly 10 minutes', 'Every hour, then compact'],
       answer: 1,
       why: 'Commit as rarely as the freshness target comfortably allows. It cuts file count and metadata growth at no cost to users.',
     },
@@ -617,7 +616,7 @@ export const skewPattern: Pattern = {
       remove: ['flink'],
       predict: {
         question: 'With 10 instances instead of 5, what load does the instance owning the hot post see?',
-        options: ['Half: 14,000 events/s', 'The same 28,000 events/s: one key still goes to one task', 'Zero, it rebalances', '8,000 events/s'],
+        options: ['Half of it: 14,000 events/s', 'The same 28,000 events/s: one key still goes to one task', 'Zero, after Flink rebalances the hot key onto the idle slots', 'About 2,800 events/s, spread evenly over 10 tasks'],
         answer: 1,
         explain: 'Adding instances spreads keys, not the events of one key. The hot task is still overloaded; you’ve only added more idle ones.',
       },
@@ -640,14 +639,14 @@ export const skewPattern: Pattern = {
       title: 'What salting costs',
       tag: 'tradeoff',
       body: [
-        'An extra shuffle and a second aggregation stage, so a bit more latency and state. You lose per-key ordering in phase 1, so it only works for associative operations (sum, count, max, HLL merge), not “apply events in order”.',
+        'An extra shuffle and a second aggregation stage, so a bit more latency and state.',
         'Choose the salt factor by the hottest key’s rate: 28,000 events/s at ~10,000 per task means at least 3, and a power of two like 16 leaves headroom. Many teams salt only known-hot keys (a small hot-key list, or detected via sampling) to avoid the cost for the long tail.',
       ],
       predict: {
         question: 'You need the latest profile state per user by applying update events in order. Can salting fix a hot user?',
-        options: ['Yes, the same way', 'No: salting splits a key’s events across tasks, so their order is lost. Reduce work per event or batch per key instead', 'Yes, with more salt', 'Only in Spark'],
+        options: ['Yes: salt the key, then merge partials in a second phase', 'No: salting spreads a key’s events across tasks, so order is lost', 'Yes, if each salted sub-key carries a timestamp so phase 2 can reorder', 'Only if the salt is derived from a hash of the event id'],
         answer: 1,
-        explain: 'Two-phase aggregation needs an associative combine. Order-dependent state machines must stay on one task per key: optimize the per-event work or pre-batch upstream.',
+        explain: 'You lose per-key ordering in phase 1, so salting only works for associative operations (sum, count, max, HLL merge), not “apply events in order”. Two-phase aggregation needs an associative combine. Order-dependent state machines must stay on one task per key: optimize the per-event work or pre-batch upstream.',
       },
     },
     {
@@ -664,14 +663,14 @@ export const skewPattern: Pattern = {
       title: 'Choosing partition keys',
       tag: 'tradeoff',
       body: [
-        'A good key has high cardinality and an even distribution, and matches how you join and aggregate. Bad keys: country, status, event type (a few values, very uneven), or a date (all of today on one partition).',
-        'The same applies to Kafka topics (one hot partition limits a consumer), lakehouse partitions and OLAP segments. When the business key is skewed by nature (merchant, city, celebrity), design for it: salting, hot-key lists, or a separate path for the top keys.',
+        'A good key has high cardinality (many distinct values) and an even spread of traffic across those values, and it matches how you join and aggregate.',
+        'The same applies to Kafka topics (one hot partition limits a consumer), lakehouse partitions and OLAP segments.',
       ],
       predict: {
         question: 'Which Kafka key gives the most even load for engagement events?',
-        options: ['country', 'post_id', 'event_type', 'hash(user_id, post_id)'],
+        options: ['country of the viewer', 'post_id (all of a post’s events)', 'event_type (like, share, view)', 'hash(user_id, post_id)'],
         answer: 3,
-        explain: 'A composite of user and post has huge cardinality and no single dominant value. post_id is fine until a post goes viral; country and event_type have a handful of very uneven values.',
+        explain: 'Bad keys: country, status, event type (a few values, very uneven), or a date (all of today on one partition). When the business key is skewed by nature (merchant, city, celebrity), design for it: salting, hot-key lists, or a separate path for the top keys. A composite of user and post has huge cardinality and no single dominant value. post_id is fine until a post goes viral; country and event_type have a handful of very uneven values.',
       },
     },
     {
@@ -692,28 +691,28 @@ export const skewPattern: Pattern = {
     {
       id: 'sk-q1',
       q: 'One key is 40% of traffic. You double the number of stream tasks. What happens to the hot task?',
-      options: ['Its load halves', 'Nothing changes: all events of that key still go to one task', 'It is split automatically', 'Kafka rebalances the key'],
+      options: ['Its load halves, as the key spreads over twice as many tasks', 'Nothing changes: all events of that key still go to one task', 'Flink splits the key automatically once a task is overloaded', 'Kafka rebalances the key onto its own partition'],
       answer: 1,
       why: 'Hash partitioning maps a key to exactly one task. More tasks only help if load is spread across many keys.',
     },
     {
       id: 'sk-q2',
       q: 'How does two-phase aggregation handle a hot key?',
-      options: ['Drops some of its events', 'Splits it into salted sub-keys for partial aggregates, then re-keys by the real key to combine the partials', 'Sends it to a bigger machine', 'Writes it straight to the sink'],
+      options: ['Samples the hot key’s events and scales the totals back up', 'Salts it into sub-keys for partials, then re-keys by the real key to combine', 'Routes the hot key to a dedicated, larger task', 'Buffers its events and writes them straight to the sink'],
       answer: 1,
       why: 'Phase 1 spreads the work; phase 2 only merges a handful of partials per key.',
     },
     {
       id: 'sk-q3',
       q: 'Which metric can NOT be computed with salting and two-phase aggregation as is?',
-      options: ['Sum of amounts', 'Count of events', 'Latest state from applying events in order', 'Approximate distinct users (HyperLogLog)'],
+      options: ['Sum of amounts per key', 'Count of events per key', 'Latest state from applying events in order', 'Approximate distinct users per key (HyperLogLog sketches)'],
       answer: 2,
       why: 'Salting needs an associative, order-independent combine. Order-dependent state must stay on one task per key.',
     },
     {
       id: 'sk-q4',
       q: 'What does Spark AQE’s skew-join optimization do?',
-      options: ['Broadcasts both sides', 'Detects oversized shuffle partitions at run time and splits them into several tasks', 'Adds salt to your code', 'Repartitions the source files'],
+      options: ['Broadcasts the smaller side of every join to all executors', 'Detects oversized shuffle partitions at run time and splits them into tasks', 'Adds a random salt to the join key of both tables', 'Repartitions the source files evenly before the join'],
       answer: 1,
       why: 'AQE uses run-time shuffle statistics to split skewed partitions and replicate the other side’s matching rows.',
     },

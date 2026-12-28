@@ -363,10 +363,10 @@ public class ExitGate {
   throw new LotFullException(v.type());
 }`,
       options: [
-        "Nothing; each gate runs on its own thread",
+        'Nothing: each gate runs on its own thread with its own loop, so they never share a spot',
         "Check-then-act: both gates can see the spot free on line 4 and both set it on line 5",
-        "The nested loop is too slow, but it is correct",
-        "It should throw before the loop when the lot is full",
+        'The nested loop is O(n) per car, which is slow at peak, but the logic itself is correct',
+        'It should check for a full lot before the loop; otherwise both gates can throw at once',
       ],
       answer: 1,
       why: "Separate threads share the same spot objects. The check and the set are two steps, so both gates can pass the check. Make the claim one atomic step (`compareAndSet(null, v)`) and retry on false. The full scan is also O(n), but slowness is not the bug.",
@@ -381,10 +381,10 @@ public class ExitGate {
   return payments.charge(fee, m);
 }`,
       options: [
-        "Pricing should happen before the ticket lookup",
+        'Pricing runs after release, so the fee uses the release time instead of the real exit time',
         "The spot is freed before payment, and nothing stops a double scan from charging twice",
-        "`release` should be private",
-        "It should use `LocalDateTime` instead of `Instant`",
+        '`release` is public, so another gate can free this spot while the car is still parked',
+        'Instant is UTC, so fees are wrong around daylight saving; it should use LocalDateTime',
       ],
       answer: 1,
       why: "If the card is declined, the spot is already given away and the car has no valid ticket. A second scan also charges again, because no status guards the flow. Move the ticket ACTIVE to PAYING with CAS first, charge, then release.",
@@ -396,10 +396,10 @@ public class ExitGate {
   public static final Map<String, Ticket> TICKETS = new HashMap<>();
 }`,
       options: [
-        "Make it `private` and add a getter",
-        "A static `HashMap` written by several gate threads is a data race, and static state leaks between tests. Keep a `ConcurrentHashMap` inside the injected `ParkingLot`",
-        "Use `Hashtable` instead; it is synchronized",
-        "Use a `TreeMap` so tickets are sorted",
+        'Make the map `private` and add a synchronized getter so gates cannot replace it',
+        'A static HashMap shared by gate threads races and leaks state across tests; keep a ConcurrentHashMap inside ParkingLot',
+        'Use `Hashtable` instead: it is synchronized, so both gates can read and write tickets safely',
+        'Wrap it in `Collections.synchronizedMap` and keep it static so every gate sees the same tickets',
       ],
       answer: 1,
       why: "A getter still exposes the same unsafe global map. `Hashtable` fixes the race but keeps the global state that blocks a second lot and test isolation. The lot already owns tickets, so the index belongs there.",

@@ -261,10 +261,10 @@ WHERE status NOT IN ('delivered', 'shipped')
 ORDER BY id`,
       bugLines: [3],
       options: [
-        { text: 'The negated predicate cannot be turned into an index search; list the wanted statuses positively.', correct: true, why: 'NOT IN on a B-tree column is a filter over every row. `status IN (\'cancelled\', \'pending\')` becomes two index searches over ~6k rows.' },
-        { text: 'ORDER BY id forces the Seq Scan; remove it.', why: 'Sorting 6k rows is cheap; the Seq Scan is chosen because of the WHERE shape, not the ORDER BY.' },
-        { text: 'The index needs to be rebuilt with REINDEX.', why: 'The index is fine; the planner can\'t use it for a negation.' },
-        { text: 'Add `id` to the index so it covers the query.', why: 'Coverage doesn\'t help if the predicate can\'t be searched in the first place.' },
+        { text: 'The negated predicate can’t become an index search; list the wanted statuses positively.', correct: true, why: 'NOT IN on a B-tree column is a filter over every row. `status IN (\'cancelled\', \'pending\')` becomes two index searches over ~6k rows.' },
+        { text: 'ORDER BY id forces a Seq Scan, since the planner must read every row in id order before it can filter.', why: 'Sorting 6k rows is cheap; the Seq Scan is chosen because of the WHERE shape, not the ORDER BY.' },
+        { text: 'The status index is bloated after many updates and needs a REINDEX.', why: 'The index is fine; the planner can\'t use it for a negation.' },
+        { text: 'Add `id` to the index so the query becomes an index-only scan.', why: 'Coverage doesn\'t help if the predicate can\'t be searched in the first place.' },
       ],
       fixedSql: `SELECT id, user_id, status, amount
 FROM big_orders
@@ -569,10 +569,10 @@ FROM big_orders
 WHERE user_id BETWEEN 4000 AND 4100`,
       bugLines: [1],
       options: [
-        { text: '`SELECT *` needs columns that are not in the index, so every match still goes to the heap.', correct: true, why: 'An index-only scan requires all referenced columns in the index. Selecting `user_id, amount` turns ~730 heap page reads into an Index Only Scan.' },
-        { text: 'INCLUDE columns can\'t be returned from an index.', why: 'They can — that is their purpose. They just can\'t be searched or sorted on.' },
-        { text: 'BETWEEN can\'t use a B-tree; use `IN`.', why: 'BETWEEN is a range and is fully sargable; the plan shows it in Index Cond.' },
-        { text: 'The index must be `(user_id, amount)` instead of INCLUDE.', why: 'A key column would work too, but it isn\'t the problem; the extra columns from `*` are.' },
+        { text: '`SELECT *` needs columns that are not in the index, so every match still visits the heap.', correct: true, why: 'An index-only scan requires all referenced columns in the index. Selecting `user_id, amount` turns ~730 heap page reads into an Index Only Scan.' },
+        { text: 'INCLUDE columns can be read only after a heap visit, so they never avoid one.', why: 'They can — that is their purpose. They just can\'t be searched or sorted on.' },
+        { text: 'BETWEEN can\'t use a B-tree for a range; rewrite it as an `IN` list.', why: 'BETWEEN is a range and is fully sargable; the plan shows it in Index Cond.' },
+        { text: 'The index must be `(user_id, amount)`; INCLUDE columns are ignored by the planner when it picks a scan.', why: 'A key column would work too, but it isn\'t the problem; the extra columns from `*` are.' },
       ],
       fixedSql: `SELECT user_id, amount
 FROM big_orders
@@ -867,10 +867,10 @@ FROM big_orders
 WHERE id = 123456.0`,
       bugLines: [3],
       options: [
-        { text: 'The numeric literal forces a cast of `id` on every row, so the primary-key index can\'t be searched.', correct: true, why: 'The plan shows `Filter: ((id)::numeric = 123456.0)`. Passing an integer makes it an Index Scan on the pkey.' },
-        { text: 'The primary key index is missing.', why: 'It exists (`big_orders_pkey`); the comparison just can\'t use it.' },
-        { text: 'The table needs ANALYZE.', why: 'Statistics don\'t matter — no statistics make a cast column searchable.' },
-        { text: 'Selecting four columns prevents an index scan.', why: 'Selected columns only matter for index-only scans; a plain Index Scan can return any column.' },
+        { text: 'The numeric literal forces a cast of `id` on every row, so the pkey index can\'t be searched.', correct: true, why: 'The plan shows `Filter: ((id)::numeric = 123456.0)`. Passing an integer makes it an Index Scan on the pkey.' },
+        { text: 'The primary key index is missing on this table, so every single lookup by id becomes a sequential scan.', why: 'It exists (`big_orders_pkey`); the comparison just can\'t use it.' },
+        { text: 'The table needs ANALYZE: stale stats make the planner think a Seq Scan is cheaper.', why: 'Statistics don\'t matter — no statistics make a cast column searchable.' },
+        { text: 'Selecting four columns prevents an index scan, so only `SELECT id` uses the pkey.', why: 'Selected columns only matter for index-only scans; a plain Index Scan can return any column.' },
       ],
       fixedSql: `SELECT id, user_id, status, amount
 FROM big_orders
@@ -889,9 +889,9 @@ WHERE ordered_at BETWEEN '2024-03-01' AND '2024-03-20'`,
       bugLines: [3],
       options: [
         { text: 'The upper bound is `2024-03-20 00:00`, so orders later on March 20 are dropped.', correct: true, why: 'Order 12 at 2024-03-20 10:00 was in the old report and is missing now. Use `< \'2024-03-21\'`.' },
-        { text: 'BETWEEN isn\'t sargable; use two comparisons.', why: 'BETWEEN on a bare column is sargable; the bug is the inclusive bound on a timestamp.' },
-        { text: 'sum(amount) should be coalesced.', why: 'NULL handling isn\'t what changed between the two versions.' },
-        { text: 'The lower bound excludes orders at midnight on March 1.', why: 'BETWEEN is inclusive on both ends; midnight on March 1 is included.' },
+        { text: 'BETWEEN isn\'t sargable on timestamp columns, so Postgres skips the index range and scans the table.', why: 'BETWEEN on a bare column is sargable; the bug is the inclusive bound on a timestamp.' },
+        { text: 'sum(amount) should be coalesced, since empty days now return NULL.', why: 'NULL handling isn\'t what changed between the two versions.' },
+        { text: 'The lower bound excludes orders placed exactly at midnight on March 1.', why: 'BETWEEN is inclusive on both ends; midnight on March 1 is included.' },
       ],
       fixedSql: `SELECT count(*) AS orders, sum(amount) AS revenue
 FROM orders
@@ -1161,10 +1161,10 @@ JOIN big_orders o
 WHERE u.id BETWEEN 100 AND 120`,
       bugLines: [4],
       options: [
-        { text: 'Casting the join keys prevents using `bo_user`, so the plan hashes and scans all 200,000 orders instead of 21 index probes.', correct: true, why: 'With `o.user_id = u.id` the plan is a Nested Loop with an index scan on bo_user (cost ≈ 900 vs ≈ 6,900).' },
-        { text: 'Text comparison can match different numbers (e.g. "1" and "01").', why: 'Both sides come from int columns, so the text forms are canonical; the result is the same — the problem is the plan.' },
-        { text: 'BETWEEN on u.id is not sargable.', why: 'It is a range on the primary key and is used as an Index Cond.' },
-        { text: 'The join should be a LEFT JOIN.', why: 'Nothing in the requirement asks for users without orders.' },
+        { text: 'Casting the join keys blocks `bo_user`, so the plan hashes all 200,000 orders instead of 21 probes.', correct: true, why: 'With `o.user_id = u.id` the plan is a Nested Loop with an index scan on bo_user (cost ≈ 900 vs ≈ 6,900).' },
+        { text: 'Text comparison can match different numbers (like "1" and "01"), so the joined results quietly change.', why: 'Both sides come from int columns, so the text forms are canonical; the result is the same — the problem is the plan.' },
+        { text: 'BETWEEN on u.id is not sargable, so the users side is scanned in full.', why: 'It is a range on the primary key and is used as an Index Cond.' },
+        { text: 'The join should be a LEFT JOIN, or users without orders vanish.', why: 'Nothing in the requirement asks for users without orders.' },
       ],
       fixedSql: `SELECT u.id, u.email, o.id AS order_id, o.amount
 FROM big_users u
@@ -1460,10 +1460,10 @@ ORDER BY random()
 LIMIT 5`,
       bugLines: [3],
       options: [
-        { text: '`ORDER BY random()` evaluates and sorts all 200,000 rows to keep 5; sample pages with TABLESAMPLE instead.', correct: true, why: 'The plan is Seq Scan → Sort → Limit (cost ≈ 7,500). `TABLESAMPLE SYSTEM (0.1)` is a Sample Scan reading ~0.1% of pages.' },
-        { text: 'LIMIT 5 should be applied before ORDER BY with a subquery.', why: 'Limiting first returns the first 5 rows in storage order — not random at all.' },
-        { text: 'An index on random() would make it fast.', why: 'random() is volatile; it can\'t be indexed, and it\'s different on every call.' },
-        { text: 'Selecting fewer columns would remove the Sort.', why: 'The Sort is required by ORDER BY random(), regardless of columns.' },
+        { text: '`ORDER BY random()` sorts all 200,000 rows to keep 5; sample pages with TABLESAMPLE.', correct: true, why: 'The plan is Seq Scan → Sort → Limit (cost ≈ 7,500). `TABLESAMPLE SYSTEM (0.1)` is a Sample Scan reading ~0.1% of pages.' },
+        { text: 'LIMIT 5 should run before ORDER BY in a subquery, so only 5 rows are sorted instead of the whole table.', why: 'Limiting first returns the first 5 rows in storage order — not random at all.' },
+        { text: 'An expression index on random() would let Postgres skip the sort.', why: 'random() is volatile; it can\'t be indexed, and it\'s different on every call.' },
+        { text: 'Selecting fewer columns would make the sort small enough for memory.', why: 'The Sort is required by ORDER BY random(), regardless of columns.' },
       ],
       fixedSql: `SELECT id, user_id, amount
 FROM big_orders TABLESAMPLE SYSTEM (0.1)

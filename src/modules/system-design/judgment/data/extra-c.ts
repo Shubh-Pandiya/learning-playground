@@ -193,10 +193,10 @@ export const INCIDENTS_C: IncidentCase[] = [
         title: 'Triage',
         question: 'Reads are fine, Postgres is healthy, writes fail and some orders commit without an event. What is the shape of this incident?',
         options: [
-          'Postgres is overloaded; fail over to the replica',
-          'The write path depends synchronously on Kafka: a dual write that fails (or half-succeeds) whenever the broker is unavailable',
-          'A network partition between the load balancer and the service',
-          'A bad deploy of the Orders service',
+          'Postgres is overloaded by the write load; fail over to the replica and retry the orders',
+          'The write path waits on Kafka: a dual write that fails or half-succeeds when the broker is down',
+          'A network partition between the load balancer and the service is dropping POST requests mid-flight',
+          'A bad deploy of the Orders service broke the publish code path for new orders',
         ],
         answer: 1,
         explain:
@@ -206,10 +206,10 @@ export const INCIDENTS_C: IncidentCase[] = [
         title: 'Root cause',
         question: 'Why do some orders exist in Postgres without any event, both today and last month?',
         options: [
-          'Kafka lost messages it had acknowledged',
-          'Consumers crashed and skipped offsets',
-          'The handler commits first and publishes second; a timeout, a swallowed error or a pod killed between the two leaves a committed order with no event, and nothing records that an event is still owed',
-          'Postgres replication lag',
+          'Kafka lost messages it had acknowledged when brokers restarted during the upgrade',
+          'Consumers crashed and committed offsets past events they never processed',
+          'The handler commits, then publishes; a crash, timeout or swallowed error in between loses the event',
+          'Postgres replication lag hides the matching event rows from the publisher job',
         ],
         answer: 2,
         explain:
@@ -219,10 +219,10 @@ export const INCIDENTS_C: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'Kafka will be unstable for another 40 minutes. What is the best immediate action?',
         options: [
-          'Raise the producer timeout to 5 minutes so publishes eventually succeed',
-          'Flip the feature flag that writes events to a `pending_events` table in the same transaction and returns, then replay that table to Kafka after the migration; run a reconciliation query for orders without events',
-          'Restart all Orders pods',
-          'Disable checkout until Kafka is back',
+          'Raise the producer timeout to 5 minutes so every publish eventually succeeds',
+          'Flip the flag that writes events to a `pending_events` table in the same transaction; replay it later',
+          'Restart all Orders pods so they reconnect to the brokers that are still up',
+          'Disable checkout until Kafka is back so no order is saved without its event',
         ],
         answer: 1,
         explain:
@@ -232,10 +232,10 @@ export const INCIDENTS_C: IncidentCase[] = [
         title: 'Prevent',
         question: 'Which follow-up removes this class of failure?',
         options: [
-          'Wrap the DB commit and the Kafka send in a 2PC transaction',
-          'Add retries with backoff around `kafka.send()`',
-          'Adopt a transactional outbox (event row in the same transaction), relay it with Debezium or a polling publisher, make consumers idempotent with an inbox, and alert on relay lag',
-          'Move Kafka maintenance to the night',
+          'Wrap the DB commit and the Kafka send in one 2PC transaction so both succeed or fail',
+          'Add retries with backoff around `kafka.send()` and log every send that finally fails',
+          'A transactional outbox relayed by Debezium or a poller, idempotent consumers, and an alert on relay lag',
+          'Move Kafka maintenance to the night and pre-scale brokers before each upgrade',
         ],
         answer: 2,
         explain:
@@ -294,10 +294,10 @@ export const INCIDENTS_C: IncidentCase[] = [
         title: 'Triage',
         question: 'Cassandra and the API are healthy, but every request fails while the ticket DB is down. What is the shape of the outage?',
         options: [
-          'A Cassandra consistency-level problem',
-          'A single point of failure on the id path: every request waits on one database to mint an id',
-          'The load balancer health checks are misconfigured',
-          'A network partition inside the Cassandra cluster',
+          'A Cassandra consistency-level problem that makes every write wait for a quorum',
+          'A single point of failure on the id path: every request waits on one DB to mint an id',
+          'The load balancer health checks are misconfigured and mark the API as down',
+          'A network partition inside the Cassandra cluster that blocks writes to every node in the ring',
         ],
         answer: 1,
         explain:
@@ -307,10 +307,10 @@ export const INCIDENTS_C: IncidentCase[] = [
         title: 'Root cause',
         question: 'After the failover, why are messages being replaced without any errors?',
         options: [
-          'Cassandra lost writes during the outage',
-          'The promoted standby was behind, so its sequence re-issued 1,840 ids that were already used; Cassandra inserts are upserts, so a new message with a reused id silently overwrote the old one',
-          'Clients cached old message ids',
-          'Clock skew between API pods',
+          'Cassandra lost writes during the outage and replayed old hints over newer data',
+          'The lagging standby re-issued 1,840 used ids, and Cassandra upserts let new messages overwrite old ones',
+          'Clients cached old message ids and resent edits against the wrong messages',
+          'Clock skew between API pods made later writes carry earlier timestamps',
         ],
         answer: 1,
         explain:
@@ -320,10 +320,10 @@ export const INCIDENTS_C: IncidentCase[] = [
         title: 'Mitigate now',
         question: 'What do you do first, right now?',
         options: [
-          'Restart the API pods',
-          'Bump the sequence well past the highest id in Cassandra (e.g. max + 1,000,000) so no more ids are reused, then restore overwritten messages from backups or the commit log for the affected id range',
-          'Fail back to the old primary',
-          'Switch Cassandra writes to QUORUM',
+          'Restart the API pods so they drop any ids they cached from the old sequence',
+          'Jump the sequence far past Cassandra\'s max id, then restore the 1,840 overwritten messages from backup',
+          'Fail back to the old primary, whose sequence is ahead, once the host responds',
+          'Switch Cassandra writes to QUORUM so a reused id is rejected instead of applied',
         ],
         answer: 1,
         explain:
@@ -333,10 +333,10 @@ export const INCIDENTS_C: IncidentCase[] = [
         title: 'Prevent',
         question: 'Which change removes both the outage and the duplicates?',
         options: [
-          'Add a second asynchronous standby',
-          'Move to a Redis INCR counter',
-          'Mint ids in the API with a Snowflake generator (worker ids leased from etcd, clock-rollback guard), and use `INSERT … IF NOT EXISTS` where overwriting must never happen',
-          'Cache the next 10 ids in each pod',
+          'Add a second asynchronous standby so a failover always has a closer, fresher copy to promote',
+          'Move to a Redis INCR counter, which is much faster and easier to fail over than MySQL',
+          'Snowflake ids minted in the API (worker ids leased from etcd), plus `IF NOT EXISTS` inserts',
+          'Cache a block of 10 ids in each pod so short ticket DB outages are hidden',
         ],
         answer: 2,
         explain:

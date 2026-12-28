@@ -410,10 +410,10 @@ public class RollingFileAppender implements Appender {
       MDC.liveMap());          // the thread's own HashMap, not a copy
 }`,
       options: [
-        'Instant.now() is not thread-safe',
-        'The record shares the request thread\'s live MDC map. By the time the worker formats it, the request has cleared it or a new request has filled it',
-        'The thread name should be read on the worker thread',
-        'MDC values must be stored in a ConcurrentHashMap',
+        'Instant.now() is not thread-safe, so concurrent calls can return another thread\'s timestamp',
+        'The record keeps the request thread\'s live MDC map; by the time the worker formats it, the map was cleared or reused',
+        'The thread name is read on the request thread; it should be read on the worker so it matches',
+        'MDC uses a plain HashMap; a ConcurrentHashMap would stop the wrong ids from showing up',
       ],
       answer: 1,
       why: "The worker reads the map later, on another thread. The request thread has moved on by then. Copy the MDC when the record is made. A `ConcurrentHashMap` would stop corruption but still show the wrong id.",
@@ -428,10 +428,10 @@ public class RollingFileAppender implements Appender {
   });
 }`,
       options: [
-        'Nothing; computeIfAbsent is atomic',
-        'The lambda calls getLogger, which changes the same map inside computeIfAbsent. ConcurrentHashMap forbids that: it can throw "Recursive update" or hang',
-        'It creates a new Logger on every call',
-        'The parent should be created after the child',
+        'Nothing: computeIfAbsent is atomic, so each logger and its parents are created exactly once',
+        'The lambda calls getLogger, which modifies the same map inside computeIfAbsent; that can throw "Recursive update" or hang',
+        'computeIfAbsent runs the lambda on every call, so a new Logger is built and config re-read each time',
+        'The parent is created before the child, so the child misses later level changes on the parent',
       ],
       answer: 1,
       why: "The mapping function must not modify the map. On Java 9+ this can throw `IllegalStateException: Recursive update`; on Java 8 it could spin forever. Create the parent first, outside the lambda.",
@@ -451,10 +451,10 @@ public class RollingFileAppender implements Appender {
   }
 }`,
       options: [
-        'Nothing; offer never blocks so requests stay fast',
-        'The queue has no limit, so it grows until the JVM runs out of memory. It also formats on request threads even when INFO is disabled',
-        'LinkedBlockingQueue is not thread-safe',
-        'take() will throw when the queue is empty',
+        'Nothing: offer never blocks, so requests stay fast and the writer catches up when the disk recovers',
+        'The queue is unbounded, so it grows until the JVM runs out of memory; it also formats lines even when INFO is off',
+        'LinkedBlockingQueue is not safe with many producers, so lines from different requests interleave',
+        'take() spins on an empty queue, so the writer thread burns a full core while the disk is slow',
       ],
       answer: 1,
       why: "An unbounded queue only delays the failure, and an OOM takes down the whole service. Use a bounded queue with a clear policy: drop and count low levels, keep WARN and ERROR. Check the level before formatting.",

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button } from '@/shared/ui';
+import { Button, useOptionOrder } from '@/shared/ui';
 import type { RecallGrade } from '@/shared/progress';
 import { Rich } from './Rich';
 
@@ -23,6 +23,7 @@ export function QuizCard({ item, onGraded, revealSource = true }: { item: QuizIt
   const [pick, setPick] = useState<number | null>(null);
   const [graded, setGraded] = useState(false);
   const right = pick === item.answer;
+  const order = useOptionOrder(item.id, item.options.length);
 
   const grade = (g: RecallGrade) => {
     if (graded) return;
@@ -37,7 +38,8 @@ export function QuizCard({ item, onGraded, revealSource = true }: { item: QuizIt
         <Rich text={item.q} />
       </p>
       <div className="mt-2.5 grid gap-1.5">
-        {item.options.map((o, i) => {
+        {order.map((i, pos) => {
+          const o = item.options[i];
           const isAns = i === item.answer;
           const chosen = pick === i;
           return (
@@ -56,7 +58,7 @@ export function QuizCard({ item, onGraded, revealSource = true }: { item: QuizIt
                 pick !== null && !chosen && !isAns && 'border-line opacity-60',
               )}
             >
-              <span className="mt-px font-mono text-[11px] text-faint">{String.fromCharCode(65 + i)}</span>
+              <span className="mt-px font-mono text-[11px] text-faint">{String.fromCharCode(65 + pos)}</span>
               <span className="flex-1">
                 <Rich text={o} />
               </span>

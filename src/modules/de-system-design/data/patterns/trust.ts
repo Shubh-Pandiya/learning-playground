@@ -1,5 +1,5 @@
 import type { Pattern } from '../../types';
-import { E, N, R, W, X, req } from './dsl';
+import { E, N, R, W, X, req } from './dsl.ts';
 
 /* ------------------------------------------------------------------ */
 /* 14. Data quality & observability                                     */
@@ -93,16 +93,16 @@ export const dataQuality: Pattern = {
       tag: 'problem',
       body: [
         'Order events flow through Kafka, a connector loads them into a raw warehouse table every 15 minutes, and the finance dashboard runs `SUM(amount)` straight on it. There are no tests and no contracts, and it works for months.',
-        'Then the checkout team ships `amount_cents` (an integer) in place of `amount` (a decimal). The loader helpfully adds the new column, `amount` is NULL for every new row, and GMV quietly drops. No job fails, so nobody is paged.',
-        '**Data downtime** is any period when data is missing, late or wrong. The expensive kind is the silent kind: without monitoring, a stakeholder usually finds the problem first, days later, after decisions were made on it.',
+        'Then the checkout team ships `amount_cents` (an integer) in place of `amount` (a decimal). The loader is set to add any new column it sees.',
+        '**Data downtime** is any period when data is missing, late or wrong.',
       ],
       add: ['events', 'kafka', 'conn', 'wraw', 'bi'],
       chaos: 'schema',
       predict: {
         question: 'The field is renamed at 09:00 on Monday. When does someone notice?',
-        options: ['Immediately: the connector fails', 'When the dashboard shows an error', 'When a human notices the numbers look low, possibly days later', 'Never: the connector maps the new name automatically'],
+        options: ['Immediately: the connector fails on the unknown field', 'At the next dbt run, when the downstream model fails to build', 'When someone notices the numbers look low, maybe days later', 'Never: the connector maps the new name automatically'],
         answer: 2,
-        explain: 'Nothing validates the shape. Schema evolution in the loader turns a breaking change into a NULL column, and SUM ignores NULLs. The numbers are wrong, not broken, so only a human can notice.',
+        explain: 'The loader adds `amount_cents`, `amount` is NULL for every new row, and GMV quietly drops. No job fails, so nobody is paged. Nothing validates the shape. Schema evolution in the loader turns a breaking change into a NULL column, and SUM ignores NULLs. The numbers are wrong, not broken, so only a human can notice. The silent kind of data downtime is the expensive kind: without monitoring, a stakeholder usually finds the problem first, days later, after decisions were made on it.',
       },
     },
     {
@@ -110,16 +110,15 @@ export const dataQuality: Pattern = {
       tag: 'technique',
       body: [
         'Put dbt models between raw and the dashboard. A model selects **explicit, typed columns** (`amount::numeric(12,2) as amount`) instead of `SELECT *`, and the dashboard reads the model.',
-        'Now the same rename makes the build fail with `invalid identifier AMOUNT`. The mart keeps its last good data, and someone gets an error instead of the CFO getting a wrong number.',
       ],
       add: ['dbt', 'wmart'],
       chaos: 'schema',
       keyIdea: 'Loud beats silent. A failed job costs a few hours of staleness; a wrong number in a board deck costs trust in every number you publish afterwards.',
       predict: {
         question: 'The same rename happens again, but the dashboard reads a dbt model that selects `amount` explicitly. What do consumers see?',
-        options: ['Silent zeros, as before', 'The last successfully built numbers, while the build fails and alerts', 'Duplicated revenue', 'Nothing changes because dbt maps renamed columns'],
+        options: ['Silent zeros again, since the loader still adds the column', 'The last good numbers, while the build fails and alerts', 'Duplicated revenue, from both columns being summed', 'Nothing changes, because dbt maps renamed columns'],
         answer: 1,
-        explain: 'The model no longer compiles, so the run fails and the published table isn’t replaced. It is data downtime (stale), but visible and attributable. The next step is catching it before the build, and catching the subtle cases a compile error can’t.',
+        explain: 'The rename makes the build fail with `invalid identifier AMOUNT`. Someone gets an error instead of the CFO getting a wrong number. The model no longer compiles, so the run fails and the published table isn’t replaced. It is data downtime (stale), but visible and attributable. The next step is catching it before the build, and catching the subtle cases a compile error can’t.',
       },
     },
     {
@@ -151,15 +150,15 @@ export const dataQuality: Pattern = {
       tag: 'technique',
       body: [
         'Catching the rename in the warehouse still means an hour of broken data and a replay. It’s cheaper to stop it at the producer. A **data contract** is a versioned, producer-owned spec of an event: schema, semantics (`amount` in minor units, `currency` as ISO 4217), SLAs and an owner, plus a rule for how it may change.',
-        'The **schema registry** enforces the schema part. The producer’s serializer registers each new schema version, and the registry checks it against the subject’s compatibility mode. Under **BACKWARD** (the Confluent default) consumers on the new schema must be able to read old data. Renaming `amount` is a delete plus a new field with no default, so it is rejected with HTTP 409, in the producer’s CI or deploy, not in your pipeline.',
+        'The **schema registry** enforces the schema part. The producer’s serializer registers each new schema version, and the registry checks it against the subject’s compatibility mode. Under **BACKWARD** (the Confluent default), consumers on the new schema must be able to read old data. A change that breaks this is rejected with HTTP 409, in the producer’s CI or deploy, not in your pipeline.',
       ],
       add: ['sr'],
       chaos: 'schema',
       predict: {
         question: 'The `orders-value` subject uses BACKWARD compatibility. Which change does the registry accept?',
-        options: ['Renaming `amount` to `amount_cents`', 'Changing `amount` from decimal to string', 'Adding an optional `coupon_code` field with a default of null', 'Adding a required `fx_rate` field with no default'],
+        options: ['Renaming `amount` to `amount_cents`', 'Changing `amount` from decimal to string', 'Adding an optional `coupon_code` field, default null', 'Adding a required `fx_rate` field with no default value at all'],
         answer: 2,
-        explain: 'New readers must handle old records. An added field with a default can be filled in for old records; a renamed, retyped or required-without-default field can’t, so those are rejected.',
+        explain: 'New readers must handle old records. Renaming `amount` is a delete plus a new field with no default, so it is rejected. An added field with a default can be filled in for old records; a renamed, retyped or required-without-default field can’t, so those are rejected.',
       },
       goodToKnow: 'The registry checks shape, not meaning. Sending `amount` in cents under the same name and type passes every compatibility rule. That is why the contract also carries semantics, and why distribution checks downstream still matter.',
     },
@@ -168,30 +167,28 @@ export const dataQuality: Pattern = {
       tag: 'failure',
       body: [
         'The checkout service’s producer can’t reach Kafka for 2 hours. Every event that does arrive is perfectly valid, so the registry and the contract checks are happy.',
-        'Kafka and the producers’ retries mean the data arrives late rather than never. The danger is the dashboard in the meantime: it shows a dip that looks exactly like a slow morning.',
-        'This is what **freshness** and **volume** monitors are for: alert when `max(event_time)` lags more than 30 minutes, or when the hourly order count falls far below the same hour last week. Mark the dashboard stale instead of letting people read a partial hour as a real one.',
+        'Kafka and the producers’ retries mean the data arrives late rather than never.',
       ],
       chaos: 'outage',
       predict: {
         question: 'Producers are down from 09:00 to 11:00, then recover. Without freshness or volume checks, what does finance see at 10:30?',
-        options: ['An error banner on the dashboard', 'A dip that looks like a slow morning, with nothing saying the data is incomplete', 'Duplicated orders', 'Correct numbers, because Kafka buffers everything'],
+        options: ['An error banner, because the Kafka consumer has no input', 'A dip that looks like a slow morning, with no sign data is missing', 'Duplicated orders, as producers resend the backlog on recovery', 'Correct numbers, because Kafka buffers everything and the loader waits'],
         answer: 1,
-        explain: 'Nothing is lost (it’s delayed and catches up), but a partial hour looks like a real hour. Only a freshness or volume check can tell “no orders” from “no data”.',
+        explain: 'Nothing is lost (it’s delayed and catches up), but a partial hour looks like a real hour, so the dashboard shows what looks like a slow morning. Only a freshness or volume check can tell “no orders” from “no data”. That is what **freshness** and **volume** monitors are for: alert when `max(event_time)` lags more than 30 minutes, or when the hourly order count falls far below the same hour last week. Mark the dashboard stale instead of letting people read a partial hour as a real one.',
       },
     },
     {
       title: 'Black Friday is not an incident',
       tag: 'tradeoff',
       body: [
-        'Traffic triples on Black Friday. The pipeline copes, but a volume check written as “row count within ±30% of yesterday” pages the on-call engineer every hour, all weekend.',
-        'Static thresholds don’t know about seasonality. Compare against the **same hour on the same weekday** over the last 4 weeks, use bands learned from history (Monte Carlo, Soda, Elementary and similar tools do this), and let owners annotate known events like a sale or a launch.',
+        'Traffic triples on Black Friday. The pipeline copes with the extra load.',
       ],
       traffic: 3,
       predict: {
         question: 'Volume triples on a planned sale day. Your check is “row count within ±30% of yesterday”. What happens?',
-        options: ['Nothing: the check passes', 'The check fires every hour and the team learns to ignore it', 'The pipeline drops the extra rows', 'The schema registry rejects the extra events'],
+        options: ['Nothing: the check passes, since it compares to yesterday', 'The check fires every hour and the team learns to ignore it', 'The pipeline drops rows above the threshold to protect the load', 'The check auto-adjusts its baseline after the first alert'],
         answer: 1,
-        explain: 'A real, expected spike trips a naive threshold. Alert fatigue is how real incidents get missed, so tune checks for seasonality and give every alert an owner.',
+        explain: 'A real, expected spike trips a naive threshold and pages the on-call engineer every hour, all weekend. Static thresholds don’t know about seasonality. Compare against the **same hour on the same weekday** over the last 4 weeks, use bands learned from history (Monte Carlo, Soda, Elementary and similar tools do this), and let owners annotate known events like a sale or a launch. Alert fatigue is how real incidents get missed, so tune checks for seasonality and give every alert an owner.',
       },
     },
     {
@@ -214,28 +211,28 @@ export const dataQuality: Pattern = {
     {
       id: 'dq-q2',
       q: 'What makes write-audit-publish different from running tests on the published table every hour?',
-      options: ['It runs faster', 'Consumers can never read data that hasn’t passed the audit', 'It doesn’t need a warehouse', 'It removes the need for alerts'],
+      options: ['It runs faster, because audits only check new partitions', 'Consumers can never read data that hasn’t passed the audit', 'It audits the source system directly, not the warehouse copy', 'It fixes bad rows automatically instead of alerting'],
       answer: 1,
       why: 'Audits run on a staging copy (schema, clone or branch), and publishing is an atomic swap. Testing after publishing only tells you what consumers have already seen.',
     },
     {
       id: 'dq-q3',
       q: 'A schema registry with BACKWARD compatibility will NOT catch which of these?',
-      options: ['A renamed field', 'A field changing from number to string', 'A field whose unit silently changes from dollars to cents', 'A new required field without a default'],
+      options: ['A renamed field with no default', 'A field changing from number to string', 'A field whose unit changes from dollars to cents', 'A new required field without a default'],
       answer: 2,
       why: 'Same name and same type is a compatible schema. Unit and meaning changes need contract semantics and distribution checks (average order value jumps 100×).',
     },
     {
       id: 'dq-q4',
       q: 'For a payouts table, a uniqueness test on `payout_id` fails. What is the better default?',
-      options: ['Quarantine the duplicates and publish the rest', 'Fail the publish and keep the last good version, then page the owner', 'Publish and fix tomorrow', 'Disable the test'],
+      options: ['Quarantine the duplicates and publish the rest', 'Fail the publish, keep the last good version, page the owner', 'Publish, then dedup in the BI layer with DISTINCT', 'Lower the test to a warning so that payouts are never blocked by it'],
       answer: 1,
       why: 'For money, partial or duplicated data is wrong data. Fail fast and keep consumers on the last correct version. Quarantine suits high-volume data where a small error rate is acceptable.',
     },
     {
       id: 'dq-q5',
       q: 'Your volume check pages every Black Friday and every Monday morning. What is the best fix?',
-      options: ['Raise the threshold to ±300%', 'Delete the check', 'Compare against the same weekday/hour baseline and annotate known events', 'Run the check once a week'],
+      options: ['Raise the threshold to ±300% so peaks stop paging', 'Mute the check on known peak days and weekends', 'Compare to the same weekday/hour baseline and annotate events', 'Run the check once a week to smooth out the peaks'],
       answer: 2,
       why: 'Seasonality-aware baselines keep the check sensitive to real drops while ignoring expected peaks. A huge static threshold would also hide real incidents.',
     },
@@ -403,7 +400,7 @@ export const governance: Pattern = {
       add: ['appdb', 'dump', 'files', 'trino', 'bi'],
       predict: {
         question: 'How do you delete one customer from this setup?',
-        options: ['`DELETE FROM customers WHERE id = 42`', 'Find every file and derived table that contains her, rewrite each by hand, and hope you found them all', 'Wait for the nightly dump to overwrite her', 'Tell the DPO it can’t be done'],
+        options: ['`DELETE FROM customers WHERE id = 42` on the lake files', 'Find every file and derived table with her, rewrite each, and hope', 'Wait for the nightly dump to overwrite her copy in the lake', 'Delete her from the source; the next nightly dump removes her everywhere'],
         answer: 1,
         explain: 'Plain files have no row-level delete, and without lineage you can’t even list the copies. The next dump re-copies her from the source only if the app deleted her; the 300 derived tables keep her forever.',
       },
@@ -444,15 +441,15 @@ export const governance: Pattern = {
       title: 'Hashing is not anonymisation',
       tag: 'tradeoff',
       body: [
-        '`sha256(email)` looks safe, but anyone with a list of emails can hash them and join back: it is **pseudonymised** data, still personal data under GDPR. Use a vault or a keyed HMAC, so tokens can’t be recomputed without the key.',
+        'A common shortcut is to store `sha256(email)` instead of the email. The table no longer shows anyone’s address.',
         '**Crypto-shredding** is a powerful option for erasure: encrypt each person’s fields with a per-person key, and delete the key to make every copy unreadable, including backups and Kafka segments you can’t rewrite.',
         'Retention is governance too. Kafka keeps 7 days, raw CDC history keeps 13 months, and aggregates without personal data keep forever. Data you don’t keep can’t leak and doesn’t need deleting.',
       ],
       predict: {
         question: 'An analyst table stores `sha256(email)` instead of the email. Under GDPR, is that table still personal data?',
-        options: ['No, hashing anonymises it', 'Yes: it is pseudonymised, and anyone with the email can recompute the hash and re-identify the person', 'Only if the table also has names', 'Only outside the EU'],
+        options: ['No: SHA-256 is one-way, so hashing anonymises it', 'Yes: it is pseudonymised; anyone with the email can recompute the hash', 'Only if the table also holds names or addresses', 'Only if the table is stored outside the EU'],
         answer: 1,
-        explain: 'Unsalted hashes of low-entropy identifiers are trivially reversible by lookup. Pseudonymised data stays in scope for access control, retention and erasure.',
+        explain: 'Anyone with a list of emails can hash them and join back, so the table holds **pseudonymised** data: still personal data under GDPR. Use a vault or a keyed HMAC, so tokens can’t be recomputed without the key. Unsalted hashes of low-entropy identifiers are trivially reversible by lookup. Pseudonymised data stays in scope for access control, retention and erasure.',
       },
     },
     {
@@ -473,7 +470,7 @@ export const governance: Pattern = {
       kill: ['catalog'],
       predict: {
         question: 'The catalog is down. What happens to the data pipeline?',
-        options: ['All queries fail', 'Records keep flowing; discovery, lineage capture and documentation pause', 'Data is lost', 'PII becomes visible to everyone'],
+        options: ['All queries fail, because engines resolve every table name through it', 'Records keep flowing; discovery, lineage and docs pause', 'Lineage events are lost, so the pipeline halts', 'Masking stops, so PII becomes visible to everyone'],
         answer: 1,
         explain: 'The catalog is out of band for the data path. Lineage events queue in the jobs (OpenLineage clients buffer or drop and catch up). Policy enforcement must not depend on it being up, which is why engines cache policies and fail closed.',
       },
@@ -492,35 +489,35 @@ export const governance: Pattern = {
     {
       id: 'gov-q1',
       q: 'Why does a GDPR erasure in an Iceberg/Delta lake need snapshot expiry?',
-      options: ['To speed up queries', 'Old snapshots still reference files that contain the deleted rows, reachable by time travel', 'Because DELETE is not supported', 'To free up Kafka retention'],
+      options: ['DELETE only marks rows; expiry is what removes them from queries', 'Old snapshots still point to files with the deleted rows', 'DELETE is not supported, so expiry does the deletion', 'Expiry compacts the files, which drops deleted rows'],
       answer: 1,
       why: 'A DELETE creates a new snapshot. The previous snapshots, and the data files they point to, remain until they are expired and the files removed.',
     },
     {
       id: 'gov-q2',
       q: 'Analysts must count distinct customers and join orders to customers, but must never see emails. What fits best?',
-      options: ['Drop the email column', 'Deterministic tokenization (vault or keyed HMAC) applied in the pipeline', 'Plain SHA-256 of the email', 'Give analysts a read replica of production'],
+      options: ['Drop the email column before loading the warehouse', 'Deterministic tokens (vault or keyed HMAC) in the pipeline', 'Plain SHA-256 of the email, which is one-way', 'Random UUIDs per row, generated fresh by the pipeline at load time'],
       answer: 1,
       why: 'Deterministic tokens preserve joins and distinct counts. A keyed or vaulted token can’t be reversed by hashing a list of known emails.',
     },
     {
       id: 'gov-q3',
       q: 'What is the main advantage of lineage collected from jobs (OpenLineage) over documented lineage?',
-      options: ['It is prettier', 'It stays accurate because it is produced every time a job runs', 'It removes the need for owners', 'It encrypts data'],
+      options: ['It shows column-level detail that hand-written docs can never capture', 'It stays accurate because each job run produces it', 'It removes the need for owners on datasets', 'It also enforces access policies on data'],
       answer: 1,
       why: 'Lineage as a by-product of execution can’t drift from reality. Hand-written lineage is wrong the first time someone adds a job and forgets to update it.',
     },
     {
       id: 'gov-q4',
       q: 'Why is CDC better than a nightly full dump for privacy?',
-      options: ['It is cheaper', 'Deletes in the source arrive as delete events and propagate downstream', 'It compresses data', 'It doesn’t copy PII'],
+      options: ['It is cheaper, so data is copied less often', 'Source deletes arrive as delete events and flow downstream', 'It masks PII columns before writing to Kafka', 'It doesn’t copy PII, only the changed keys'],
       answer: 1,
       why: 'A snapshot only shows rows that exist. CDC also shows the ones that stopped existing, which is what an erasure needs to reach every copy.',
     },
     {
       id: 'gov-q5',
       q: 'Where should masking policies be enforced?',
-      options: ['In each dashboard', 'In every analyst’s SQL', 'Once, in the query/catalog layer, attached to column tags', 'In the source database'],
+      options: ['In each dashboard, next to the charts', 'In each analyst’s SQL, via shared views', 'Once, in the query/catalog layer, via column tags', 'In the source DB, before data is copied'],
       answer: 2,
       why: 'One enforcement point driven by tags covers every tool and every new table, and can be audited. Policies scattered across dashboards miss the next notebook.',
     },
@@ -676,7 +673,7 @@ export const featureStore: Pattern = {
       add: ['events', 'kafka', 'wh', 'ml'],
       predict: {
         question: 'The model queries the warehouse 3,000 times a second. What happens?',
-        options: ['It works, with a bigger warehouse', 'Queries queue up and p99 goes to seconds or worse, so checkout times out', 'The warehouse caches everything and returns in 5 ms', 'Only the first query is slow'],
+        options: ['It works once the warehouse is scaled to a larger size', 'Queries queue up and p99 goes to seconds, so checkout times out', 'The warehouse result cache answers the repeated queries in about 5 ms', 'Only the first query is slow; the rest hit warm data'],
         answer: 1,
         explain: 'A warehouse cluster serves ~10–20 concurrent queries with seconds of latency. 3,000/s is two orders of magnitude beyond that, and even an idle warehouse can’t answer in 50 ms.',
       },
@@ -706,15 +703,15 @@ export const featureStore: Pattern = {
       tag: 'technique',
       body: [
         'A training row is `(order_id, order_time, label = actual delivery minutes)`. For each row, a **point-in-time (as-of) join** picks the latest feature value with `event_time <= order_time`, and nothing after it.',
-        'The naive join, “today’s features joined to last year’s labels”, leaks the future: today’s `avg_prep_90d` already includes those very orders. The model looks brilliant offline and fails in production.',
+        'The naive join is simpler: join today’s features to last year’s labels.',
         'Spark builds these training sets and computes slow batch features, materialising them into the online store daily. Airflow schedules it and backfills a new feature over 2 years.',
       ],
       add: ['spark', 'af'],
       predict: {
         question: 'A training set joins each historical order to the restaurant’s current `avg_prep_90d`. Offline accuracy jumps 20%. Why is that suspicious?',
-        options: ['It isn’t: more data helps', 'The current value includes information from after each order (including its outcome), so the model learns from the future', 'Spark is non-deterministic', 'The online store is too slow'],
+        options: ['It isn’t: fresher features always help the model', 'The current value includes data from after each order, so it sees the future', 'Spark joins are non-deterministic, so the result is noise', 'The offline store is denser than the online one'],
         answer: 1,
-        explain: 'That is label leakage. Production never has future information, so the gain disappears. Point-in-time joins only use values that existed at the label’s timestamp.',
+        explain: 'Today’s `avg_prep_90d` already includes those very orders, so the naive join leaks the future. The model looks brilliant offline and fails in production. That is label leakage. Production never has future information, so the gain disappears. Point-in-time joins only use values that existed at the label’s timestamp.',
       },
       goodToKnow: 'Feast calls this `get_historical_features(entity_df, features)`: `entity_df` carries an `event_timestamp` per row, and each feature view has a TTL so stale values aren’t used. Tecton and Chronon do the same.',
     },
@@ -732,14 +729,14 @@ export const featureStore: Pattern = {
       tag: 'failure',
       body: [
         'Couriers’ phones lose signal in tunnels and car parks, so their events arrive minutes late and out of order.',
-        'Flink windows by **event time**: the watermark waits a bounded time, and late events within the allowed lateness update the right window. The backfill computes the same windows from the same timestamps, so online and offline agree.',
+        'Flink windows by **event time** (when the event happened), with a watermark that waits a bounded time and an allowed lateness for stragglers. The offline backfill uses the same window logic.',
       ],
       chaos: 'late',
       predict: {
         question: '3% of courier events arrive 2–5 minutes late. With event-time windows, what happens to `idle_couriers_2km`?',
-        options: ['It is permanently wrong', 'The right window is updated when the late events arrive, and offline and online agree', 'The job crashes', 'The events are dropped'],
+        options: ['It is wrong for good: closed windows ignore them', 'The right window updates when they arrive, and offline and online agree', 'The events land in the window they arrive in', 'The events are dropped and logged to a side output'],
         answer: 1,
-        explain: 'Event-time windows with allowed lateness absorb this. With arrival-time windows, online values would differ from the backfill, which is time skew.',
+        explain: 'Late events within the allowed lateness update the right window. The backfill computes the same windows from the same timestamps, so online and offline agree. Event-time windows with allowed lateness absorb this. With arrival-time windows, online values would differ from the backfill, which is time skew.',
       },
     },
     {
@@ -749,7 +746,7 @@ export const featureStore: Pattern = {
       kill: ['flink'],
       predict: {
         question: 'One of three Flink instances dies. What does the ETA model see?',
-        options: ['Wrong features forever', 'A few seconds of slightly stale fast features, then normal', 'No features at all', 'Duplicated orders in the features'],
+        options: ['Wrong features until the nightly backfill job recomputes and fixes them', 'A few seconds of slightly stale fast features, then normal', 'No features at all until the instance restarts', 'Duplicated orders counted in the fast features'],
         answer: 1,
         explain: 'Flink restores state from the last checkpoint on the survivors and catches up from Kafka. The online store keeps serving the last values meanwhile. Models should also handle stale or missing features (TTL plus a default) gracefully.',
       },
@@ -768,28 +765,28 @@ export const featureStore: Pattern = {
     {
       id: 'fs-q1',
       q: 'Why can’t the online store be used to build training sets?',
-      options: ['It is too slow', 'It only holds the latest value per key, not the value at each past moment', 'It has no keys', 'It is too expensive'],
+      options: ['It is too slow for full scans of training data', 'It only holds the latest value per key, not past values', 'Its keys differ from the offline store’s keys', 'Its values are compressed for serving, so training would lose precision'],
       answer: 1,
       why: 'Training needs history (values as of each label’s time). The online store overwrites values, by design.',
     },
     {
       id: 'fs-q2',
       q: 'What does a point-in-time join guarantee?',
-      options: ['The newest features for every row', 'Each training row only uses feature values that existed at that row’s timestamp', 'No duplicates', 'Faster training'],
+      options: ['Every row gets the newest feature values', 'Each row only uses feature values that existed at its timestamp', 'No duplicate rows appear in the training set', 'Features and labels come from the same table'],
       answer: 1,
       why: 'As-of semantics prevent future information (often the label itself) from leaking into features.',
     },
     {
       id: 'fs-q3',
       q: 'A model performs much worse online than offline, and the features are computed in Python for training and in Java for serving. Most likely cause?',
-      options: ['Overfitting', 'Training/serving skew from two implementations of the same feature', 'Kafka lag', 'Too few features'],
+      options: ['Overfitting to the offline set', 'Training/serving skew from two implementations', 'Kafka lag delaying online features', 'Too few features for the online data'],
       answer: 1,
       why: 'Two codebases drift on edge cases (nulls, cancelled orders, time zones). Define features once and generate both paths.',
     },
     {
       id: 'fs-q4',
       q: 'Which is the right home for a “card transactions in the last 10 minutes” feature?',
-      options: ['A nightly Spark job', 'A stream processor with event-time windows, written to the online store and logged offline', 'A warehouse view queried at inference', 'Computed in the model service from the transactions table'],
+      options: ['A nightly Spark job that writes to the online store', 'A stream processor with event-time windows, to the online store and logged', 'A warehouse view queried at inference time', 'Computed in the model service from the transactions table'],
       answer: 1,
       why: 'Fast-moving features need streaming computation. Logging them offline keeps training consistent with serving.',
     },

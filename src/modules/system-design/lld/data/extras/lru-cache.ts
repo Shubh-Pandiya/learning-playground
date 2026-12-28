@@ -366,7 +366,7 @@ const x: ProblemExtra = {
       options: [
         "Nothing; reads are safe in parallel and puts are exclusive",
         "Two gets can run `keyAccessed` at once and corrupt the list pointers",
-        "It deadlocks, because a read lock cannot be taken twice",
+        'It deadlocks, because a thread holding the read lock cannot take it again on a nested get',
         "It is correct but slower than a plain lock",
       ],
       answer: 1,
@@ -390,7 +390,7 @@ const x: ProblemExtra = {
       options: [
         "Thread safety; `LinkedList` should be `ArrayList`",
         "O(1) get: `remove(Object)` on line 5 walks the list, so every get is O(n)",
-        "Eviction order; `removeLast` returns the most recent key",
+        'Eviction order: `removeLast` returns the most recently used key, so hot keys are evicted first',
         "None; `LinkedList` is a doubly linked list, so all operations are O(1)",
       ],
       answer: 1,
@@ -413,10 +413,10 @@ const x: ProblemExtra = {
   }
 }`,
       options: [
-        "Yes; every call goes to a thread-safe collection",
-        "No; each call is atomic but the sequence is not, so the deque can get duplicates or keys missing from the map",
-        "No, but only because `ConcurrentHashMap.get` can return stale data",
-        "Yes, if `order` is made `volatile`",
+        'Yes: every call goes to a thread-safe collection, so no reader can see a broken state',
+        'No: each call is atomic, but the sequence is not, so the deque can get duplicates or lose keys',
+        'No, but only because `ConcurrentHashMap.get` can return a stale value while the table is being resized',
+        'Yes, as long as `order` is `volatile`, so every thread sees the latest deque reference',
       ],
       answer: 1,
       why: "Two gets on one key can both remove, then both add, leaving the key twice. An eviction can also run between lines 6 and 9. The rule \"every key is in both, once\" spans two collections, so one lock must cover both.",

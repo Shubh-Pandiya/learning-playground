@@ -1,13 +1,13 @@
 import type { Concept, TrackId } from '../types';
-import { TRACKS } from './tracks';
-import { mechanics } from './mechanics';
-import { windows } from './windows';
-import { ctes } from './ctes';
-import { analytics } from './analytics';
-import { perfConcepts } from './performance';
-import { transactions } from './transactions';
+import { TRACKS } from './tracks.ts';
+import { mechanics } from './mechanics.ts';
+import { windows } from './windows.ts';
+import { ctes } from './ctes.ts';
+import { analytics } from './analytics.ts';
+import { perfConcepts } from './performance.ts';
+import { transactions } from './transactions.ts';
 
-export { TRACKS } from './tracks';
+export { TRACKS } from './tracks.ts';
 
 const byTrackId: Record<TrackId, Concept[]> = { mechanics, windows, ctes, analytics, performance: perfConcepts, transactions };
 

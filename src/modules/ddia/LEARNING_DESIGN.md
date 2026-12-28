@@ -10,7 +10,7 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 
 | rule | status | evidence | next step |
 |---|---|---|---|
-| L1 | met | `pages.tsx:97`: prediction gates study; recall (`:120`) and scenarios (`:55`) need an attempt before reveal; separate rapid-fire questions. |  |
+| L1 | met | `pages.tsx`: prediction gates study; every reveal (recall, explain, scenarios, mix, lab observation) uses `RevealButton` and stays locked until a 15+ word attempt (`REVEAL_MIN_WORDS`, `src/shared/progress/reveal.ts`); review locks Study until recall is recorded; Review-page mix starts from an empty box and offers the last answer only after the new attempt; separate rapid-fire questions. |  |
 | L2 | met | `schedule.ts` ladder 1/3/7/21; due reviews reported to home (`ProgressReporter.tsx`). |  |
 | L3 | met | Mix step per lesson compares two mechanisms (`pages.tsx:69`). |  |
 | L4 | partial | Predict, study, recall loop; no worked, then faded, then solo exercise. | Add a worked example then a faded exercise per lesson. |

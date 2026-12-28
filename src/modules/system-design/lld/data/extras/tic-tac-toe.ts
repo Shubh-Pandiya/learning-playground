@@ -328,10 +328,10 @@ public class BotPlayer extends Player {
   return rows[m.row()] == n || cols[m.col()] == n || diag == n || anti == n;
 }`,
       options: [
-        'The diagonal checks are wrong',
+        'The anti-diagonal check `row + col == n - 1` also fires for the centre cell, counting it twice',
         'Both players add +1, so a row with X, O, X counts 3 and looks like a win',
-        'It should use long instead of int',
-        'It must scan the board instead',
+        'The counters are ints and overflow on long games; they should be longs',
+        'O(1) checks miss wins that span two rows; it must scan the whole board',
       ],
       answer: 1,
       why: 'The counters count marks, not owners. Use +1 for X and -1 for O, or one counter set per symbol. The diagonal tests are fine.',
@@ -347,10 +347,10 @@ public GameState move(@PathVariable String id, @RequestBody MoveReq req) {
   return g.applyUnchecked(req.player(), req.row(), req.col());
 }`,
       options: [
-        'games should be a HashMap',
+        'games is read without a lock, so two requests can each get a different Game object',
         'The checks run in the controller, outside the game lock. Two requests both pass them before either moves',
-        'The path variable is not validated',
-        'applyUnchecked should be async',
+        'The path variable is not validated, so a crafted id can point two players at one game',
+        'applyUnchecked is synchronous; making it async would queue the moves in the right order',
       ],
       answer: 1,
       why: 'Each getter may be synchronized, but check and act are separate calls. Move the checks into `Game.play`, which holds the lock for the whole check-and-change.',
@@ -365,10 +365,10 @@ public GameState move(@PathVariable String id, @RequestBody MoveReq req) {
   turn = (turn - 1 + players.size()) % players.size();
 }`,
       options: [
-        'poll() should be pop()',
+        '`synchronized` on undo blocks moves, so a queued move lands on the old board',
         'The win counters are not reversed, so they still count the removed mark',
-        'The turn math is wrong',
-        'undo must not be synchronized',
+        'The turn math goes negative for player 0, so the wrong player moves next',
+        'undo clears the cell but not the history, so the same move can be undone twice',
       ],
       answer: 1,
       why: 'The counters are derived state. Clearing the cell alone leaves them one too high. Call `last.undo(board, wins)` so both are reversed. It also misses the state check.',

@@ -16,9 +16,13 @@
     "test:concepts": "node --experimental-strip-types src/modules/system-design/path/data/concepts.check.ts",
     "test:databases": "node --experimental-strip-types --test src/modules/databases/course.test.ts",
     "test:backend": "node --experimental-strip-types --test src/modules/backend/course.test.ts",
+    "test:reveal": "node --experimental-strip-types --test src/shared/progress/reveal.test.ts",
+    "test:predict": "node --experimental-strip-types --test src/modules/de-system-design/data/predict.test.ts src/modules/sql/content/predict.test.ts",
     "test:learning-standard": "node --experimental-strip-types scripts/learning-standard.check.ts",
+    "test:options": "node --experimental-strip-types --test src/shared/ui/optionOrder.test.ts",
     "preview": "vite preview",
-    "test:safety": "node --experimental-strip-types --test src/shared/cloud/*.test.ts src/modules/sql/engine/txControl.test.ts"
+    "test:safety": "node --experimental-strip-types --test src/shared/cloud/*.test.ts src/modules/sql/engine/txControl.test.ts",
+    "test:option-skew": "node --experimental-strip-types scripts/option-skew.check.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

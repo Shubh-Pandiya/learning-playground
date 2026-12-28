@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bomb, CheckCircle2, Gauge, HeartPulse, Snail, Skull, Turtle, X, XCircle, Zap } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button } from '@/shared/ui';
+import { Button, useOptionOrder } from '@/shared/ui';
 import { NO_CHAOS } from '../types';
 import { CHAOS, preview, type ChaosAction } from './chaos';
 import { Rich } from './Rich';
@@ -18,6 +18,7 @@ interface Pending {
 
 export function ChaosBar({ lab, onPredict, only, className }: { lab: Lab; onPredict?: (right: boolean) => void; only?: string[]; className?: string }) {
   const [p, setP] = useState<Pending | null>(null);
+  const order = useOptionOrder(`kafka:chaos:${p?.a.id ?? ''}`, p?.a.options.length ?? 0);
   const c = lab.chaos;
   const active = c.brokersDown.length > 0 || c.slowBroker || c.slowGroup || c.poison || c.hotKey || c.traffic !== 1;
   const actions = CHAOS.filter((a) => !only || only.includes(a.id));
@@ -66,7 +67,7 @@ export function ChaosBar({ lab, onPredict, only, className }: { lab: Lab; onPred
               </button>
             </div>
             <div className="mt-2 grid gap-1.5">
-              {p.a.options.map((o, i) => (
+              {order.map((i, pos) => [i, pos, p.a.options[i]] as const).map(([i, pos, o]) => (
                 <button
                   key={i}
                   disabled={p.pick !== null}
@@ -79,7 +80,7 @@ export function ChaosBar({ lab, onPredict, only, className }: { lab: Lab; onPred
                     p.pick !== null && i !== p.answer && p.pick !== i && 'border-line opacity-55',
                   )}
                 >
-                  <span className="font-mono text-[11px] text-faint">{String.fromCharCode(65 + i)}</span>
+                  <span className="font-mono text-[11px] text-faint">{String.fromCharCode(65 + pos)}</span>
                   <span className="flex-1">{o}</span>
                   {p.pick !== null && i === p.answer && <CheckCircle2 size={14} className="shrink-0 text-ok" />}
                   {p.pick === i && i !== p.answer && <XCircle size={14} className="shrink-0 text-bad" />}

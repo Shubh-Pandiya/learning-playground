@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, BellRing, CheckCircle2, HeartPulse, RotateCcw, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, Tag } from '@/shared/ui';
+import { Button, Callout, Tag, useOptionOrder } from '@/shared/ui';
 import { simulate } from '../engine/simulate';
 import { INCIDENTS } from '../judgment/data/incidents';
 import type { IncidentCase } from '../judgment/types';
@@ -37,6 +37,7 @@ function IncidentDrill({ c }: { c: IncidentCase }) {
   const sim = useMemo(() => simulate(graph, c.workload, { traffic }), [graph, c.workload, traffic]);
 
   const st = c.stages[stage];
+  const order = useOptionOrder(`incident:sd:${c.id}:${stage}`, st.options.length);
   const picked = picks[stage];
   const done = stage === c.stages.length - 1 && picked !== undefined;
   const right = c.stages.filter((s, i) => picks[i] === s.answer).length;
@@ -151,7 +152,8 @@ function IncidentDrill({ c }: { c: IncidentCase }) {
             <Rich text={st.question} />
           </p>
           <div className="mt-2 grid gap-1.5">
-            {st.options.map((o, i) => {
+            {order.map((i) => {
+              const o = st.options[i];
               const isAns = i === st.answer;
               return (
                 <button

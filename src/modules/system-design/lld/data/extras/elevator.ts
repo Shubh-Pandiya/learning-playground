@@ -367,10 +367,10 @@ const x: ProblemExtra = {
   }).start();
 }`,
       options: [
-        "Nothing; each request gets its own thread, so they cannot interfere",
-        "Several threads now drive one car: they race on floor and stops, and can open the door while another thread moves it",
-        "Only that thread creation is slow; use a thread pool",
-        "The dispatcher should run inside the new thread",
+        'Nothing: each request has its own thread and its own target floor, so the calls cannot interfere with each other',
+        'Several threads now drive one car: they race on the floor and the stops, and may open the door mid-move',
+        'Only the cost of thread creation: at rush hour this spawns too many threads, so use a fixed pool',
+        'select() should run inside the new thread so the choice uses the car\'s latest floor',
       ],
       answer: 1,
       why: "Two calls for car 2 mean two threads moving the same car toward different floors. Line 6 can open the door while the other thread runs line 5. A pool would not fix that. Give each car one thread and post commands to it.",
@@ -389,10 +389,10 @@ public void onTick() {
   else if (state == State.DOORS_OPEN) closeAfterDwell();
 }`,
       options: [
-        "None; enums are always better than classes for state",
+        'None: an enum is the safest way to model states, since the compiler checks every branch',
         "Every event method needs a new check; forgetting one (say, the door rule) is a safety bug",
-        "`==` on enums is wrong; it should be `equals`",
-        "`onTick` should be `synchronized`",
+        '`==` on enums compares references, so a mode loaded from config may not match; use `equals` instead',
+        '`onTick` and `onDoorButton` are not synchronized, so a new mode adds a race on `state`',
       ],
       answer: 1,
       why: "Each mode's rules are spread over every method. A new mode must touch them all, and the compiler will not flag a missed one. With state classes, a new mode is one class that must implement every event. An enum is still fine when the machine is small and stable.",
@@ -406,10 +406,10 @@ public void onTick() {
   return best;
 }`,
       options: [
-        "Nothing; it is one fewer method call",
+        'Nothing: it saves a method call, and the car picks up the new stop on its next tick',
         "A panel thread now writes the car's `TreeSet` while the car's thread reads it, breaking the one-writer rule",
-        "The dispatcher should return the floor, not the car",
-        "`add` should come before `nearest`",
+        'The dispatcher should return the floor, not the car, so the caller decides which car to command',
+        '`getStops()` returns a defensive copy, so the added stop is silently dropped and the car never stops at that floor',
       ],
       answer: 1,
       why: "`TreeSet` is not thread-safe. Line 3 runs on a panel thread while the car thread iterates the same set. A dispatcher should only choose; the system then posts a command to the car's inbox.",

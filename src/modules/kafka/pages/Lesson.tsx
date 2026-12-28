@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, Cpu, Eye, Lightbulb, PartyPopper, RotateCcw, Target, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout } from '@/shared/ui';
+import { Button, Callout, useOptionOrder } from '@/shared/ui';
+import { RevealButton } from '@/shared/ui/RevealButton';
+import { countWords } from '@/shared/progress/reveal';
 import { applyOps, describeOp, type Lesson, type Scenario } from '../data/lesson';
 import { lessonById, LESSONS } from '../data/lessons';
 import { diveById } from '../data/internals';
@@ -62,17 +64,28 @@ export function LessonPage() {
 /* ---------------- Learn: worked example with predict-before-reveal ---------------- */
 
 const graphAt = (l: Lesson, i: number) => l.learn.slice(0, i).reduce((g, s) => applyOps(g, s.ops), l.stage);
+/** First step whose prediction has not been made yet; later steps stay locked until it is (try first, L7). */
+const firstUnpredicted = (l: Lesson, predictions: Record<number, boolean>) => {
+  const k = l.learn.findIndex((s, j) => s.predict && predictions[j] === undefined);
+  return k < 0 ? l.learn.length : k;
+};
 
 function LearnView({ lesson }: { lesson: Lesson }) {
   const nav = useNavigate();
   const st = useKafka();
-  const start = Math.min(st.lessons[lesson.id]?.learnStep ?? 0, lesson.learn.length - 1);
+  const predictions = st.lessons[lesson.id]?.predictions ?? {};
+  // Older visits could jump past a prediction; resume at the first one still to make.
+  const reach = st.lessons[lesson.id]?.learnDone ? lesson.learn.length : firstUnpredicted(lesson, predictions);
+  const [start] = useState(() => Math.min(st.lessons[lesson.id]?.learnStep ?? 0, reach, lesson.learn.length - 1));
   const [i, setI] = useState(start);
   const [answer, setAnswer] = useState<number | null>(null);
   const lab = useLab(graphAt(lesson, start));
   const first = useRef(true);
   const step = lesson.learn[i];
   const names = (x: string) => lab.names[x] ?? x;
+  // Each prediction is scored once. Coming back shows the first result instead of asking again.
+  const earlier = answer === null ? predictions[i] : undefined;
+  const order = useOptionOrder(`${lesson.id}:learn:${i}`, step.predict?.options.length ?? 0);
 
   const reveal = (g: KGraph) => {
     if (step.ops?.length) lab.commit(applyOps(g, step.ops), step.ops.map((o) => describeOp(g, o, names)).join(' · '), step.internals, 'lesson');
@@ -88,7 +101,7 @@ function LearnView({ lesson }: { lesson: Lesson }) {
       first.current = false;
       lab.reset(graphAt(lesson, i));
     }
-    if (!step.predict) reveal(lab.g);
+    if (!step.predict || useKafka.getState().lessons[lesson.id]?.predictions[i] !== undefined) reveal(lab.g);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
 
@@ -97,14 +110,15 @@ function LearnView({ lesson }: { lesson: Lesson }) {
     setI(to);
   };
   const pick = (k: number) => {
-    if (answer !== null || !step.predict) return;
+    if (answer !== null || !step.predict || useKafka.getState().lessons[lesson.id]?.predictions[i] !== undefined) return;
     setAnswer(k);
     const right = k === step.predict.answer;
     st.recordPrediction(lesson.id, i, right);
     st.grade(`p:${lesson.id}:${i}`, right ? 2 : 0);
     reveal(lab.g);
   };
-  const waiting = !!step.predict && answer === null;
+  const waiting = !!step.predict && answer === null && earlier === undefined;
+  const settled = answer !== null || earlier !== undefined;
   const last = i === lesson.learn.length - 1;
 
   const left = (
@@ -116,10 +130,21 @@ function LearnView({ lesson }: { lesson: Lesson }) {
         </p>
       </div>
       <div className="flex gap-1">
-        {lesson.learn.map((s, k) => (
-          <button key={k} onClick={() => jump(k)} title={s.title} className={cn('h-1.5 flex-1 rounded-full', k < i ? 'bg-accent' : k === i ? 'bg-accent/60' : 'bg-ink/10')} />
-        ))}
+        {lesson.learn.map((s, k) => {
+          const locked = k > reach;
+          return (
+            <button
+              key={k}
+              onClick={() => !locked && jump(k)}
+              title={locked ? 'Make the earlier prediction first' : s.title}
+              aria-label={`Step ${k + 1}: ${s.title}${locked ? ' (locked: make the earlier prediction first)' : ''}`}
+              aria-disabled={locked || undefined}
+              className={cn('h-1.5 flex-1 rounded-full', k < i ? 'bg-accent' : k === i ? 'bg-accent/60' : 'bg-ink/10', locked && 'cursor-not-allowed opacity-50')}
+            />
+          );
+        })}
       </div>
+      {reach < lesson.learn.length - 1 && <p className="text-[11px] leading-snug text-faint">Later steps unlock after you make the prediction on step {reach + 1}.</p>}
       <div>
         <div className="eyebrow">
           Step {i + 1} / {lesson.learn.length}
@@ -138,31 +163,38 @@ function LearnView({ lesson }: { lesson: Lesson }) {
             <Rich text={step.predict.q} />
           </p>
           <div className="mt-2 grid gap-1">
-            {step.predict.options.map((o, k) => {
+            {order.map((k, pos) => {
+              const o = step.predict!.options[k];
               const isAns = k === step.predict!.answer;
               return (
                 <button
                   key={k}
-                  disabled={answer !== null}
+                  disabled={settled}
                   onClick={() => pick(k)}
                   className={cn(
                     'flex items-start gap-1.5 rounded-lg border px-2 py-1 text-left text-[12px] leading-snug',
-                    answer === null && 'border-line bg-surface hover:border-accent',
-                    answer !== null && isAns && 'border-ok/50 bg-ok/10',
+                    !settled && 'border-line bg-surface hover:border-accent',
+                    settled && isAns && 'border-ok/50 bg-ok/10',
                     answer === k && !isAns && 'border-bad/50 bg-bad/10',
-                    answer !== null && !isAns && answer !== k && 'border-line opacity-50',
+                    settled && !isAns && answer !== k && 'border-line opacity-50',
                   )}
                 >
-                  <span className="font-mono text-[10.5px] text-faint">{String.fromCharCode(65 + k)}</span>
+                  <span className="font-mono text-[10.5px] text-faint">{String.fromCharCode(65 + pos)}</span>
                   <span className="flex-1">
                     <Rich text={o} />
                   </span>
-                  {answer !== null && isAns && <CheckCircle2 size={13} className="shrink-0 text-ok" />}
+                  {settled && isAns && <CheckCircle2 size={13} className="shrink-0 text-ok" />}
                   {answer === k && !isAns && <XCircle size={13} className="shrink-0 text-bad" />}
                 </button>
               );
             })}
           </div>
+          {earlier !== undefined && (
+            <p className="mt-2 text-[12px] leading-relaxed text-muted">
+              <b className={earlier ? 'text-ok' : 'text-bad'}>{earlier ? 'Your first prediction was right. ' : 'Your first prediction missed. '}</b>
+              Only the first try is scored, so this is not asked again. <Rich text={step.predict.explain} />
+            </p>
+          )}
           {answer !== null && (
             <p className="mt-2 text-[12px] leading-relaxed text-muted">
               <b className={answer === step.predict.answer ? 'text-ok' : 'text-bad'}>{answer === step.predict.answer ? 'Right. ' : 'Watch the canvas. '}</b>
@@ -315,6 +347,7 @@ function ScenarioView({ lesson, mode, s }: { lesson: Lesson; mode: 'build' | 'ch
 function Recap({ lesson }: { lesson: Lesson }) {
   const grade = useKafka((s) => s.grade);
   const [shown, setShown] = useState<Record<number, boolean>>({});
+  const [tries, setTries] = useState<Record<number, string>>({});
   const next = LESSONS.find((l) => l.n === lesson.n + 1);
   return (
     <div className="h-full overflow-y-auto">
@@ -337,13 +370,30 @@ function Recap({ lesson }: { lesson: Lesson }) {
                     <Rich text={q.q} />
                   </p>
                   {shown[k] ? (
-                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-                      <Rich text={q.a} />
-                    </p>
+                    <>
+                      <p className="mt-1.5 whitespace-pre-wrap rounded-lg bg-sunken p-2 text-[12px] leading-relaxed text-muted">
+                        <b className="text-ink">You wrote: </b>
+                        {tries[k]}
+                      </p>
+                      <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
+                        <Rich text={q.a} />
+                      </p>
+                    </>
                   ) : (
-                    <Button size="xs" variant="secondary" className="mt-2" onClick={() => setShown((s) => ({ ...s, [k]: true }))}>
-                      Reveal a strong answer
-                    </Button>
+                    <div className="mt-2 space-y-1.5">
+                      <label className="block text-[12px] text-muted">
+                        Your answer (stays on this page only)
+                        <textarea
+                          rows={3}
+                          value={tries[k] ?? ''}
+                          onChange={(e) => setTries((t) => ({ ...t, [k]: e.target.value }))}
+                          className="mt-1 block w-full resize-y rounded-lg border border-line bg-paper p-2 text-[12.5px] leading-relaxed text-ink focus:border-accent"
+                        />
+                      </label>
+                      <RevealButton size="xs" variant="secondary" words={countWords(tries[k] ?? '')} onReveal={() => setShown((s) => ({ ...s, [k]: true }))}>
+                        Reveal a strong answer
+                      </RevealButton>
+                    </div>
                   )}
                 </div>
               ))}

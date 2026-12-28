@@ -1,10 +1,10 @@
 import type { Pattern } from '../../types';
-import { BATCH_PATTERNS } from './batch';
-import { INTERVIEW_PATTERNS } from './interview';
-import { LAKEHOUSE_PATTERNS } from './lakehouse';
-import { SERVING_PATTERNS } from './serving';
-import { STREAMING_PATTERNS } from './streaming';
-import { TRUST_PATTERNS } from './trust';
+import { BATCH_PATTERNS } from './batch.ts';
+import { INTERVIEW_PATTERNS } from './interview.ts';
+import { LAKEHOUSE_PATTERNS } from './lakehouse.ts';
+import { SERVING_PATTERNS } from './serving.ts';
+import { STREAMING_PATTERNS } from './streaming.ts';
+import { TRUST_PATTERNS } from './trust.ts';
 
 export const PATTERNS: Pattern[] = [
   ...BATCH_PATTERNS,

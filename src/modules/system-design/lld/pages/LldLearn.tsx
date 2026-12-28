@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Hammer, KeyRound, Play, XCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/shared/cn';
-import { Button, StepControls, Tag, useStepper } from '@/shared/ui';
+import { Button, StepControls, Tag, useOptionOrder, useStepper } from '@/shared/ui';
 import { Rich } from '../../ui/Rich';
 import { REL_KINDS, type LldProblem } from '../types';
 import { useLld } from '../store';
@@ -63,6 +63,7 @@ export function LldLearn({ p }: { p: LldProblem }) {
   const step = p.guided[i];
   const last = i === p.guided.length - 1;
   const answered = !step.predict || answers[i] !== undefined;
+  const order = useOptionOrder(`lld:${p.id}:guided:${i}`, step.predict?.options.length ?? 0);
   const upto = answered ? i : i - 1;
 
   const { classSet, relSet } = useMemo(() => {
@@ -125,7 +126,8 @@ export function LldLearn({ p }: { p: LldProblem }) {
                 <Rich text={step.predict.q} />
               </p>
               <div className="mt-2 grid gap-1.5">
-                {step.predict.options.map((o, k) => {
+                {order.map((k) => {
+                  const o = step.predict!.options[k];
                   const a = answers[i];
                   const show = a !== undefined;
                   return (

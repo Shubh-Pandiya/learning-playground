@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDown, Check, Pencil, RotateCcw } from 'lucide-react';
-import { Button, Tag } from '@/shared/ui';
+import { Button, Tag, useOptionOrder } from '@/shared/ui';
 import { useDb } from './store';
 import type { Figure as FigureData } from './types';
 import { QUESTIONS, type Question } from './questions';
@@ -50,21 +50,33 @@ export function Sketch({ id }: { id: string }) {
     <Button size="sm" onClick={() => save(id, [])} icon={<RotateCcw size={14} />}>Clear sketch</Button>
   </div>;
 }
-export function Quiz({ question, onAnswer }: { question: Question; onAnswer?: (right: boolean) => void }) {
-  const [chosen, setChosen] = useState<number>();
-  const record = useDb((s) => s.mixed);
+/**
+ * One mixed-practice question. With `scope` the first pick is saved and scored once: revisiting
+ * shows the saved pick and cannot change it. Without `scope`, `pick`/`onPick` let a page keep
+ * picks for the visit, so cycling back to a question does not re-grade it.
+ */
+export function Quiz({ question, scope, pick, onPick, onAnswer }: { question: Question; scope?: string; pick?: number; onPick?: (i: number) => void; onAnswer?: (right: boolean) => void }) {
+  const key = scope ? `${scope}:${question.id}` : undefined;
+  const saved = useDb((s) => key ? s.progress.picks?.[key] : undefined), record = useDb((s) => s.mixed);
+  const [local, setLocal] = useState<number>();
+  const chosen = key ? saved : onPick ? pick : local;
+  const order = useOptionOrder(key ?? question.id, question.options.length);
+  const choose = (i: number) => {
+    if (chosen !== undefined) return;
+    if (!key) (onPick ?? setLocal)(i);
+    record(i === question.answer, key, i); onAnswer?.(i === question.answer);
+  };
   return <div className="space-y-3">
     <Tag>{question.track}</Tag><p className="text-sm font-semibold">{question.q}</p>
-    <div className="grid gap-2">{question.options.map((option, i) => <button key={option} disabled={chosen !== undefined}
-      onClick={() => { setChosen(i); record(i === question.answer); onAnswer?.(i === question.answer); }}
+    <div className="grid gap-2">{order.map((i) => <button key={i} disabled={chosen !== undefined} onClick={() => choose(i)}
       className={`rounded-lg border p-3 text-left text-sm ${chosen !== undefined && i === question.answer ? 'border-ok bg-ok/10' : chosen === i ? 'border-warn bg-warn/10' : 'border-line hover:border-accent'}`}>
-      {chosen !== undefined && i === question.answer && <Check size={14} className="mr-1 inline text-ok" />}{option}
+      {chosen !== undefined && i === question.answer && <Check size={14} className="mr-1 inline text-ok" />}{question.options[i]}
     </button>)}</div>
-    {chosen !== undefined && <p role="status" className="text-sm leading-relaxed text-muted">{chosen === question.answer ? 'Correct. ' : 'Compare your choice. '}{question.why} <Link className="text-accent underline" to={`/databases/learn/${question.lesson}`}>Revisit the mechanism</Link></p>}
+    {chosen !== undefined && <p role="status" className="text-sm leading-relaxed text-muted">{chosen === question.answer ? 'Correct. ' : 'Compare your choice. '}{question.why} {key && <span className="text-faint">Your first pick is the one that counts. </span>}<Link className="text-accent underline" to={`/databases/learn/${question.lesson}`}>Revisit the mechanism</Link></p>}
   </div>;
 }
-export function MixedPair({ offset, onComplete }: { offset: number; onComplete: () => void }) {
-  const [answers, setAnswers] = useState(0);
-  const start = Math.floor(offset / 2) % (QUESTIONS.length / 2) * 2;
-  return <div className="space-y-4">{QUESTIONS.slice(start, start + 2).map((q) => <Quiz key={q.id} question={q} onAnswer={() => { setAnswers((n) => n + 1); if (answers >= 1) onComplete(); }} />)}</div>;
+export function MixedPair({ scope, offset, onComplete }: { scope: string; offset: number; onComplete: () => void }) {
+  const start = Math.floor(offset / 2) % (QUESTIONS.length / 2) * 2, set = QUESTIONS.slice(start, start + 2);
+  const done = () => set.every((q) => useDb.getState().progress.picks?.[`${scope}:${q.id}`] !== undefined);
+  return <div className="space-y-4">{set.map((q) => <Quiz key={q.id} question={q} scope={scope} onAnswer={() => { if (done()) onComplete(); }} />)}</div>;
 }

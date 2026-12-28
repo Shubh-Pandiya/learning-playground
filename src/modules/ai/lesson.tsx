@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { Button, Callout, Card, CodeBlock, Tag } from '@/shared/ui';
+import { Button, Callout, Card, CodeBlock, Tag, useOptionOrder } from '@/shared/ui';
 import { LESSONS } from './curriculum';
 import { useAI } from './store';
 import type { Lesson } from './types';
@@ -11,7 +11,8 @@ export const quizId = (lesson: Lesson, i: number) => `${lesson.id}:${i}`;
 export function Question({ lesson, index, review = false }: { lesson: Lesson; index: number; review?: boolean }) {
   const state = useAI(), q = lesson.quiz[index];
   const [answer, setAnswer] = useState<number | null>(null);
-  return <Card className="space-y-4"><Tag>{review ? 'Spaced retrieval' : 'Quiz after teaching'}</Tag><h3 className="font-semibold">{q.prompt}</h3><div className="grid gap-2">{q.options.map((option, i) => <Button key={option} disabled={answer !== null} active={answer === i} className="h-auto min-h-11 justify-start whitespace-normal py-3 text-left" onClick={() => { setAnswer(i); state.grade(quizId(lesson, index), i === q.answer); }}>{String.fromCharCode(65 + i)}. {option}</Button>)}</div>
+  const order = useOptionOrder(`ai:quiz:${quizId(lesson, index)}`, q.options.length);
+  return <Card className="space-y-4"><Tag>{review ? 'Spaced retrieval' : 'Quiz after teaching'}</Tag><h3 className="font-semibold">{q.prompt}</h3><div className="grid gap-2">{order.map((i, pos) => [i, pos, q.options[i]] as const).map(([i, pos, option]) => <Button key={option} disabled={answer !== null} active={answer === i} className="h-auto min-h-11 justify-start whitespace-normal py-3 text-left" onClick={() => { setAnswer(i); state.grade(quizId(lesson, index), i === q.answer); }}>{String.fromCharCode(65 + pos)}. {option}</Button>)}</div>
     {answer !== null && <div role="status"><Callout tone={answer === q.answer ? 'ok' : 'warn'} title={answer === q.answer ? 'Correct — now explain why' : `Not yet. Answer: ${q.options[q.answer]}`}>{q.why} {answer === q.answer ? 'Review is scheduled after a gap.' : 'This question returns in 10 minutes. Revisit the mechanism before retrying.'}</Callout></div>}
   </Card>;
 }

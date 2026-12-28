@@ -389,10 +389,10 @@ public class FakePaymentGateway implements PaymentGateway {
   return new Booking(show, seats, userId, pricing.price(show, seats));
 }`,
       options: [
-        "Yes; `synchronized` makes the method atomic",
+        'Yes: `synchronized` makes the hold atomic, so no two users can hold B7 at once',
         "No; each instance has its own lock and its own map, so two instances can both hold B7",
-        "Yes, as long as the map is a `ConcurrentHashMap`",
-        "No, but only because `isAvailable` is not synchronized",
+        'Yes, as long as the hold map is a `ConcurrentHashMap` that all three instances read from',
+        'No, but only because `isAvailable` is read outside the lock and can see a stale seat',
       ],
       answer: 1,
       why: "A JVM lock only protects one process. User A hits instance 1 and user B hits instance 2: both see B7 free. On one instance it also makes every show wait on one lock. Use a shared hold store like Redis `SET NX PX`.",
@@ -409,10 +409,10 @@ public class FakePaymentGateway implements PaymentGateway {
   return true;
 }`,
       options: [
-        "Nothing; `putIfAbsent` is atomic",
+        'Nothing: `putIfAbsent` is atomic, so whoever clicks the first seat first always ends up with the whole set of seats',
         "A failed call keeps the seats it already took, so they stay blocked; and unsorted order lets two users each grab half",
-        "It should use `put` instead of `putIfAbsent`",
-        "It only fails if the list has duplicates",
+        'It should use `put`, so a user who clicks again can refresh their own hold instead of failing',
+        'It only fails when the list has duplicate ids, because the second putIfAbsent finds the user\'s own hold',
       ],
       answer: 1,
       why: "A clicks B7 then B8; C clicks B8 then B7. A gets B7, C gets B8, and both fail. Line 4 returns without releasing what was taken, and there is no expiry. Sort the ids, roll back on failure, and store an expiry.",
@@ -426,10 +426,10 @@ public class FakePaymentGateway implements PaymentGateway {
   }
 }`,
       options: [
-        "Nothing; the old hold is already gone",
+        'Nothing: the old hold already expired, so remove finds no entry and does nothing',
         "It deletes B's hold on B7, so a third user can take the seat B is paying for",
-        "It throws because the key belongs to B",
-        "It is fine because `remove` is atomic",
+        'It throws, because the key now belongs to B and remove checks the stored owner',
+        'It is safe, because `remove` is atomic and only affects this user\'s own seats',
       ],
       answer: 1,
       why: "Line 3 deletes whatever hold is there, whoever owns it. Check the owner in the same atomic step: `computeIfPresent` returning null only for your own hold. In Redis, a small Lua script compares then deletes.",

@@ -3,7 +3,7 @@ import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
-import { Button, Callout, CodeBlock, useDragSensors } from '@/shared/ui';
+import { Button, Callout, CodeBlock, useDragSensors, useOptionOrder } from '@/shared/ui';
 import type { RecallGrade } from '@/shared/progress';
 import type { Question, Topic } from './data';
 import { useJava } from './store';
@@ -34,7 +34,9 @@ function Ratings({ correct, disabled, onGrade }: { correct: boolean; disabled: b
   );
 }
 
-export function Prediction({ question, onGraded }: { question: Question; onGraded: GradeHandler }) {
+/** `seed` keeps the option shuffle stable; Question has no id, so callers without one fall back to the prompt. */
+export function Prediction({ question, onGraded, seed }: { question: Question; onGraded: GradeHandler; seed?: string }) {
+  const order = useOptionOrder(seed ?? `java:q:${question.prompt}`, question.options.length);
   const [choice, setChoice] = useState<number | null>(null);
   const [confident, setConfident] = useState<boolean | null>(null);
   const [checked, setChecked] = useState(false);
@@ -44,10 +46,10 @@ export function Prediction({ question, onGraded }: { question: Question; onGrade
     <div className="space-y-4">
       <h3 className="font-mono font-semibold">{question.prompt}</h3>
       <div className="grid gap-2" role="group" aria-label="Answer choices">
-        {question.options.map((option, i) => (
+        {order.map((i, pos) => [i, pos, question.options[i]] as const).map(([i, pos, option]) => (
           <button key={option} type="button" aria-pressed={choice === i} disabled={checked} onClick={() => setChoice(i)}
             className={`rounded-lg border p-3 text-left text-sm transition-colors disabled:cursor-default ${choice === i ? 'border-accent bg-accent/10' : 'border-line bg-surface hover:border-accent/50'}`}>
-            <span className="mr-2 font-mono text-muted">{String.fromCharCode(65 + i)}.</span>{option}
+            <span className="mr-2 font-mono text-muted">{String.fromCharCode(65 + pos)}.</span>{option}
           </button>
         ))}
       </div>
@@ -149,6 +151,6 @@ export function Incident({ topic, onGraded }: { topic: Topic; onGraded: GradeHan
   return <div className="space-y-4">
     <Callout tone="info" title="Production evidence"><p className="text-sm">{topic.drill.evidence}</p></Callout>
     {topic.drill.code && <CodeBlock language="java" code={topic.drill.code} />}
-    <Prediction question={topic.drill} onGraded={onGraded} />
+    <Prediction question={topic.drill} onGraded={onGraded} seed={`java:${topic.id}:drill`} />
   </div>;
 }

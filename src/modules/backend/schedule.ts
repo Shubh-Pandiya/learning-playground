@@ -20,6 +20,8 @@ export interface Progress {
   units: Record<string, UnitProgress>; designs: Record<string, DesignProgress>; lastActive?: string;
   drafts: Record<string, string>; canvases: Record<string, { x: number; y: number }[][]>;
   mixed: { right: number; total: number };
+  /** First scored pick per mixed-practice question (original option index). Optional: older saves lack it. */
+  picks?: Record<string, number>;
 }
 export const emptyProgress = (): Progress => ({ units: {}, designs: {}, drafts: {}, canvases: {}, mixed: { right: 0, total: 0 } });
 export const emptyUnit = (): UnitProgress => ({ steps: [], rung: 0, lapses: 0 });

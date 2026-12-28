@@ -9,12 +9,12 @@ import { useBackend } from '../store';
 import { Page, Panel, Quiz } from '../ui';
 
 export function Mixed() {
-  const [index, setIndex] = useState(0), p = useBackend((s) => s.progress);
+  const [index, setIndex] = useState(0), p = useBackend((s) => s.progress), [picks, setPicks] = useState<Record<string, number>>({});
   // Jump across the curriculum before returning to adjacent lessons.
   const order = Array.from({ length: 12 }, (_, i) => [i * 3, ((i + 4) % 12) * 3 + 1, ((i + 8) % 12) * 3 + 2]).flat();
   const q = QUESTIONS[order[index]];
   return <Page title="Mixed backend decisions" sub="Switch between distinct competency areas. Decide from the workload and failure mode, not the last tool you read about.">
-    <Panel title={`Question ${index + 1} / ${QUESTIONS.length}`}><Quiz key={q.id} question={q} /><Button className="mt-4" onClick={() => setIndex((n) => (n + 1) % QUESTIONS.length)}>Next problem type</Button></Panel>
+    <Panel title={`Question ${index + 1} / ${QUESTIONS.length}`}><Quiz key={q.id} question={q} pick={picks[q.id]} onPick={(i) => setPicks((m) => ({ ...m, [q.id]: i }))} /><Button className="mt-4" onClick={() => setIndex((n) => (n + 1) % QUESTIONS.length)}>Next problem type</Button></Panel>
     <p className="text-sm text-muted">{p.mixed.right}/{p.mixed.total} choices correct across practice. Repetition is practice, not an exam score.</p>
   </Page>;
 }

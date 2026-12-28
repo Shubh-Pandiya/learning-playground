@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Brain, Building2, CheckCircle2, Eye, Footprints, HelpCircle, X } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, StepControls, Tag, useStepper } from '@/shared/ui';
+import { Button, Callout, StepControls, Tag, useOptionOrder, useStepper } from '@/shared/ui';
 import { COMPONENTS } from '../data/components';
 import { diffEval } from '../engine/diff';
 import { evaluate, nodeFeedback } from '../engine/evaluate';
@@ -50,6 +50,7 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
 
   const answered = answers[step];
   const revealed = !st.predict || answered !== undefined;
+  const order = useOptionOrder(`sd:${p.id}:guided:${step}`, st.predict?.options.length ?? 0);
 
   useEffect(() => {
     setGuidedStep(p.id, step);
@@ -153,7 +154,8 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
                     <Rich text={st.predict.question} />
                   </p>
                   <div className="mt-2 grid gap-1.5">
-                    {st.predict.options.map((o, i) => {
+                    {order.map((i) => {
+                      const o = st.predict!.options[i];
                       const isAns = i === st.predict!.answer;
                       const picked = answered === i;
                       return (

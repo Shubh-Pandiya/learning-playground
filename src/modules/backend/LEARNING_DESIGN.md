@@ -10,7 +10,7 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 
 | rule | status | evidence | next step |
 |---|---|---|---|
-| L1 | met | Predict step gates the study view. "Interview mastery" shows 5 rapid-fire probes per lesson (`rapid`) that differ from the study points; `course.test.ts` enforces this. | — |
+| L1 | met | Predict step gates the study view. Every reveal (recall, explain, scenarios, lab expected observation) stays locked until a 15+ word attempt (`REVEAL_MIN_WORDS`, `RevealButton`); review locks Study until recall is recorded; mix picks are scored once and saved (`progress.picks`). "Interview mastery" shows 5 rapid-fire probes per lesson (`rapid`) that differ from the study points; `course.test.ts` enforces this. | — |
 | L2 | met | `schedule.ts`: `LADDER = [1, 3, 7, 21]`, lapse returns tomorrow; due reviews reported to home. |  |
 | L3 | met | `schedule.ts` `interleave()` and the Mix step (`MixedPair`). |  |
 | L4 | partial | Capstones have worked/faded/solo modes; lessons do not. | Add a short worked example then a faded exercise to each lesson. |

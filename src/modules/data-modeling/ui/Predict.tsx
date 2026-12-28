@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Eye, HelpCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
+import { useOptionOrder } from '@/shared/ui';
 import type { Predict } from '../types';
 import { Rich } from './Rich';
 
@@ -13,12 +14,16 @@ export function PredictCard({
   answered: controlled,
   onAnswer,
   className,
+  seed,
 }: {
   predict: Predict;
+  /** Stable id for the option shuffle; defaults to the question text (Predict has no id). */
+  seed?: string;
   answered?: number;
   onAnswer?: (index: number, right: boolean) => void;
   className?: string;
 }) {
+  const order = useOptionOrder(seed ?? predict.question, predict.options.length);
   const [local, setLocal] = useState<number | undefined>(undefined);
   const answered = controlled ?? local;
   const answer = (i: number) => {
@@ -35,7 +40,8 @@ export function PredictCard({
         <Rich text={predict.question} />
       </p>
       <div className="mt-2 grid gap-1.5">
-        {predict.options.map((o, i) => {
+        {order.map((i) => {
+          const o = predict.options[i];
           const isAns = i === predict.answer;
           const picked = answered === i;
           return (

@@ -408,10 +408,10 @@ class FareConfig {
   }
 }`,
       options: [
-        'Nothing; volatile makes it thread-safe',
+        'Nothing: `volatile` makes the read and the write visible to every thread at once, so the second caller sees RESERVED',
         'Check-then-act: two threads can both see AVAILABLE before either writes, and both return true',
-        'Instant.now() can go backwards',
-        'The method should return void',
+        'Instant.now() can jump back after an NTP sync, so a fresh lease looks expired and is reused',
+        'The state object is replaced, not mutated, so a thread holding the old AVAILABLE object keeps using it',
       ],
       answer: 1,
       why: "`volatile` makes each read and write visible, but the check and the write are two steps. Another thread can slip in between. Use `compareAndSet(AVAILABLE, lease)`, which checks and writes as one atomic step.",
@@ -425,10 +425,10 @@ public boolean tryReserve() { return reserved.compareAndSet(false, true); }
 public void expire()        { reserved.set(false); }
 public boolean confirm()    { return reserved.get(); }   // still reserved? accept`,
       options: [
-        'Nothing; AtomicBoolean is atomic',
-        'After the timeout, rider B reserves D. D\'s late accept for rider A sees true and succeeds, so D is booked for both A and B',
-        'expire() should use compareAndSet(true, false)',
-        'confirm() should throw when not reserved',
+        'Nothing: AtomicBoolean is atomic, so a late accept fails once expire() has reset the flag',
+        'After the timeout, rider B reserves D. D\'s late accept for rider A sees true and succeeds, so D is booked twice',
+        'expire() races with tryReserve(); making it a compareAndSet(true, false) instead of a plain set closes the double booking',
+        'confirm() only reads the flag; it should throw when not reserved, so late accepts are rejected',
       ],
       answer: 1,
       why: "A boolean cannot tell whose reservation it is. Store the request id in the reservation and CAS from that exact value. Then a late accept for A finds RESERVED(reqB) and fails. Making `expire` a CAS alone does not fix it.",
@@ -449,10 +449,10 @@ public class TripService {
   }
 }`,
       options: [
-        'synchronized is slower than ReentrantLock',
-        'One lock makes every request in the city wait, including the slow index query. And with two service instances it prevents nothing',
-        'The loop should use an iterator',
-        'notifier.offer must be called before markReserved',
+        'synchronized is much slower than ReentrantLock under contention; switching locks fixes the timeouts',
+        'One lock serialises every request in the city, slow matching included; and with two instances it prevents nothing',
+        'The loop over candidates throws ConcurrentModificationException when drivers go offline mid-scan',
+        'markReserved should come after notifier.offer, so a driver is only marked reserved once they have seen the trip',
       ],
       answer: 1,
       why: "A JVM lock only covers one process, and it serialises all requests at peak. Reserve per driver with a CAS, or with a conditional DB update or a Redis `SET NX PX` lease across instances.",

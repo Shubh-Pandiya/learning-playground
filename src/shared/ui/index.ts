@@ -13,3 +13,4 @@ export { CodeBlock, type CodeBlockProps } from './CodeBlock';
 export { ThemeToggle } from './ThemeToggle';
 export { useDragSensors } from './useDragSensors';
 export { ResetProgressButton, type ResetProgressButtonProps } from './ResetProgressButton';
+export { optionOrder, useOptionOrder } from './optionOrder';

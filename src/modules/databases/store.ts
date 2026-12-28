@@ -11,7 +11,8 @@ interface Store {
   review: (id: string, pass: boolean) => void;
   studied: (id: string) => void;
   attempt: (id: string, attempt: Omit<Attempt, 'score'>) => void;
-  mixed: (right: boolean) => void;
+  /** Scores a mixed-practice pick once; later picks for the same question are ignored. */
+  mixed: (right: boolean, question?: string, pick?: number) => void;
 }
 export const useDb = createPersistedStore<Store>('db', 'progress', (set) => ({
   progress: emptyProgress(),
@@ -33,7 +34,11 @@ export const useDb = createPersistedStore<Store>('db', 'progress', (set) => ({
     const a = { ...attempt, score: scoreAttempt(attempt.covered, c) };
     set((s) => ({ progress: { ...s.progress, lastActive: a.at, designs: { ...s.progress.designs, [id]: recordAttempt(s.progress.designs[id], a) } } }));
   },
-  mixed: (right) => set((s) => ({ progress: { ...s.progress, lastActive: new Date().toISOString(), mixed: { right: s.progress.mixed.right + Number(right), total: s.progress.mixed.total + 1 } } })),
+  mixed: (right, question, pick) => set((s) => {
+    if (question !== undefined && s.progress.picks?.[question] !== undefined) return s;
+    const picks = question !== undefined && pick !== undefined ? { ...s.progress.picks, [question]: pick } : s.progress.picks;
+    return { progress: { ...s.progress, lastActive: new Date().toISOString(), mixed: { right: s.progress.mixed.right + Number(right), total: s.progress.mixed.total + 1 }, ...(picks ? { picks } : {}) } };
+  }),
 }), {
   partialize: (s) => ({ progress: s.progress }),
   merge: (persisted, current) => {

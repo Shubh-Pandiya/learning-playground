@@ -234,20 +234,20 @@ SELECT id, owner, balance FROM accounts ORDER BY id;`,
         bugLines: [6],
         options: [
           {
-            text: 'The write uses a value computed from a stale read, so B’s deposit is overwritten (lost update). Do it as one guarded, relative UPDATE.',
+            text: 'The write uses a value from a stale read, so B’s deposit is overwritten (lost update). Use one guarded UPDATE.',
             correct: true,
             why: '`SET balance = balance - 80 WHERE id = 1 AND balance >= 80` is re-evaluated on the newest row version after B commits: 150 − 80 = 70, nothing lost.',
           },
           {
-            text: 'Being inside a transaction already prevents this; the bug is elsewhere.',
+            text: 'Being inside a transaction already prevents this, because the row stays locked from the SELECT until the commit.',
             why: 'A transaction makes A all-or-nothing; under Read Committed it does not stop B from committing between A’s read and write.',
           },
           {
-            text: 'Request A should use READ UNCOMMITTED so it sees B’s deposit.',
+            text: 'Request A should use READ UNCOMMITTED, so it sees B’s deposit before writing.',
             why: 'Postgres has no dirty reads, and B commits after A’s read anyway; no isolation level makes a stale constant correct.',
           },
           {
-            text: 'The SELECT should be `SELECT *` to read the latest version.',
+            text: 'The SELECT should be `SELECT *`, so Postgres reads the latest row version.',
             why: 'Column lists don’t change which version is read; the problem is the time gap between read and write.',
           },
         ],
@@ -274,20 +274,20 @@ ORDER BY id;`,
         bugLines: [6],
         options: [
           {
-            text: 'The total and the details come from two different snapshots (read skew); compute the total in the same statement with `SUM(balance) OVER ()`.',
+            text: 'The total and the rows come from two snapshots (read skew); compute the total with `SUM(balance) OVER ()`.',
             correct: true,
             why: 'One statement = one snapshot under Read Committed, so shares always sum to 100 %. Alternatively run both statements in a REPEATABLE READ transaction.',
           },
           {
-            text: 'Integer division truncates the percentages.',
+            text: 'Integer division truncates the percentages, so the shares don’t add up.',
             why: '`100.0 * balance` is numeric, so the division is exact enough; the numbers are wrong because the total is stale.',
           },
           {
-            text: 'round(…, 1) accumulates rounding errors.',
+            text: 'round(…, 1) accumulates rounding error across many accounts.',
             why: 'Rounding moves totals by tenths, not by 33 percentage points.',
           },
           {
-            text: 'The report needs `SELECT … FOR UPDATE` to block deposits.',
+            text: 'The report needs `SELECT … FOR UPDATE` so deposits can’t change rows.',
             why: 'Locking every account to produce a report would stall payments; a consistent snapshot gives the same correctness without blocking anyone.',
           },
         ],
@@ -566,20 +566,20 @@ SELECT id, status FROM orders WHERE id IN (7, 12) ORDER BY id;`,
         bugLines: [2],
         options: [
           {
-            text: 'The read takes no lock, so both workers pick order 7; claim inside one UPDATE with a `FOR UPDATE SKIP LOCKED` subquery.',
+            text: 'The read takes no lock, so both workers pick order 7; claim in one UPDATE with FOR UPDATE SKIP LOCKED.',
             correct: true,
             why: 'Each worker then locks a different pending row: A gets 7, B skips it and gets 12. Both are processed exactly once and nobody waits.',
           },
           {
-            text: 'Add `FOR UPDATE` (without SKIP LOCKED) to the SELECT.',
+            text: 'Add `FOR UPDATE` (without SKIP LOCKED) to the SELECT, so the second worker blocks and then claims the next free order.',
             why: 'Prevents the double claim only if the UPDATE re-checks status, and B waits for A’s whole transaction — two replicas, one worker’s throughput.',
           },
           {
-            text: 'Run the workers under SERIALIZABLE.',
+            text: 'Run the workers under SERIALIZABLE, so concurrent claims never conflict.',
             why: 'One worker would fail with 40001 and retry — correct, but it turns every collision into an aborted transaction instead of simply taking the next job.',
           },
           {
-            text: 'ORDER BY ordered_at is non-deterministic; that is why orders are processed twice.',
+            text: 'ORDER BY ordered_at is non-deterministic, which is why orders are processed twice.',
             why: 'The tie-break by id makes it deterministic — and determinism is exactly why both workers pick the same row.',
           },
         ],
@@ -611,20 +611,20 @@ FROM accounts WHERE id IN (1, 2) ORDER BY id;`,
         bugLines: [2],
         options: [
           {
-            text: 'Write skew: the check reads rows it doesn’t lock, and T1/T2 write different rows, so snapshot isolation sees no conflict. Lock both rows (FOR UPDATE) before checking, or use SERIALIZABLE.',
+            text: 'Write skew: the check reads rows it doesn’t lock and T1/T2 write different rows. Lock both rows first, or use SERIALIZABLE.',
             correct: true,
             why: 'With `FOR UPDATE` on both rows (in id order) T2 waits for T1, then (Read Committed) re-reads 110 and refuses. Under SERIALIZABLE, SSI aborts one transaction with 40001 instead.',
           },
           {
-            text: 'Repeatable Read should have raised 40001 — this is a Postgres bug.',
+            text: 'Repeatable Read should have raised 40001 here; this is a Postgres bug in snapshot checks.',
             why: 'Repeatable Read only errors when two transactions update the same row; here they update different rows.',
           },
           {
-            text: 'Use READ COMMITTED so T2 sees T1’s update.',
+            text: 'Use READ COMMITTED, so T2’s check sees T1’s update before it decides.',
             why: 'T1 hasn’t committed when T2 checks; under Read Committed both checks still see 150.',
           },
           {
-            text: 'The UPDATEs need `RETURNING balance`.',
+            text: 'The UPDATEs need `RETURNING balance`, so the app sees the new total and can roll back.',
             why: 'Returning the new balance doesn’t stop the second withdrawal; the decision was already made on stale data.',
           },
         ],
@@ -955,20 +955,20 @@ SELECT id, name, email FROM users WHERE lower(email) = 'kim@mail.com' ORDER BY i
         bugLines: [2, 3],
         options: [
           {
-            text: 'Check-then-insert races: neither check can see the other’s uncommitted insert. Enforce it with a unique index on lower(email) and `ON CONFLICT DO NOTHING`.',
+            text: 'Check-then-insert races: neither check sees the other’s uncommitted insert. Use a unique index and ON CONFLICT.',
             correct: true,
             why: 'The unique index is the only check that sees concurrent uncommitted inserts (the second inserter waits on the first, then conflicts). ON CONFLICT turns that into a clean no-op instead of a 500.',
           },
           {
-            text: 'The check should use `email = …` instead of `lower(email)`.',
+            text: 'The check should use `email = …`, because `lower(email)` can’t use the index.',
             why: 'That makes it worse: `Kim@Mail.com` would pass even a serial check. Case-insensitivity is right; the timing is the bug.',
           },
           {
-            text: 'Wrap the check and insert in a transaction.',
+            text: 'Wrap the check and insert in one transaction so they run atomically.',
             why: 'Under Read Committed both transactions still see no Kim and both insert; a transaction alone doesn’t serialize them.',
           },
           {
-            text: 'Use `count(1)` — `count(*)` misses rows with NULLs.',
+            text: 'Use `count(1)`, because `count(*)` skips rows with NULLs.',
             why: '`count(*)` counts rows regardless of NULLs; it is equivalent here.',
           },
         ],
@@ -1005,20 +1005,20 @@ ORDER BY email;`,
         bugLines: [5],
         options: [
           {
-            text: 'DO UPDATE applies unconditionally, so an older feed version (Eli, 03-21 09:00) overwrites a newer edit (12:00). Guard with `WHERE users.updated_at < EXCLUDED.updated_at`.',
+            text: 'DO UPDATE runs unconditionally, so an older feed version overwrites a newer edit. Guard on updated_at.',
             correct: true,
             why: 'With the guard, eli’s stale row is skipped while ivan’s newer row (03-22) still applies, and kim/lea are inserted. Re-runs and out-of-order delivery become harmless.',
           },
           {
-            text: 'DISTINCT ON picks the wrong version per email.',
+            text: 'DISTINCT ON picks the oldest staged version per email, so stale rows from the feed are what reach the upsert.',
             why: '`ORDER BY lower(email), updated_at DESC` keeps the newest staged version — the problem is comparing it with the target’s version.',
           },
           {
-            text: 'It should be DO NOTHING so existing users are never touched.',
+            text: 'It should be DO NOTHING so existing users are never overwritten by the feed.',
             why: 'Then legitimate newer changes (ivan’s country) would never arrive.',
           },
           {
-            text: 'The conflict target should be the primary key id.',
+            text: 'The conflict target should be the primary key id, not the email.',
             why: 'Staged rows don’t know user ids; email is the natural key that identifies the person.',
           },
         ],

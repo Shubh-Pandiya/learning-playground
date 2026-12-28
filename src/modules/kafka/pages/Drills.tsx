@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Calculator, CheckCircle2, ClipboardCheck, FileWarning, Scale, Siren, Wrench, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout } from '@/shared/ui';
+import { Button, Callout, useOptionOrder } from '@/shared/ui';
 import { applyOps, describeOp } from '../data/lesson';
 import { DECISIONS, INCIDENTS, SIZING, SPOT } from '../data/drills';
 import { useKafka } from '../store';
@@ -102,6 +102,7 @@ function IncidentDrill({ id, nextLink }: { id: string; nextLink: React.ReactNode
   const st = useKafka();
   const lab = useLab(inc.graph, { initialChaos: { ...NO_CHAOS, ...inc.chaos } });
   const [ans, setAns] = useState<number | null>(null);
+  const order = useOptionOrder(`kafka:incident:${inc.id}`, inc.options.length);
   const [fixed, setFixed] = useState(false);
   const pick = (k: number) => {
     if (ans !== null) return;
@@ -141,7 +142,8 @@ function IncidentDrill({ id, nextLink }: { id: string; nextLink: React.ReactNode
           <Rich text={inc.question} />
         </p>
         <div className="mt-1.5 grid gap-1">
-          {inc.options.map((o, k) => {
+          {order.map((k) => {
+            const o = inc.options[k];
             const isAns = k === inc.answer;
             return (
               <button
@@ -338,6 +340,7 @@ function DecisionDrill({ id, nextLink }: { id: string; nextLink: React.ReactNode
   const rec = useKafka((x) => x.recordDrill);
   const [pick, setPick] = useState<number | null>(null);
   useEffect(() => setPick(null), [id]);
+  const order = useOptionOrder(`kafka:decision:${d.id}`, d.options.length);
   const tone = { best: 'border-ok/50 bg-ok/10', ok: 'border-warn/50 bg-warn/10', bad: 'border-bad/50 bg-bad/10' };
   return (
     <Scroll>
@@ -345,7 +348,7 @@ function DecisionDrill({ id, nextLink }: { id: string; nextLink: React.ReactNode
         <Rich text={d.scenario} />
       </h2>
       <div className="grid gap-2">
-        {d.options.map((o, k) => (
+        {order.map((k) => [k, d.options[k]] as const).map(([k, o]) => (
           <button
             key={k}
             disabled={pick !== null}
