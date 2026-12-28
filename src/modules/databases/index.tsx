@@ -1,8 +1,8 @@
 import { Component, useMemo, type ReactNode } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { useReportProgress } from '@/shared/progress';
+import { makeSchedule, useReportProgress } from '@/shared/progress';
 import { useDb } from './store';
-import { done, nextStep, revisionPlan, ROADMAP, stepPath } from './schedule';
+import { done, nextStep, revisionPlan, revisionSchedule, ROADMAP, stepPath } from './schedule';
 import { Home } from './pages/Home';
 import { Lesson } from './pages/Lesson';
 import { Design } from './pages/Design';
@@ -27,6 +27,7 @@ export function ProgressReporter() {
       resume: next ? { label: next.title, path: stepPath(next) } : { label: 'Database revision', path: '/databases' },
       reviews: rev.items.map((r) => ({ label: `Revise: ${ROADMAP.find((s) => s.id === r.id)?.title}`, path: `${stepPath(r)}${r.kind === 'lesson' && r.review ? '?review=1' : ''}`, kind: 'review' as const, minutes: r.kind === 'design' ? 35 : 5, detail: r.reason.join(' · ') })),
       nextSteps: next ? [{ label: `Learn: ${next.title}`, path: stepPath(next), kind: 'learn' as const, minutes: next.kind === 'design' ? 35 : 15, detail: 'Self-paced SDE + DE database roadmap' }] : [],
+      schedule: makeSchedule(revisionSchedule(p)),
     };
   }, [p]);
   useReportProgress('databases', summary);

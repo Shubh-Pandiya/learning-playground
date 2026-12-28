@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Building2, Cpu, Minus, Plus, RotateCcw, Skull, Trash2, Zap } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, SidePanel, Tag } from '@/shared/ui';
+import { Button, Callout, Tag } from '@/shared/ui';
+import { SidePanel } from '@/shared/ui/SidePanel';
 import { COMPONENTS, isSource } from '../data/components';
 import { getInternals } from '../internals';
 import { InternalsView } from '../internals/InternalsView';

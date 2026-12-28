@@ -1,6 +1,7 @@
 import { LESSONS, LOOP, type LoopStep } from './curriculum.ts';
 import { CAPSTONES, DIMS } from './capstones.ts';
 import type { Dim } from './types.ts';
+import type { ScheduledReview } from '../../shared/progress/reviewSchedule.ts';
 
 const DAY = 86_400_000;
 export const LADDER = [1, 3, 7, 21] as const;
@@ -117,4 +118,45 @@ export function scoreAttempt(covered: Attempt['covered'], capstone: typeof CAPST
   const total = DIMS.reduce((n, d) => n + capstone.ref[d.id].length, 0);
   const count = DIMS.reduce((n, d) => n + new Set((covered[d.id] ?? []).filter((i) => Number.isInteger(i) && i >= 0 && i < capstone.ref[d.id].length)).size, 0);
   return Math.round(count / total * 100);
+}
+const startOfDay = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/**
+ * Every item `revisionPlan` counts, with the time it becomes due, for the home page's review
+ * schedule. A dated review/redo counts from the start of its day (the plan counts anything due by
+ * the end of today); retained units and passed designs come back REFRESH_DAYS after they were
+ * last touched; a lesson behind a weak rubric dimension is due from the attempt that exposed it.
+ */
+export function revisionSchedule(p: Progress) {
+  const weak = new Set<string>();
+  let weakSince = 0;
+  const strength: Partial<Record<Dim, [number, number]>> = {};
+  for (const c of CAPSTONES) {
+    const attempts = p.designs[c.id]?.attempts ?? [], a = attempts[attempts.length - 1];
+    if (!a) continue;
+    weakSince = Math.max(weakSince, time(a.at));
+    for (const { id } of DIMS) {
+      const prev = strength[id] ?? [0, 0];
+      strength[id] = [prev[0] + (a.covered[id]?.length ?? 0), prev[1] + c.ref[id].length];
+    }
+  }
+  for (const { id } of DIMS) { const s = strength[id]; if (s && s[1] >= 2 && s[0] / s[1] < 0.5) weak.add(DIM_LESSON[id]); }
+  const out: ScheduledReview[] = [];
+  for (const l of LESSONS) {
+    const u = p.units[l.id], learned = !!u?.learnedAt;
+    const spaced = learned && u.due ? startOfDay(time(u.due)) : Infinity;
+    const refresh = learned && u.rung >= 4 ? Math.max(time(u.learnedAt), time(u.lastActive), time(u.lastReview)) + REFRESH_DAYS * DAY : Infinity;
+    const weakDue = weak.has(l.id) ? weakSince : Infinity;
+    const due = Math.min(spaced, refresh, weakDue);
+    if (due === Infinity) continue;
+    const why = due === spaced ? 'Spaced review' : due === refresh ? 'Refresh after retention' : 'Your latest designs are weak here';
+    out.push({ label: `Revise: ${l.title}`, path: `${stepPath({ id: l.id, kind: 'lesson' })}${learned ? '?review=1' : ''}`, kind: 'review', minutes: 5,
+      detail: [why, ...(u?.lapses ? [`Forgotten ${u.lapses} times before`] : [])].join(' · '), due });
+  }
+  for (const c of CAPSTONES) {
+    const d = p.designs[c.id], a = d?.attempts[d.attempts.length - 1]; if (!a) continue;
+    const due = d.redo ? startOfDay(time(d.redo)) : d.redo === undefined ? time(a.at) + REFRESH_DAYS * DAY : Infinity;
+    if (due === Infinity) continue;
+    out.push({ label: `Revise: ${c.title}`, path: stepPath({ id: c.id, kind: 'design' }), kind: 'review', minutes: 35, detail: `${d.redo ? 'Timed redo' : 'Refresh a passed design'} · Last score ${a.score}%`, due });
+  }
+  return out;
 }

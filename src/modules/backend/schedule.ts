@@ -1,6 +1,7 @@
 import { LESSONS, LOOP, type LoopStep } from './curriculum.ts';
 import { CAPSTONES, DIMS, getCapstone } from './capstones.ts';
 import type { Capstone, Dim } from './types.ts';
+import { makeSchedule, type ReviewSchedule, type ScheduledReview } from '../../shared/progress/reviewSchedule.ts';
 
 const DAY = 86400000;
 export const LADDER = [1, 3, 7, 21] as const;
@@ -74,10 +75,8 @@ export function interleave<T>(items: T[], group: (item: T) => string): T[] {
   }
   return out;
 }
-export interface Revision { id: string; kind: 'lesson' | 'design'; group: string; review: boolean; priority: number; reason: string[] }
-export function revisionPlan(p: Progress, now = Date.now()) {
-  const latest = lastActivity(p), away = latest ? days(now - latest) : 0;
-  const cap = away >= 21 ? 8 : away >= 7 ? 6 : 5;
+/** Rubric dimensions under 50% across every capstone's latest attempt. */
+export function weakDims(p: Progress) {
   const strength: Partial<Record<Dim, [number, number]>> = {};
   for (const c of CAPSTONES) {
     const a = p.designs[c.id]?.attempts.at(-1);
@@ -87,7 +86,13 @@ export function revisionPlan(p: Progress, now = Date.now()) {
       strength[id] = [current[0] + validCovered(a.covered[id], c.ref[id].length).length, current[1] + c.ref[id].length];
     }
   }
-  const weak = DIMS.filter(({ id }) => { const s = strength[id]; return s && s[1] >= 2 && s[0] / s[1] < 0.5; });
+  return DIMS.filter(({ id }) => { const s = strength[id]; return s && s[1] >= 2 && s[0] / s[1] < 0.5; });
+}
+export interface Revision { id: string; kind: 'lesson' | 'design'; group: string; review: boolean; priority: number; reason: string[] }
+export function revisionPlan(p: Progress, now = Date.now()) {
+  const latest = lastActivity(p), away = latest ? days(now - latest) : 0;
+  const cap = away >= 21 ? 8 : away >= 7 ? 6 : 5;
+  const weak = weakDims(p);
   const queue: Revision[] = [];
   for (const l of LESSONS) {
     const u = p.units[l.id];
@@ -120,6 +125,53 @@ export function revisionPlan(p: Progress, now = Date.now()) {
   const order = new Map(ROADMAP.map((s, i) => [s.id, i]));
   queue.sort((a, b) => b.priority - a.priority || (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   return { away, cap, items: interleave(queue.slice(0, cap), (r) => r.group), total: queue.length, more: Math.max(0, queue.length - cap) };
+}
+const earliest = (...at: number[]) => Math.min(...at.filter(Number.isFinite));
+/**
+ * Every item `revisionPlan` can count, with the time it enters the queue: a unit's spaced due date
+ * or REFRESH_DAYS after its last activity once retained; a design's redo date or REFRESH_DAYS
+ * after its passed attempt. A weak rubric dimension has no date of its own: it counts from the
+ * latest capstone attempt (which is what made it weak), folded into its lesson's entry because
+ * the plan counts that lesson once.
+ */
+export function revisionSchedule(p: Progress): ReviewSchedule {
+  const lessons = new Map<string, ScheduledReview & { reasons: string[] }>();
+  const out: ScheduledReview[] = [];
+  for (const l of LESSONS) {
+    const u = p.units[l.id];
+    if (!u?.learnedAt) continue;
+    const spaced = u.due ? time(u.due) : NaN;
+    const refresh = u.rung >= 4 ? Math.max(time(u.learnedAt), time(u.lastActive), time(u.lastReview)) + REFRESH_DAYS * DAY : NaN;
+    const due = earliest(spaced, refresh);
+    if (!Number.isFinite(due)) continue;
+    lessons.set(l.id, { label: `Revise: ${l.title}`, path: `${stepPath({ id: l.id, kind: 'lesson' })}?review=1`, kind: 'review', minutes: 5, due,
+      reasons: [spaced === due ? 'Spaced review' : 'Refresh after retention', ...(u.lapses ? [`Forgotten ${u.lapses} times before`] : [])] });
+  }
+  for (const c of CAPSTONES) {
+    const d = p.designs[c.id], a = d?.attempts.at(-1);
+    if (!a) continue;
+    const due = d.redo ? time(d.redo) : d.redo === undefined ? time(a.at) + REFRESH_DAYS * DAY : NaN;
+    const missed = DIMS.filter(({ id }) => validCovered(a.covered[id], c.ref[id].length).length / c.ref[id].length < 0.5);
+    out.push({ label: `Revise: ${c.title}`, path: stepPath({ id: c.id, kind: 'design' }), kind: 'review', minutes: 35, due,
+      detail: [d.redo ? 'Timed redo' : 'Refresh passed design', `Last coverage ${a.score}%`, ...missed.slice(0, 3).map((dim) => `Weak: ${dim.title}`)].join(' / ') });
+  }
+  const weak = weakDims(p);
+  if (weak.length) {
+    const madeWeak = Math.max(0, ...CAPSTONES.map((c) => time(p.designs[c.id]?.attempts.at(-1)?.at)).filter(Number.isFinite));
+    for (const dim of weak) {
+      const entry = lessons.get(dim.lesson);
+      if (entry) {
+        entry.due = Math.min(entry.due, madeWeak);
+        entry.reasons.push(`Weak on ${dim.title.toLowerCase()}`);
+        continue;
+      }
+      const l = LESSONS.find((x) => x.id === dim.lesson)!;
+      lessons.set(l.id, { label: `Revise: ${l.title}`, path: `${stepPath({ id: l.id, kind: 'lesson' })}${p.units[l.id]?.learnedAt ? '?review=1' : ''}`, kind: 'review', minutes: 5,
+        due: madeWeak, reasons: [`Latest capstone coverage is weak on ${dim.title.toLowerCase()}`] });
+    }
+  }
+  for (const { reasons, ...entry } of lessons.values()) out.push({ ...entry, detail: reasons.join(' / ') });
+  return makeSchedule(out);
 }
 export function attemptFor(id: string, value: Omit<Attempt, 'score'>): Attempt {
   const c = getCapstone(id);

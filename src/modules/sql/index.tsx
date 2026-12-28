@@ -1,12 +1,13 @@
 import { useMemo } from 'react';
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { BookOpen, CalendarClock, GitBranch, GraduationCap, LayoutDashboard, Lock, Scale, Target, Terminal } from 'lucide-react';
-import { useReportProgress, type PlanItem, type ProgressSummary } from '@/shared/progress';
+import { makeSchedule, useReportProgress, type PlanItem, type ProgressSummary } from '@/shared/progress';
 import { cn } from '@/shared/cn';
 import { CONCEPTS, conceptById } from './content';
 import { trackName } from './content/tracks';
 import { isConceptDue, mastery, useSql, type ConceptProgress } from './store';
 import { ErrorBoundary } from './ui/common';
+import { conceptReviews } from './schedule';
 import Dashboard from './pages/Dashboard';
 import Concepts from './pages/Concepts';
 import ConceptPage from './pages/ConceptPage';
@@ -97,6 +98,7 @@ function useSummary(): ProgressSummary {
       dueForReview: due,
       resume: lc ? { label: lc.title, path: `/sql/c/${lc.id}` } : { label: 'SQL roadmap', path: '/sql/concepts' },
       ...buildPlan(prog, last),
+      schedule: makeSchedule(conceptReviews(CONCEPTS, prog)),
     };
   }, [prog, last]);
 }

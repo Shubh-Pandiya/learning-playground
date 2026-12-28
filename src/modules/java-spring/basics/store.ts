@@ -1,6 +1,6 @@
-import { createPersistedStore, isDue, newCard, review, type RecallGrade, type ReviewCard } from '@/shared/progress';
-import type { Question } from '../data';
-import { BASICS, quizCardId, type BasicLesson } from './index';
+import { createPersistedStore, newCard, review, type RecallGrade, type ReviewCard } from '@/shared/progress';
+import { BASICS, quizCardId } from './index';
+import { dueBasicItems, type BasicReviewItem } from '../reviewQueue';
 
 interface BasicsState {
   /** Walked through every visual step of the lesson. */
@@ -27,11 +27,8 @@ export const useBasics = createPersistedStore<BasicsState>('java', 'basics', (se
   markInterview: (id, ok) => set((s) => ({ interviewOk: { ...s.interviewOk, [id]: ok } })),
 }), { version: 1, partialize: (s) => ({ learned: s.learned, done: s.done, cards: s.cards, interviewOk: s.interviewOk, last: s.last }) });
 
-export interface BasicReviewItem { id: string; kind: 'basic'; lesson: BasicLesson; question: Question }
+export type { BasicReviewItem };
 
 export function dueBasics(state: Pick<BasicsState, 'cards'>, now = new Date()): BasicReviewItem[] {
-  return BASICS.flatMap((lesson) => lesson.quiz.flatMap((question, i) => {
-    const id = quizCardId(lesson, i);
-    return state.cards[id] && isDue(state.cards[id], now) ? [{ id, kind: 'basic' as const, lesson, question }] : [];
-  }));
+  return dueBasicItems(BASICS, quizCardId, state.cards, now.getTime());
 }

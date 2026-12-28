@@ -12,7 +12,7 @@ import { LessonBody, Question, quizId } from './lesson';
 import RoleCourse from './roles';
 import { ROLE_COURSES } from './roles/catalog';
 import { useAI } from './store';
-import { aiDueReviews } from './reviewPlan';
+import { aiDueReviews, aiSchedule } from './reviewPlan';
 
 const LEVELS: Level[] = ['SDE-1', 'SDE-2', 'SDE-3'];
 export function ProgressReporter() {
@@ -25,6 +25,7 @@ export function ProgressReporter() {
     detail: `${LESSONS.filter((l) => state.learned[l.id]).length} visual lessons explored · ${LABS.filter((l) => state.labs[l.id]).length}/${LABS.length} lab reflections`,
     resume: { label: next.title, path: `/ai/learn/${next.id}` },
     reviews: due.items.slice(0, 5),
+    schedule: aiSchedule(state.reviews),
     nextSteps: [{ label: next.title, path: `/ai/learn/${next.id}`, kind: 'learn', minutes: 15 }],
   });
   return null;

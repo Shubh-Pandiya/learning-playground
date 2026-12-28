@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowDown, BookOpen, FlaskConical, Loader2, Play, TriangleAlert } from 'lucide-react';
-import { Button, Callout, CodeBlock, SidePanel, Tag } from '@/shared/ui';
+import { Button, Callout, CodeBlock, Tag } from '@/shared/ui';
+import { SidePanel } from '@/shared/ui/SidePanel';
 import { cn } from '@/shared/cn';
 import type { PlanVariant } from '../types';
 import { diffPlans, fmt, glossaryFor, type PlanNode, type PlanSummary } from '../engine/plan';

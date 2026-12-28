@@ -3,7 +3,7 @@ import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { motion } from 'framer-motion';
 import { GripVertical, Key, Link2, ListOrdered, X, Zap } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Tooltip } from '@/shared/ui';
+import { Tooltip } from '@/shared/ui/Tooltip';
 import { fmtBytes, fmtNum, nfLabel, type TableInfo } from '../engine/analyze';
 import type { Attr, DTable, Scenario, TableKind } from '../types';
 

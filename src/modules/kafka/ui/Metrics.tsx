@@ -1,5 +1,5 @@
 import { cn } from '@/shared/cn';
-import { Tooltip } from '@/shared/ui';
+import { Tooltip } from '@/shared/ui/Tooltip';
 import { ORD_LABEL, SEM_LABEL } from '../engine/impact';
 import { fmtMs, fmtN, type Model } from '../engine/model';
 

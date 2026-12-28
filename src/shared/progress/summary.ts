@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { createPersistedStore } from './persist';
+import type { ReviewSchedule } from './reviewSchedule';
 
 /** Modules that report progress to the home page. Each owns routes at `/<id>/*`. */
 export type ModuleId = 'dsa' | 'system-design' | 'kafka' | 'sql' | 'data-modeling' | 'de-system-design' | 'java-spring' | 'ai' | 'databases' | 'backend' | 'ddia';
@@ -37,6 +38,12 @@ export interface ProgressSummary {
   reviews?: PlanItem[];
   /** Suggested next things to learn/practice, best first (up to ~3). Feeds the Today plan. */
   nextSteps?: PlanItem[];
+  /**
+   * Every scheduled review's due time plus the soonest few with labels. When present the home
+   * page derives `dueForReview` and `reviews` from it at the current time (see `liveSummary`),
+   * so it never needs to load the course to stay current. Build it with `makeSchedule`.
+   */
+  schedule?: ReviewSchedule;
   updatedAt?: string;
 }
 

@@ -1,5 +1,5 @@
 import { cn } from '@/shared/cn';
-import { Tooltip } from '@/shared/ui';
+import { Tooltip } from '@/shared/ui/Tooltip';
 import { CATEGORY_LABEL, CATEGORY_ORDER, COMPONENTS, isSource } from '../data/components';
 import type { ComponentKind } from '../types';
 import { DND_MIME } from './Canvas';

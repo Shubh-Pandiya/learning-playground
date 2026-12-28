@@ -6,14 +6,15 @@ import { Button, Callout, Card, CodeBlock, StepControls, Tag, useStepper } from 
 import { useReportProgress } from '@/shared/progress';
 import { SOURCES, TOPICS, topicById, type Topic } from './data';
 import { Incident, Ordering, Prediction, Recall } from './exercises';
-import { dueItems, mastered, useJava } from './store';
+import { DEPTH_SOURCES, dueItems, mastered, useJava } from './store';
+import { javaSchedule } from './reviewQueue';
 import { COUNTERFACTUALS } from './scenarios';
 import { INTERVIEW_TOPICS } from './interview-topics';
 import { SECURITY_PATH } from './security-topics';
 import { REQUEST_SCENARIOS, traceSecurityRequest } from './security-model';
 import { WorkedLesson } from './worked-lesson';
 import { WORKED_EXAMPLES } from './worked-examples';
-import { BASICS, basicById, basicsFor } from './basics';
+import { BASICS, basicById, basicsFor, quizCardId } from './basics';
 import { BasicLessonPage } from './basics/lesson';
 import { BasicsList, InterviewBankPage, TracksHome } from './basics/pages';
 import { dueBasics, useBasics } from './basics/store';
@@ -25,8 +26,9 @@ export function ProgressReporter() {
   const state = useJava();
   const basics = useBasics();
   const summary = useMemo(() => {
-    const due = dueItems(state);
-    const dueB = dueBasics(basics);
+    const now = new Date();
+    const due = dueItems(state, now);
+    const dueB = dueBasics(basics, now);
     const nextBasic = BASICS.find((lesson) => !basics.done[lesson.id]);
     const next = TOPICS.find((topic) => !mastered(topic, state));
     const lastBasic = basics.last ? basicById(basics.last) : undefined;
@@ -45,6 +47,7 @@ export function ProgressReporter() {
         ...due.slice(0, 3).map((item) => ({ label: `${item.topic.domain}: ${item.topic.title}`, path: `${base}/review`, kind: 'review' as const, minutes: 3 }))].slice(0, 5),
       nextSteps: nextBasic ? [{ label: `Basics: ${nextBasic.title}`, path: `${base}/basics/${nextBasic.id}`, kind: 'learn' as const, minutes: 15, detail: nextBasic.summary }]
         : next ? [{ label: `Java / Spring: ${next.title}`, path: path(next), kind: 'learn' as const, minutes: 12, detail: next.tagline }] : [],
+      schedule: javaSchedule(DEPTH_SOURCES, BASICS, quizCardId, state, basics.cards, now.getTime()),
     };
   }, [state, basics]);
   useReportProgress('java-spring', summary);

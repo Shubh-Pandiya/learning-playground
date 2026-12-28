@@ -1,6 +1,7 @@
 import { Activity, Pause, Play, RotateCcw } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Tooltip } from '@/shared/ui';
+import { Button } from '@/shared/ui';
+import { Tooltip } from '@/shared/ui/Tooltip';
 
 export interface TrafficProps {
   traffic: number;

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { createPersistedStore, isDue, newCard, reportProgress, review, type PlanItem, type RecallGrade, type ReviewCard } from '@/shared/progress';
 import { PATTERNS, getPattern } from './data/patterns';
 import { ADRS } from './judgment/data/adrs';
@@ -7,7 +7,8 @@ import { REVIEWS } from './judgment/data/reviews';
 import type { ComponentKind, GEdge, GNode } from './types';
 import { lldSummary, useLld } from './lld/store';
 import { emptyPath, emptyUnit, learn, recordAttempt, reviewUnit, type DesignAttempt, type Gap, type PathState } from './path/schedule';
-import { pathPlan } from './path/plan';
+import { pathPlan, pathSchedule } from './path/plan';
+import { sdSchedule } from './reviewSchedule';
 
 export type Mode = 'learn' | 'build' | 'challenge';
 
@@ -284,12 +285,18 @@ export function useSdReport() {
   const reviews = [...sp.reviews, ...reviewPlan(cards), ...lld.reviews];
   const nextSteps = [...sp.next, ...nextPlan(patterns, drills).slice(0, 2), ...lld.next];
   const planKey = [...reviews, ...nextSteps].map((x) => x.label + x.detail).join('|');
+  // Built only when the stored progress changes, so the report effect below does not churn.
+  const schedule = useMemo(
+    () => sdSchedule({ patterns: PATTERNS, cards, lldCards, path: pathSchedule(path ?? emptyPath()), now: Date.now() }),
+    [cards, lldCards, path],
+  );
+  const scheduleKey = JSON.stringify(schedule);
   useEffect(() => {
     try {
-      reportProgress('system-design', { completed: built, total: PATTERNS.length, unit: 'patterns', detail, dueForReview: due + lld.due + sp.due, resume, reviews, nextSteps });
+      reportProgress('system-design', { completed: built, total: PATTERNS.length, unit: 'patterns', detail, dueForReview: due + lld.due + sp.due, resume, reviews, nextSteps, schedule });
     } catch {
       // progress reporting must never break the module
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, detail, due, lld.due, sp.due, resume.path, planKey]);
+  }, [built, detail, due, lld.due, sp.due, resume.path, planKey, scheduleKey]);
 }

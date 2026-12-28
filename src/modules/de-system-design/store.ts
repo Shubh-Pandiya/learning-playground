@@ -4,6 +4,7 @@ import { PATTERNS, getPattern } from './data/patterns';
 import { ADRS } from './judgment/data/adrs';
 import { INCIDENTS } from './judgment/data/incidents';
 import { REVIEWS } from './judgment/data/reviews';
+import { desdReviewReport } from './reviewReport';
 import type { ComponentKind, GEdge, GNode } from './types';
 
 export type Mode = 'learn' | 'build' | 'challenge';
@@ -170,19 +171,6 @@ export function dueQuestions(cards: Record<string, ReviewCard>) {
 
 const MODE_LABEL: Record<Mode, string> = { learn: 'Learn', build: 'Build', challenge: 'Challenge' };
 
-/** Due recall cards grouped per pattern, most cards first. */
-function reviewPlan(cards: Record<string, ReviewCard>): PlanItem[] {
-  const per = new Map<string, number>();
-  for (const d of dueQuestions(cards)) per.set(d.patternId, (per.get(d.patternId) ?? 0) + 1);
-  return [...per.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([id, n]) => {
-      const p = getPattern(id)!;
-      return { label: `Review: ${p.title}`, path: '/de-system-design/review', kind: 'review' as const, minutes: Math.max(2, n * 1.5), detail: `${n} recall card${n > 1 ? 's' : ''} due` };
-    });
-}
-
 /** The next pattern step in curriculum order, then a judgment drill not yet attempted. */
 function nextPlan(patterns: Record<string, PatternProgress>, drills: Record<string, DrillResult>): PlanItem[] {
   const out: PlanItem[] = [];
@@ -215,19 +203,18 @@ export function useDesdReport() {
   const mastered = PATTERNS.filter((p) => isMastered(patterns[p.id])).length;
   const walked = PATTERNS.filter((p) => patterns[p.id]?.guidedDone).length;
   const lastP = getPattern(last?.id);
-  const due = dueQuestions(cards).length;
   const resume = lastP && last ? { label: `${lastP.num}. ${lastP.title} · ${MODE_LABEL[last.mode]}`, path: `/de-system-design/p/${lastP.id}/${last.mode}` } : { label: 'Pattern map', path: '/de-system-design' };
   const nDrills = Object.keys(drills).length;
   const detail = `${walked} walkthroughs · ${mastered} mastered · ${nDrills} judgment drills`;
-  const reviews = reviewPlan(cards);
+  const { dueForReview, reviews, schedule } = desdReviewReport(PATTERNS, cards, Date.now());
   const nextSteps = nextPlan(patterns, drills);
   const planKey = [...reviews, ...nextSteps].map((x) => x.label + x.detail).join('|');
   useEffect(() => {
     try {
-      reportProgress('de-system-design', { completed: built, total: PATTERNS.length, unit: 'patterns', detail, dueForReview: due, resume, reviews, nextSteps });
+      reportProgress('de-system-design', { completed: built, total: PATTERNS.length, unit: 'patterns', detail, dueForReview, resume, reviews, nextSteps, schedule });
     } catch {
       // progress reporting must never break the module
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built, detail, due, resume.path, planKey]);
+  }, [built, detail, dueForReview, resume.path, planKey, cards]);
 }

@@ -121,8 +121,9 @@ Validate this module with `node --test src/modules/databases/course.test.ts`,
 **https://shubh-pandiya.github.io/learning-playground/**
 
 Hosted free on GitHub Pages. Every push to `main` deploys automatically
-(`.github/workflows/pages.yml`). It's an installable app (PWA): after the first visit it
-works offline, including real Postgres in the SQL module once you've opened it once.
+(`.github/workflows/pages.yml`). It's an installable app (PWA): the first visit caches the app
+shell, and each course is cached the first time you open it. After that it works offline,
+including real Postgres in the SQL module.
 Installed copies update themselves: a new deploy downloads in the background and the app
 reloads into it. Open apps also check every hour.
 

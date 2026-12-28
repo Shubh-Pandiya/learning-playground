@@ -21,6 +21,16 @@ const MB = 1024 * 1024;
 
 export default defineConfig({
   base: BASE,
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // Animation code is only used inside courses: keep it out of the chunk the shell loads.
+          groups: [{ name: 'motion', includeDependenciesRecursively: false, test: /node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]|shared[\\/]ui[\\/](Tooltip|SidePanel)\.tsx$/ }],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     autoUpdate(),
@@ -47,14 +57,30 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // App shell + all route chunks precached → works offline after the first visit.
+        // Precache the app shell only (what index.html loads, plus icons and fonts). Course chunks
+        // are cached the first time they are used (runtimeCaching below), so installing the app no
+        // longer downloads every course up front.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2,webmanifest}'],
+        manifestTransforms: [
+          async (entries) => {
+            const html = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
+            const shell = new Set([...html.matchAll(/(?:src|href)="[^"]*?(assets\/[^"]+)"/g)].map((m) => m[1]));
+            const manifest = entries.filter((e) => !/^assets\/.+\.(js|css)$/.test(e.url) || shell.has(e.url));
+            return { manifest, warnings: [] };
+          },
+        ],
         globIgnores: ['404.html', '**/firebase-sync-*.js'],
         maximumFileSizeToCacheInBytes: 8 * MB,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         // PGlite's ~16 MB wasm/data are cached on first use of the SQL module, not at install.
         runtimeCaching: [
+          {
+            // Hashed course chunks: safe to serve from cache forever once fetched.
+            urlPattern: /\/assets\/(?!firebase-sync-)[^/]+\.(?:js|css)$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'lp-chunks', expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 60 } },
+          },
           {
             urlPattern: /\.(?:wasm|data|tar\.gz)$/,
             handler: 'CacheFirst',

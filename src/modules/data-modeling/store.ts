@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { createPersistedStore, isDue, newCard, reportProgress, review, type PlanItem, type RecallGrade, type ReviewCard } from '@/shared/progress';
 import { TOPICS, getTopic } from './data/topics';
+import { dmReviewReport } from './reviewReport';
 import type { Schema, Topic } from './types';
 
 export type Mode = 'learn' | 'build' | 'challenge' | 'lab';
@@ -149,25 +150,14 @@ export function useDmReport() {
   const last = useDm((s) => s.last);
   const mastered = TOPICS.filter((t) => isMastered(t, progressOf(topics, t.id))).length;
   const started = TOPICS.filter((t) => isStarted(t, progressOf(topics, t.id))).length;
-  const due = dueQuestions(cards);
   const lastT = getTopic(last?.id);
   const resume = lastT && last ? { label: `${lastT.title} · ${MODE_LABEL[last.mode]}`, path: topicPath(lastT, last.mode) } : { label: 'Topic map', path: '/data-modeling' };
   const detail = `${started} / ${TOPICS.length} topics started · ${mastered} mastered`;
 
-  const reviewsKey = due.map((d) => d.qid).join(',');
   const nextKey = JSON.stringify(topics);
   useEffect(() => {
     try {
-      const seen = new Set<string>();
-      const reviews: PlanItem[] = [];
-      for (const d of due) {
-        if (seen.has(d.topicId)) continue;
-        seen.add(d.topicId);
-        const t = getTopic(d.topicId)!;
-        const n = due.filter((x) => x.topicId === d.topicId).length;
-        reviews.push({ label: `Recall: ${t.title}`, path: '/data-modeling/review', kind: 'review', minutes: Math.max(2, n), detail: `${n} question${n > 1 ? 's' : ''} due` });
-        if (reviews.length >= 5) break;
-      }
+      const { dueForReview, reviews, schedule } = dmReviewReport(TOPICS, cards, Date.now());
       const nextSteps: PlanItem[] = [];
       for (const t of TOPICS) {
         const p = progressOf(topics, t.id);
@@ -182,10 +172,10 @@ export function useDmReport() {
         });
         if (nextSteps.length >= 3) break;
       }
-      reportProgress('data-modeling', { completed: mastered, total: TOPICS.length, unit: 'topics', detail, dueForReview: due.length, resume, reviews, nextSteps });
+      reportProgress('data-modeling', { completed: mastered, total: TOPICS.length, unit: 'topics', detail, dueForReview, resume, reviews, nextSteps, schedule });
     } catch {
       // progress reporting must never break the module
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mastered, detail, reviewsKey, resume.path, nextKey]);
+  }, [mastered, detail, cards, resume.path, nextKey]);
 }

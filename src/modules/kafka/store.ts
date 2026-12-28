@@ -3,6 +3,7 @@ import { createPersistedStore, isDue, newCard, review, useReportProgress, type P
 import { DIVES } from './data/internals';
 import { DECISIONS, INCIDENTS, SIZING, SPOT } from './data/drills';
 import { LESSONS } from './data/lessons';
+import { kafkaReviewReport } from './reviewReport';
 import type { KGraph } from './types';
 
 export type Mode = 'learn' | 'build' | 'challenge';
@@ -172,19 +173,10 @@ function nextSteps(s: KData): PlanItem[] {
   return out.slice(0, 3);
 }
 
-function reviewPlan(due: CardRef[]): PlanItem[] {
-  const per = new Map<string, { n: number; path: string }>();
-  for (const c of due) per.set(c.source, { n: (per.get(c.source)?.n ?? 0) + 1, path: c.path });
-  return [...per.entries()]
-    .sort((a, b) => b[1].n - a[1].n)
-    .slice(0, 5)
-    .map(([src, v]) => ({ label: `Review Kafka: ${src}`, path: '/kafka/review', kind: 'review' as const, minutes: Math.max(2, Math.round(v.n * 1.2)), detail: `${v.n} recall card${v.n > 1 ? 's' : ''} due` }));
-}
-
 export function useKafkaReport() {
   const s = useKafka();
   const summary = useMemo(() => {
-    const due = dueCards(s);
+    const { dueForReview, reviews, schedule } = kafkaReviewReport(ALL_CARDS, s, Date.now());
     const mastered = LESSONS.filter((l) => isMastered(s.lessons[l.id])).length;
     const divesDone = DIVES.filter((d) => s.dives[d.id]?.done).length;
     const drillsDone = Object.keys(s.drills).length;
@@ -194,10 +186,11 @@ export function useKafkaReport() {
       total: LESSONS.length,
       unit: 'lessons',
       detail: `${divesDone}/${DIVES.length} internals · ${drillsDone}/${DRILL_TOTAL} drills`,
-      dueForReview: due.length,
+      dueForReview,
       resume,
-      reviews: reviewPlan(due),
+      reviews,
       nextSteps: nextSteps(s),
+      schedule,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.lessons, s.cards, s.dives, s.drills, s.last]);

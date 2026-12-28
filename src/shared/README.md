@@ -46,11 +46,11 @@ view can use `h-[calc(100vh-var(--header-h))]`. Modules own their page width.
 | `Panel` | titled section: `title`, `icon`, `actions`, `flush` (no padding), `sunken` (canvas bg) |
 | `Tag` / `Badge` | `tone`: neutral · accent · ok · warn · bad · info · violet; `variant`: soft · solid · outline; `dot`, `icon`, `size` |
 | `ProgressBar` | `value`, `max` (default 1), `tone`, `label`, `showValue`: 'fraction' · 'percent', `markers` (0..1), animated |
-| `Tooltip` | `<Tooltip content="…" side="top"><button/></Tooltip>` — portal, never clipped |
+| `Tooltip` (import from `@/shared/ui/Tooltip`) | `<Tooltip content="…" side="top"><button/></Tooltip>` — portal, never clipped |
 | `Kbd` | `<Kbd>Space</Kbd>` |
 | `useStepper(total, { intervalMs, loop })` | step-through state: `step`, `playing`, `speed`, `next/prev/play/pause/toggle/reset/goTo/setSpeed` |
 | `StepControls` | `<StepControls stepper={s} caption="i=2 → swap" />` — prev/play/pause/next/reset, speed (0.5–4×), scrubber, ←/→/Space/R shortcuts |
-| `SidePanel` | slide-in drawer: `open`, `onClose`, `title`, `eyebrow`, `side`, `widthClassName`, `overlay`, `footer`; Esc closes |
+| `SidePanel` (import from `@/shared/ui/SidePanel`) | slide-in drawer: `open`, `onClose`, `title`, `eyebrow`, `side`, `widthClassName`, `overlay`, `footer`; Esc closes |
 | `Callout` | feedback box `tone`: info · ok · warn · bad · tip, `title`, children — use for "✓ solves X", "⚠ tradeoff", "✗ why this is wrong" |
 | `CodeBlock` | prism highlighting, `language`, `highlightLines` (active line while tracing), `annotations` ({line: 'i=3'}) |
 | `ThemeToggle` | already in the header |

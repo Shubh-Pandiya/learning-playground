@@ -37,9 +37,11 @@ export function StudyPlanProgress({ modules }: { modules: ModuleDef[] }) {
     return () => window.removeEventListener('focus', refresh);
   }, []);
 
-  // Re-run the course's own scheduler on return, but keep untouched course bundles lazy.
+  // A course that reports a review schedule is brought up to date from it without loading its
+  // code (see liveSummary). Only older summaries with no schedule load the course once, so it can
+  // write one.
   return modules.map(({ id, namespace }) => {
-    if ((!summaries[id] && id !== 'ddia') || listStorageKeys(namespace).length === 0) return null;
+    if ((!summaries[id] && id !== 'ddia') || summaries[id]?.schedule || listStorageKeys(namespace).length === 0) return null;
     const Reporter = reporters[id];
     return (
       <Suspense key={`${id}:${refreshedAt}`} fallback={null}>

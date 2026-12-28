@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { GripVertical } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Tooltip } from '@/shared/ui';
+import { Tooltip } from '@/shared/ui/Tooltip';
 import type { Scenario } from '../types';
 import { KIND, MIME_ATTR, MIME_TPL } from './TableNode';
 

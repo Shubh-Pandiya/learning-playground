@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -21,7 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { useModuleSummary, useProgressSummaries } from '@/shared/progress';
+import { liveSummaries, liveSummary, useModuleSummary, useProgressSummaries } from '@/shared/progress';
 import { storageMode, storageNotice, useCloud } from '@/shared/cloud';
 import { Card, ProgressBar, Tag, type Tone } from '@/shared/ui';
 import { allModules, tracks, type ModuleDef } from '../modules';
@@ -44,8 +44,25 @@ function Stat({ label, value, icon }: { label: string; value: ReactNode; icon: R
   );
 }
 
+/** Current time, refreshed when the tab regains focus, so newly due reviews show up. */
+function useFocusNow(): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    window.addEventListener('focus', tick);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.removeEventListener('focus', tick);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, []);
+  return now;
+}
+
 function Stats({ studyModules }: { studyModules: ModuleDef[] }) {
-  const summaries = useProgressSummaries((s) => s.summaries);
+  const stored = useProgressSummaries((s) => s.summaries);
+  const now = useFocusNow();
+  const summaries = useMemo(() => liveSummaries(stored, now), [stored, now]);
   const days = useActivity((s) => s.days);
   const due = studyModules.reduce((n, m) => n + (summaries[m.id]?.dueForReview ?? 0), 0);
   const started = allModules.filter((m) => (summaries[m.id]?.completed ?? 0) > 0).length;
@@ -69,7 +86,10 @@ const kindTone: Record<TodayItem['kind'], Tone> = {
 };
 
 function TodayPlan({ modules }: { modules: ModuleDef[] }) {
-  const summaries = useProgressSummaries((s) => s.summaries);
+  const stored = useProgressSummaries((s) => s.summaries);
+  // Reviews that fell due since a course last reported are counted from its stored schedule.
+  const now = useFocusNow();
+  const summaries = useMemo(() => liveSummaries(stored, now), [stored, now]);
   const doneDay = useActivity((s) => s.doneDay);
   const doneList = useActivity((s) => s.done);
   const toggleDone = useActivity((s) => s.toggleDone);
@@ -147,7 +167,9 @@ function TodayPlan({ modules }: { modules: ModuleDef[] }) {
 /* ───────────────────────── tracks ───────────────────────── */
 
 function ModuleCard({ m }: { m: ModuleDef }) {
-  const summary = useModuleSummary(m.id);
+  const stored = useModuleSummary(m.id);
+  const now = useFocusNow();
+  const summary = useMemo(() => stored && liveSummary(stored, now), [stored, now]);
   const completed = summary?.completed ?? 0;
   const total = summary?.total ?? 0;
   const href = summary?.resume?.path ?? m.path;
