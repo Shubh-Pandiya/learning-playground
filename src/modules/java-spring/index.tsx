@@ -270,7 +270,7 @@ function SecurityPage() {
       <p className="max-w-3xl text-sm leading-relaxed text-muted">Learn the seven stages below, then change the request scenario. Commit a prediction before seeing the animated path. Locate the exact denial boundary; a valid credential never implies unrestricted access.</p>
     </header>
     <Callout tone="info" title="Explicit model, not a running security server">
-      <p className="text-sm">Spring Security 6.x servlet concepts with modern bean-based configuration. HTTPS, synchronous dispatch, an existing order and explicit issuer/time/audience validation are assumed. The API uses bearer 401/403 handlers; cookie scenarios have a saved session. The illustrative orders policy requires read permission, including its POST query. Filter lists vary by version/features. WebFlux uses different reactive machinery.</p>
+      <p className="text-sm">Spring Security servlet concepts with bean-based, lambda-DSL configuration. They apply to Security 6.x and to Security 7 (Spring Boot 4), where the lambda DSL is required and forms like no-argument http.cors() are removed. HTTPS, synchronous dispatch, an existing order and explicit issuer/time/audience validation are assumed. The API uses bearer 401/403 handlers; cookie scenarios have a saved session. The illustrative orders policy requires read permission, including its POST query. Filter lists vary by version/features. WebFlux uses different reactive machinery.</p>
     </Callout>
     <div className="grid gap-3 sm:grid-cols-2">
       {SECURITY_PATH.map((id, i) => {

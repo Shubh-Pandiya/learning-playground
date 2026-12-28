@@ -64,7 +64,7 @@ export const DIMENSIONS: Dimension[] = [
   { label: 'Throughput', scores: { kafka: 3, rabbit: 1, sqs: 2, kinesis: 2, pulsar: 3 }, note: 'Kafka/Pulsar: millions msg/s per cluster. SQS scales horizontally but per-message overhead is higher.' },
   { label: 'Replay / retention', scores: { kafka: 3, rabbit: 1, sqs: 0, kinesis: 2, pulsar: 3 }, note: 'Logs keep data after consumption; queues delete on ack.' },
   { label: 'Per-key ordering', scores: { kafka: 3, rabbit: 1, sqs: 2, kinesis: 3, pulsar: 3 }, note: 'Partitions/shards/key-shared subscriptions vs single-queue order with one consumer.' },
-  { label: 'Per-message job semantics', scores: { kafka: 1, rabbit: 3, sqs: 3, kinesis: 0, pulsar: 2 }, note: 'Acks, visibility timeouts, redelivery counts, priorities. Kafka 4.0 share groups help.' },
+  { label: 'Per-message job semantics', scores: { kafka: 1, rabbit: 3, sqs: 3, kinesis: 0, pulsar: 2 }, note: 'Acks, visibility timeouts, redelivery counts, priorities. Kafka share groups (GA since 4.2) add per-record acks and delivery counts.' },
   { label: 'Routing flexibility', scores: { kafka: 1, rabbit: 3, sqs: 1, kinesis: 0, pulsar: 1 }, note: 'RabbitMQ exchanges route by pattern/headers.' },
   { label: 'Operational simplicity', scores: { kafka: 1, rabbit: 2, sqs: 3, kinesis: 3, pulsar: 0 }, note: 'Managed services win; Pulsar has the most components.' },
   { label: 'Ecosystem', scores: { kafka: 3, rabbit: 2, sqs: 2, kinesis: 1, pulsar: 1 }, note: 'Connect, Streams, ksqlDB, Flink, Debezium, Schema Registry.' },

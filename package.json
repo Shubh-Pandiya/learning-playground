@@ -24,6 +24,7 @@
     "preview": "vite preview",
     "test:safety": "node --experimental-strip-types --test src/shared/cloud/*.test.ts src/modules/sql/engine/txControl.test.ts",
     "test:option-skew": "node --experimental-strip-types scripts/option-skew.check.ts",
+    "test:ai-currency": "node --experimental-strip-types --test src/modules/ai/math.test.ts src/modules/ai/curriculum.test.ts src/modules/ai/frontier.test.ts",
     "test:reviews": "node --experimental-strip-types --test src/modules/dsa/lab/recallTitles.test.ts src/modules/ai/reviewPlan.test.ts",
     "test:schedules": "node --experimental-strip-types --test src/shared/progress/reviewSchedule.test.ts src/modules/dsa/reviewSchedule.test.ts src/modules/ai/reviewSchedule.test.ts src/modules/ddia/reviewSchedule.test.ts src/modules/backend/reviewSchedule.test.ts src/modules/databases/reviewSchedule.test.ts src/modules/java-spring/reviewQueue.test.ts src/modules/sql/schedule.test.ts src/modules/system-design/reviewSchedule.test.ts src/modules/kafka/reviewReport.test.ts src/modules/data-modeling/reviewReport.test.ts src/modules/de-system-design/reviewReport.test.ts"
   },

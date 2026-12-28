@@ -116,9 +116,12 @@ function merge(word: string[], [a, b]: [string, string]) {
   return result;
 }
 
-export function servingCost(input: number, output: number, requests: number, inputPrice: number, outputPrice: number, prefill: number, decode: number, hitRate: number) {
+/** Cached input is billed at `cachedRate` times the input price; providers set their own rate. */
+export const DEFAULT_CACHED_RATE = 0.1;
+
+export function servingCost(input: number, output: number, requests: number, inputPrice: number, outputPrice: number, prefill: number, decode: number, hitRate: number, cachedRate = DEFAULT_CACHED_RATE) {
   return {
-    daily: requests * (input * inputPrice * (1 - hitRate) + output * outputPrice) / 1e6,
+    daily: requests * (input * inputPrice * (1 - hitRate + hitRate * cachedRate) + output * outputPrice) / 1e6,
     firstToken: input / prefill,
     total: input / prefill + output / decode,
     tokens: requests * (input + output),

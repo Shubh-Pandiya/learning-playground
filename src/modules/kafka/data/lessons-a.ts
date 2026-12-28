@@ -648,7 +648,7 @@ export const L4: Lesson = {
       ],
       ['up>img', 'img>thumb'],
     ),
-    debrief: 'Slow, independent work items are a weak fit for partition-based parallelism: you need one partition per worker. Alternatives: a work queue (SQS/RabbitMQ), Kafka 4.0 **share groups** (KIP-932, queue semantics on a topic), or a parallel consumer (Confluent Parallel Consumer) that processes keys concurrently within one partition.',
+    debrief: 'Slow, independent work items are a weak fit for partition-based parallelism: you need one partition per worker. Alternatives: a work queue (SQS/RabbitMQ), Kafka **share groups** (KIP-932, queue semantics on a topic; GA since 4.2, early access in 4.0 and preview in 4.1), or a parallel consumer (Confluent Parallel Consumer) that processes keys concurrently within one partition.',
   },
   quiz: [
     { q: 'Consumer lag is…', options: ['Network latency to the broker', 'Log end offset − committed offset', 'Time since last commit', 'Rebalance duration'], answer: 1, explain: 'Measured per partition, summed per group. Alert on lag *in time* (e.g. via Burrow or kafka-lag-exporter), not just records.' },

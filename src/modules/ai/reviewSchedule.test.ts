@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { liveSummary } from '../../shared/progress/reviewSchedule.ts';
 import { aiDueReviews, aiSchedule } from './reviewPlan.ts';
+import { nextInterval } from './ladder.ts';
 import { LESSONS } from './curriculum.ts';
 import { ROLE_COURSES } from './roles/catalog.ts';
 
@@ -25,4 +26,11 @@ test('the AI schedule counts every due question but lists each lesson once, as t
   }
   assert.deepEqual([NOW, NOW + 3 * DAY, NOW + 50 * DAY].map((t) => liveSummary(summary, t).dueForReview), [2, 4, 5]);
   assert.equal(liveSummary(summary, NOW + 3 * DAY).reviews!.length, 3);
+});
+
+test('correct answers climb the 1/3/7/21 ladder, and old doubling intervals keep working', () => {
+  assert.deepEqual([undefined, 0, 1, 3, 7, 21].map(nextInterval), [1, 1, 3, 7, 21, 21]);
+  // Saved by the old 1/2/4/8/16/30 ladder: each steps to the next new rung, never back to 1.
+  assert.deepEqual([2, 4, 8, 16, 30].map(nextInterval), [3, 7, 21, 21, 21]);
+  assert.equal(nextInterval(Number.NaN), 1);
 });

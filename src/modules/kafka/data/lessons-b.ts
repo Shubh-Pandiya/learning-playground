@@ -303,14 +303,14 @@ export const L7: Lesson = {
     debrief: 'Real systems combine every lesson so far. Upstream duplicates (provider retries) make idempotency mandatory regardless of Kafka settings.',
   },
   quiz: [
-    { q: 'Why doesn’t Kafka just redeliver a failed message later like SQS?', options: ['It does', 'Consumers track a single offset per partition; there’s no per-message ack or visibility timeout', 'It’s a bug'], answer: 1, explain: 'That design gives ordering and speed; failure routing is the application’s job (or share groups in 4.0).' },
+    { q: 'Why doesn’t Kafka just redeliver a failed message later like SQS?', options: ['It does', 'Consumers track a single offset per partition; there’s no per-message ack or visibility timeout', 'It’s a bug'], answer: 1, explain: 'That design gives ordering and speed; failure routing is the application’s job (or share groups, GA since Kafka 4.2).' },
     { q: 'Main cost of retry topics?', options: ['Disk', 'Per-key ordering for retried records', 'Exactly-once breaks'], answer: 1, explain: 'Later records overtake the retried one.' },
     { q: 'What should a DLQ record carry?', options: ['Just the value', 'Original key/value plus headers: source topic/partition/offset, error, attempts, timestamp', 'Only the error'], answer: 1, explain: 'You need context to debug and redrive.' },
   ],
   takeaways: ['Crash = stuck partition; skip = silent loss; block-retry = head-of-line blocking.', 'Retry topics + DLQ keep partitions flowing.', 'Retries break per-key order unless you park the key.', 'Monitor the DLQ and build redrive.'],
   interview: [
     { q: 'How do you handle poison messages in Kafka?', a: 'Catch deserialization (ErrorHandlingDeserializer) and processing errors; classify transient vs permanent; publish to retry topics with backoff headers and commit; after N attempts send to a DLQ with error metadata; alert on DLQ depth; provide redrive. Consider ordering: park the key if later events depend on earlier ones.' },
-    { q: 'Kafka vs SQS for a job queue?', a: 'SQS has per-message visibility timeouts, redrive policies and no partition limit on concurrency, which is great for independent jobs. Kafka gives ordering, replay and high throughput, but failure handling and per-record parallelism are your job (or share groups in Kafka 4.0).' },
+    { q: 'Kafka vs SQS for a job queue?', a: 'SQS has per-message visibility timeouts, redrive policies and no partition limit on concurrency, which is great for independent jobs. Kafka gives ordering, replay and high throughput, but failure handling and per-record parallelism are your job (or share groups, GA since Kafka 4.2).' },
   ],
   deepDives: ['offsets', 'rebalance'],
 };

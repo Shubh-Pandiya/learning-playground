@@ -1142,6 +1142,7 @@ public class Main {
       'Java 14 made switch expressions final: arrow cases, several labels per case, and a value returned with no fall-through. Java 15 added text blocks: multi-line strings between triple quotes.',
       'Java 16 added records and pattern matching for instanceof, which tests and casts in one step. Java 17 (LTS) added sealed classes, which list exactly which classes may extend them.',
       'Java 21 (LTS) added virtual threads, pattern matching in switch, record patterns that take a record apart, and sequenced collections. Sequenced collections add getFirst, getLast and reversed to List, Deque and LinkedHashMap.',
+      'Java 25 (LTS, September 2025) made ScopedValue final, while StructuredTaskScope is still a preview. Unit 14 covers Java 25 together with Spring Boot 4.',
     ],
     terms: [
       ['LTS', 'Long-term support: a release that gets fixes for years. 8, 11, 17, 21 and 25.'],
@@ -1216,7 +1217,7 @@ public class Main {
     mistakes: [
       ['Saying var makes Java dynamically typed.', 'var is inferred once at compile time. The type can never change.'],
       ['Calling add() on a List.of(...) list.', 'It is immutable and throws UnsupportedOperationException. Copy into new ArrayList<>(...) first.'],
-      ['Saying "Java 8 is still the latest LTS".', '11, 17, 21 and 25 are newer LTS releases. Spring Boot 3 needs Java 17+.'],
+      ['Saying "Java 8 is still the latest LTS".', '11, 17, 21 and 25 are newer LTS releases. Spring Boot 3 and 4 both need Java 17+.'],
     ],
     quiz: [
       { prompt: 'Which version introduced records as a final feature?', options: ['Java 8', 'Java 16', 'Java 21'], answer: 1, why: 'Records were finalised in Java 16. Record patterns in switch came in 21.' },

@@ -9,10 +9,11 @@ import { JAVA_COLLECTIONS } from './java-collections.ts';
 import { JAVA_CONCURRENCY } from './java-concurrency.ts';
 import { SPRING_CORE } from './spring-core.ts';
 import { SPRING_WEB_DATA } from './spring-web-data.ts';
+import { WHATS_NEW } from './whats-new.ts';
 import { INTERVIEW_BANK } from './interviews.ts';
 import type { BasicLesson } from './types.ts';
 
-const GROUPS: Record<string, BasicLesson[]> = { JAVA_CORE, JAVA_COLLECTIONS, JAVA_CONCURRENCY, SPRING_CORE, SPRING_WEB_DATA };
+const GROUPS: Record<string, BasicLesson[]> = { JAVA_CORE, JAVA_COLLECTIONS, JAVA_CONCURRENCY, SPRING_CORE, SPRING_WEB_DATA, WHATS_NEW };
 const ALL: BasicLesson[] = Object.values(GROUPS).flat();
 // BASICS_ONLY=JAVA_CORE checks one content file while others are being written.
 const ONLY = process.env.BASICS_ONLY;

@@ -1,5 +1,6 @@
 import type { Lesson, Level, LabId } from './types';
 import { EXTENDED } from './extended.ts';
+import { FRONTIER } from './frontier.ts';
 
 type Seed = [
   id: string, title: string, why: string, explanation: string[],
@@ -505,6 +506,7 @@ export const LESSONS: Lesson[] = [
       'What should come before selecting a model?', ['Requirements, error costs and measurable budgets', 'An arbitrary vector database brand', 'A maximum temperature setting'], 0, 'Requirements determine the architecture and model tradeoffs.'],
   ], { cost: 'cost' }),
   ...EXTENDED,
+  ...FRONTIER,
 ].sort((a, b) => a.unit.localeCompare(b.unit));
 
 export const lessonById = (id: string) => LESSONS.find(lesson => lesson.id === id);

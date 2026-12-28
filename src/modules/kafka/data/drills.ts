@@ -301,7 +301,7 @@ export const DECISIONS: Decision[] = [
     options: [
       { label: 'Kafka topic with 500 partitions', verdict: 'ok', why: 'Works, but slow jobs block their partition (head-of-line) and scaling is capped by partitions.' },
       { label: 'SQS / RabbitMQ', verdict: 'best', why: 'Per-message acks and visibility timeouts are built for independent, variable-length jobs.' },
-      { label: 'Kafka share groups (4.0+)', verdict: 'ok', why: 'Queue semantics on Kafka, newer and still maturing. Good if you already run Kafka.' },
+      { label: 'Kafka share groups (4.2+)', verdict: 'ok', why: 'Queue semantics on Kafka. GA since 4.2 (early access in 4.0, preview in 4.1), so still young. Good if you already run Kafka.' },
     ],
   },
   {

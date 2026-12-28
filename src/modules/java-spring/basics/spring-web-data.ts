@@ -1004,7 +1004,7 @@ class MeController {
       ['Putting passwords or secrets inside a JWT payload.', 'The payload is only Base64URL-encoded. Anyone can read it. Put only non-secret claims.'],
       ['Issuing JWTs that live for days with no way to revoke them.', 'Use short-lived access tokens plus refresh tokens.'],
       ['Using the ID token to call APIs.', 'The ID token is for the client to know the user. Send the access token to APIs.'],
-      ['Writing your own JWT parsing and signature code.', 'Use Spring\'s oauth2ResourceServer().jwt() with the issuer-uri.'],
+      ['Writing your own JWT parsing and signature code.', 'Use Spring\'s oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())) with the issuer-uri.'],
     ],
     quiz: [
       { prompt: 'What makes a JWT trustworthy?', options: ['It is encrypted so nobody can read it', 'Its signature, which breaks if any part is changed', 'It is stored in the server session'], answer: 1, why: 'The payload is readable. The signature proves the issuer created it and nobody changed it.' },
@@ -1022,7 +1022,7 @@ class MeController {
       'An origin is scheme + host + port, like https://shop.example.com:443. The same-origin policy is a browser rule. JavaScript from one origin cannot read responses from another origin unless that server allows it.',
       'CORS is how the server gives that permission. For "non-simple" requests, like a JSON POST or a request with an Authorization header, the browser first sends a preflight. That is an OPTIONS request carrying Origin and Access-Control-Request-Method headers.',
       'If the server replies with a matching Access-Control-Allow-Origin, the browser sends the real request. If not, the browser blocks the response. CORS is enforced only by browsers. curl and Postman ignore it, so CORS is not a server-side security wall.',
-      'In Spring, call http.cors() and define a CorsConfigurationSource bean. List exact origins. Never combine allowed origin "*" with allowCredentials(true); browsers and Spring reject that.',
+      'In Spring, call http.cors(Customizer.withDefaults()) and define a CorsConfigurationSource bean. The no-argument http.cors() was deprecated in Security 6.1 and removed in 7. List exact origins. Never combine allowed origin "*" with allowCredentials(true); browsers and Spring reject that.',
       'CSRF (cross-site request forgery) is different. You are logged in to bank.com with a cookie. You visit evil.com, which has a hidden form that POSTs to bank.com/transfer. Your browser attaches your bank cookie automatically, so the bank thinks you sent it.',
       'The defense is a CSRF token. The server gives your real page a random token. Every POST, PUT, PATCH or DELETE must send it back, as a form field or a header like X-XSRF-TOKEN. evil.com cannot read it because of the same-origin policy. Spring Security enables this by default (CsrfFilter). Cookies marked SameSite help too, because browsers skip them on most cross-site requests.',
       'Stateless APIs that use a Bearer JWT in the Authorization header often disable CSRF. The browser never adds that header automatically. But if your login lives in a cookie, including a JWT stored in a cookie, keep CSRF protection on.',

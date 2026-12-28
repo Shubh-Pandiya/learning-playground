@@ -8,6 +8,7 @@ import { BASICS, basicById, basicUnits } from './index';
 import { INTERVIEW_BANK, INTERVIEW_SOURCES, type InterviewQuestion } from './interviews';
 import { basicPath } from './lesson';
 import { useBasics } from './store';
+import { WHATS_NEW_SOURCES, WHATS_NEW_UNIT } from './whats-new';
 
 const base = '/java-spring';
 
@@ -21,7 +22,7 @@ export function TracksHome() {
   const last = basics.last ? basicById(basics.last) : undefined;
   const tracks = [
     { icon: <GraduationCap size={20} />, step: 'Track 1 · start here', title: 'Basics', to: `${base}/basics`, progress: [done, BASICS.length] as const,
-      text: `${BASICS.length} lessons from "how Java runs" to Spring Security. Each one teaches first: why, simple explanation, analogy, a step-by-step picture synced to code, common mistakes. Only then a short quiz.` },
+      text: `${BASICS.length} lessons from "how Java runs" to Spring Security and what changed in Java 25 and Spring Boot 4. Each one teaches first: why, simple explanation, analogy, a step-by-step picture synced to code, common mistakes. Only then a short quiz.` },
     { icon: <Layers size={20} />, step: 'Track 2 · after Basics', title: 'SDE-2 / SDE-3 depth', to: `${base}/depth`, progress: [deep, TOPICS.length] as const,
       text: 'Internals, production incidents and senior interview follow-ups: JMM, GC tuning, transactions, JPA, the security filter chain. Each topic links back to the Basics it needs.' },
     { icon: <Briefcase size={20} />, step: 'Track 3 · interview prep', title: 'Most-asked questions by experience', to: `${base}/interviews`, progress: [ready, INTERVIEW_BANK.length] as const,
@@ -76,6 +77,9 @@ export function BasicsList() {
           <p className="text-sm text-muted">{lesson.summary}</p>
         </Card>
       </Link>)}</div>
+      {unit === WHATS_NEW_UNIT && <details className="text-xs text-muted"><summary className="cursor-pointer">Official sources for this unit</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5">{WHATS_NEW_SOURCES.map((s) => <li key={s.url}><a className="underline" href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ul>
+      </details>}
     </section>)}
   </div>;
 }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, FlaskConical, MessagesSquare, RotateCcw } from 'lucide-react';
 import { Button, Callout, Card, Tag } from '@/shared/ui';
-import { LessonBody, Question, quizId } from '../lesson';
+import { GatedAnswer, LessonBody, Question, quizId } from '../lesson';
 import { useAI } from '../store';
 import type { Level } from '../types';
 import { ROLE_COURSES, ROLE_LABS } from './catalog';
@@ -52,12 +52,12 @@ function RoleInterview({ role }: { role: RoleId }) {
   const [params] = useSearchParams(), filterLesson = params.get('lesson');
   const questions = ROLE_INTERVIEWS[role].filter((question) => (filterLesson ? question.lesson === filterLesson : question.level === level) &&
     `${question.question} ${question.answer}`.toLowerCase().includes(search.toLowerCase()));
-  return <div className="space-y-5"><h1 className="font-mono text-2xl">{course.short} interview practice</h1><p className="text-muted">Practice common role-specific engineering questions after studying their lessons. These are original examples, not a measured frequency ranking. Explain your answer aloud, then reveal a model answer.</p>
+  return <div className="space-y-5"><h1 className="font-mono text-2xl">{course.short} interview practice</h1><p className="text-muted">Practice common role-specific engineering questions after studying their lessons. These are original examples, not a measured frequency ranking. Write your answer (15+ words), then compare it with a model answer.</p>
     {filterLesson ? <Link className="text-sm underline" to={`${base}/interviews`}>Clear lesson filter</Link> : <div className="flex flex-wrap gap-2">{LEVELS.map((item) => <Button key={item} active={item === level} aria-pressed={item === level} onClick={() => setLevel(item)} className="min-h-11">{item}</Button>)}</div>}
     <label className="block text-sm">Search questions<input aria-label="Search role interview questions" value={search} onChange={(event) => setSearch(event.target.value)} className="mt-2 w-full rounded border border-line bg-surface p-3" placeholder="Try retries, permissions, freshness..." /></label>
     <p className="text-xs text-muted">{questions.length} questions</p>
     {questions.map((question) => <Card key={question.question} className="space-y-3"><Tag>{question.level}</Tag><h2 className="font-semibold">{question.question}</h2>
-      {state.learned[question.lesson] ? <details><summary className="cursor-pointer text-sm text-accent">I answered aloud — reveal model answer</summary><p className="mt-3 text-sm leading-7">{question.answer}</p></details> : <p className="text-sm text-muted">Study the linked visual lesson to unlock this model answer.</p>}
+      {state.learned[question.lesson] ? <GatedAnswer label={`My answer: ${question.question}`} answer={question.answer} reveal="Compare with the model answer" /> : <p className="text-sm text-muted">Study the linked visual lesson to unlock this model answer.</p>}
       <Link className="inline-block text-sm underline" to={`${base}/learn/${question.lesson}`}>Learn the mechanism →</Link></Card>)}
     {!questions.length && <Callout tone="info">No matching questions. Clear or change your search.</Callout>}
   </div>;
@@ -67,7 +67,7 @@ function RoleReview({ role }: { role: RoleId }) {
   const state = useAI(), base = `/ai/${role}`, [now] = useState(Date.now);
   const [queue] = useState(() => ROLE_COURSES[role].lessons.flatMap((lesson) => lesson.quiz.map((_, index) => ({ lesson, index, id: quizId(lesson, index) })))
     .filter(({ id }) => state.reviews[id]?.due <= now).sort((a, b) => state.reviews[a.id].due - state.reviews[b.id].due).slice(0, 12));
-  return <div className="space-y-5"><h1 className="font-mono text-2xl">{ROLE_COURSES[role].short} spaced review</h1><p className="text-muted">After a lesson quiz, recall the answer again after a gap. Correct answers return after 1, 2, 4 and up to 30 days; misses return in 10 minutes. A session mixes up to 12 due questions from this role.</p>
+  return <div className="space-y-5"><h1 className="font-mono text-2xl">{ROLE_COURSES[role].short} spaced review</h1><p className="text-muted">After a lesson quiz, recall the answer again after a gap. Correct answers return after 1, 3, 7 and then 21 days; misses return in 10 minutes. A session mixes up to 12 due questions from this role.</p>
     {queue.length ? queue.map(({ lesson, index, id }) => <section key={id} className="space-y-2"><Link className="text-sm text-accent underline" to={`${base}/learn/${lesson.id}`}>{lesson.title}</Link><Question lesson={lesson} index={index} review /></section>) : <Callout tone="ok" title="No questions due yet">Finish a role lesson quiz to seed your review queue. Until then, try a lab or explain an earlier lesson without looking.</Callout>}
   </div>;
 }

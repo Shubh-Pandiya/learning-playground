@@ -15,6 +15,12 @@ export interface Lesson {
   mistakes: [string, string][];
   quiz: { prompt: string; options: string[]; answer: number; why: string }[];
   lab?: LabId;
+  /** Asked before the explanation; the reference answer unlocks after a written attempt. */
+  predict?: { prompt: string; answer: string };
+  /** A solved sizing or cost calculation shown with the explanation. */
+  worked?: { title: string; lines: string[]; result: string };
+  /** Primary sources for the lesson's facts: [title, https URL]. */
+  sources?: [string, string][];
 }
 
 export interface Interview {

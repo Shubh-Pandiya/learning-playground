@@ -8,7 +8,7 @@ import { INTERVIEWS } from './interviews';
 import type { Level } from './types';
 import { DESIGNS, Designs } from './builders';
 import { LABS, Labs } from './labs';
-import { LessonBody, Question, quizId } from './lesson';
+import { GatedAnswer, LessonBody, Question, quizId } from './lesson';
 import RoleCourse from './roles';
 import { ROLE_COURSES } from './roles/catalog';
 import { useAI } from './store';
@@ -66,10 +66,10 @@ function Interviews() {
   const [level, setLevel] = useState<Level>('SDE-1'), [search, setSearch] = useState('');
   const [params] = useSearchParams(), filterLesson = params.get('lesson');
   const questions = INTERVIEWS.filter((q) => (filterLesson ? q.lesson === filterLesson : q.level === level) && `${q.question} ${q.answer}`.toLowerCase().includes(search.toLowerCase()));
-  return <div className="space-y-5"><h1 className="font-mono text-2xl">Interview dojo</h1><p className="text-muted">Common AI engineering interview patterns, written in our own words; not a measured frequency ranking. SDE-1 explains mechanisms, SDE-2 applies tradeoffs, SDE-3 defends systems under constraints. Say your answer before opening the model answer.</p>
+  return <div className="space-y-5"><h1 className="font-mono text-2xl">Interview dojo</h1><p className="text-muted">Common AI engineering interview patterns, written in our own words; not a measured frequency ranking. SDE-1 explains mechanisms, SDE-2 applies tradeoffs, SDE-3 defends systems under constraints. Write your answer first (15+ words); the model answer unlocks after your attempt.</p>
     {filterLesson ? <Link className="text-sm underline" to="/ai/interviews">Clear lesson filter</Link> : <div className="flex flex-wrap gap-2">{LEVELS.map((l) => <Button key={l} active={l === level} onClick={() => setLevel(l)}>{l}</Button>)}</div>}
     <label className="block text-sm">Search questions<input aria-label="Search interview questions" value={search} onChange={(e) => setSearch(e.target.value)} className="mt-2 w-full rounded border border-line bg-surface p-3" placeholder="Try attention, leakage, latency..." /></label>
-    <p className="text-xs text-muted">{questions.length} questions</p>{questions.map((q) => <Card key={q.question} className="space-y-3"><Tag>{q.level}</Tag><h2 className="font-semibold">{q.question}</h2><details><summary className="cursor-pointer text-sm text-accent">I answered aloud — reveal model answer</summary><p className="mt-3 text-sm leading-7">{q.answer}</p></details><Link className="inline-block text-sm underline" to={`/ai/learn/${q.lesson}`}>Learn the mechanism →</Link></Card>)}
+    <p className="text-xs text-muted">{questions.length} questions</p>{questions.map((q) => <Card key={q.question} className="space-y-3"><Tag>{q.level}</Tag><h2 className="font-semibold">{q.question}</h2><GatedAnswer label={`My answer: ${q.question}`} answer={q.answer} reveal="Compare with the model answer" /><Link className="inline-block text-sm underline" to={`/ai/learn/${q.lesson}`}>Learn the mechanism →</Link></Card>)}
     {!questions.length && <Callout tone="info">No matching questions. Clear or change your search.</Callout>}
   </div>;
 }
@@ -77,7 +77,7 @@ function Review() {
   const state = useAI(), [now] = useState(Date.now);
   const [queue] = useState(() => LESSONS.flatMap((lesson) => lesson.quiz.map((_, index) => ({ lesson, index, id: quizId(lesson, index) })))
     .filter(({ id }) => state.reviews[id]?.due <= now).sort((a, b) => state.reviews[a.id].due - state.reviews[b.id].due).slice(0, 12));
-  return <div className="space-y-5"><h1 className="font-mono text-2xl">Spaced review campfire</h1><p className="text-muted">Recall before reopening the lesson. Correct answers return after 1, 2, 4... up to 30 days. Misses return in 10 minutes. This session holds at most 12 due questions, across topics; reload to start a fresh due queue.</p>
+  return <div className="space-y-5"><h1 className="font-mono text-2xl">Spaced review campfire</h1><p className="text-muted">Recall before reopening the lesson. Correct answers return after 1, 3, 7 and then 21 days. Misses return in 10 minutes. This session holds at most 12 due questions, across topics; reload to start a fresh due queue.</p>
     {queue.length ? queue.map(({ lesson, index, id }) => <section key={id} className="space-y-2"><Link className="text-sm text-accent underline" to={`/ai/learn/${lesson.id}`}>{lesson.title}</Link><Question lesson={lesson} index={index} review /></section>) : <Callout tone="ok" title="No questions due yet">Finish a lesson quiz to seed your review queue. Until then, try one experiment or explain yesterday’s idea without looking.</Callout>}
   </div>;
 }

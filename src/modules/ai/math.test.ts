@@ -32,6 +32,8 @@ test('similarity and serving estimates use explicit units', () => {
   assert.equal(cosine([1, 0], [1, 0]), 1);
   assert.equal(cosine([0, 0], [1, 0]), 0);
   const cost = servingCost(1000, 100, 1000, 1, 2, 1000, 50, 0.5);
-  assert.equal(cost.daily, 0.7);
+  assert.equal(cost.daily, 0.75);
   assert.equal(cost.total, 3);
+  assert.equal(servingCost(1000, 100, 1000, 1, 2, 1000, 50, 0.5, 0).daily, 0.7);
+  assert.equal(servingCost(1000, 100, 1000, 1, 2, 1000, 50, 0.5, 1).daily, servingCost(1000, 100, 1000, 1, 2, 1000, 50, 0).daily);
 });

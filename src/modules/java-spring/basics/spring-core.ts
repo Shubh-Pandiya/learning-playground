@@ -379,7 +379,7 @@ export const SPRING_CORE: BasicLesson[] = [
       'Step 5, init: @PostConstruct runs first, then afterPropertiesSet() (from InitializingBean), then a custom initMethod from @Bean(initMethod = "..."). All dependencies are ready here, so load caches or check settings here.',
       'Step 6, BeanPostProcessor "after": this is where Spring may return a proxy instead of your object. @Transactional, @Async and AOP aspects all work this way. Other beans receive the proxy.',
       'Step 7, ready: the bean serves calls until shutdown. Step 8, destroy: on a clean shutdown, @PreDestroy runs, then destroy() from DisposableBean, then a custom destroyMethod.',
-      'Interview tip: @PostConstruct and @PreDestroy come from jakarta.annotation in Spring Boot 3, not javax. Destroy hooks run only for beans the container still manages, so prototype beans get no destroy call.',
+      'Interview tip: @PostConstruct and @PreDestroy come from jakarta.annotation in Spring Boot 3 and 4, not javax. Spring Framework 7 removed javax.annotation support. Destroy hooks run only for beans the container still manages, so prototype beans get no destroy call.',
     ],
     terms: [
       ['Lifecycle', 'The fixed order of steps a bean goes through from creation to removal.'],
@@ -452,7 +452,7 @@ export const SPRING_CORE: BasicLesson[] = [
     codeKind: 'excerpt',
     mistakes: [
       ['Doing heavy work (like calling another bean) in a constructor when using field injection.', 'Fields are still null in the constructor. Use constructor injection, or move the work to @PostConstruct.'],
-      ['Importing javax.annotation.PostConstruct in Spring Boot 3.', 'Use jakarta.annotation.PostConstruct.'],
+      ['Importing javax.annotation.PostConstruct in Spring Boot 3 or 4.', 'Use jakarta.annotation.PostConstruct.'],
       ['Expecting @PreDestroy to run on prototype beans or after kill -9.', 'Prototype beans get no destroy call. A forced kill skips all shutdown hooks.'],
       ['Assuming the object you wrote is the object other beans receive.', 'After step 6 they may get a proxy. That is how @Transactional works.'],
     ],
