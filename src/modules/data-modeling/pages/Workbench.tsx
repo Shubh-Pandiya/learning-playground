@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Eraser, Lightbulb, PartyPopper, X } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, Tag } from '@/shared/ui';
+import { Button, buttonClass, Callout, Tag } from '@/shared/ui';
 import { TOPICS } from '../data/topics';
 import { addColumn, addTable, attrName, connect, diffImpact, disconnect, dropColumn, moveColumn, moveTable, removeTable, startSchema, toggleIndex, togglePk } from '../engine/analyze';
 import { evaluate, type Evaluation } from '../engine/evaluate';
@@ -298,16 +298,14 @@ export function Workbench({ topic, mode }: { topic: CanvasTopic; mode: 'build' |
                 <p className="text-[12px] text-muted">Now stress it: trace each query, then try denormalising one thing and read the impact.</p>
               </div>
               {mode === 'build' ? (
-                <Link to={topicPath(topic, 'challenge')}>
-                  <Button size="sm" variant="success" icon={<ArrowRight size={14} />}>
-                    Transfer challenge
-                  </Button>
+                <Link to={topicPath(topic, 'challenge')} className={buttonClass({ variant: 'success', size: 'sm' })}>
+                  <ArrowRight size={14} />
+                  Transfer challenge
                 </Link>
               ) : (
-                <Link to={nextTopic ? topicPath(nextTopic, nextTopic.kind === 'lab' ? 'lab' : 'learn') : '/data-modeling'}>
-                  <Button size="sm" variant="success" icon={<ArrowRight size={14} />}>
-                    Next topic
-                  </Button>
+                <Link to={nextTopic ? topicPath(nextTopic, nextTopic.kind === 'lab' ? 'lab' : 'learn') : '/data-modeling'} className={buttonClass({ variant: 'success', size: 'sm' })}>
+                  <ArrowRight size={14} />
+                  Next topic
                 </Link>
               )}
               <Button size="xs" variant="ghost" iconOnly aria-label="Dismiss" icon={<X size={14} />} onClick={() => setCelebrate(false)} />

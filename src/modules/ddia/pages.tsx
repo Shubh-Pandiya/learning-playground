@@ -17,7 +17,7 @@ export function Roadmap() {
     <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
       <Panel title="Revise, then continue">
         <div className="flex flex-wrap gap-2"><Tag>12 chapters</Tag><Tag>{LESSONS.length} concept lessons</Tag><Tag>{COVERAGE.length} explained concepts</Tag></div>
-        <ProgressBar value={complete} max={LESSONS.length} /><p className="text-xs text-muted">{complete} / {LESSONS.length} learning loops completed</p>
+        <ProgressBar value={complete} max={LESSONS.length} ariaLabel="Learning loops completed" /><p className="text-xs text-muted">{complete} / {LESSONS.length} learning loops completed</p>
         {revision.away > 0 && <p className="text-sm text-muted">{revision.away} days since your last activity. Start with retrieval, not rereading.</p>}
         <ol className="space-y-2" data-testid="ddia-revisions">{revision.items.map((r) => <li key={r.lesson.id}><Link to={lessonPath(r.lesson.id, true)} className="flex items-start gap-2 rounded-lg border border-line p-3 hover:border-accent">
           <RotateCcw size={16} className="mt-1 shrink-0 text-accent" /><span className="text-sm">{r.lesson.title}<span className="mt-1 block text-xs text-muted">{r.reason}</span></span>

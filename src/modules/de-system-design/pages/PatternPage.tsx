@@ -45,9 +45,9 @@ export function PatternPage() {
               <ChevronLeft size={15} />
             </Link>
           )}
-          <span className="truncate font-mono text-[14px] font-semibold">
+          <h1 className="truncate font-mono text-[14px] font-semibold tracking-normal">
             <span className="text-faint">#{String(p.num).padStart(2, '0')}</span> {p.title}
-          </span>
+          </h1>
           {next && (
             <Link to={`/de-system-design/p/${next.id}/${mode}`} title={next.title} className="rounded p-0.5 text-faint hover:bg-ink/5 hover:text-ink">
               <ChevronRight size={15} />

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarCheck } from 'lucide-react';
-import { Button, Tag } from '@/shared/ui';
+import { Button, buttonClass, Tag } from '@/shared/ui';
 import type { RecallGrade } from '@/shared/progress';
 import { CONCEPTS } from '../content';
 import { trackName } from '../content/tracks';
@@ -96,9 +96,7 @@ export default function Review() {
                 Practise ahead anyway
               </Button>
             )}
-            <Link to="/sql/drill">
-              <Button variant="primary">Do a recognition drill</Button>
-            </Link>
+            <Link to="/sql/drill" className={buttonClass({ variant: 'primary' })}>Do a recognition drill</Link>
           </div>
         </div>
       )}

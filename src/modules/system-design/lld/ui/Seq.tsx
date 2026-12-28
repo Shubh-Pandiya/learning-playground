@@ -68,7 +68,7 @@ export function SeqView({
         <span className="font-mono text-[10.5px] text-faint">sequence diagram · step {s.step + 1}/{d.steps.length}</span>
       </div>
       <div className={cn('grid gap-0', block && 'xl:grid-cols-[auto_minmax(0,1fr)]')}>
-        <div className="overflow-x-auto p-2">
+        <div tabIndex={0} role="region" aria-label="Sequence diagram" className="overflow-x-auto p-2">
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="mx-auto block">
             <defs>
               <marker id={`a${uid}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">

@@ -106,7 +106,7 @@ function Library() {
                       <div className="truncate font-mono text-[10.5px] text-faint">{d.tech}</div>
                       <div className="mt-1 flex flex-wrap gap-1">
                         <span className="rounded bg-sunken px-1 font-mono text-[9.5px] text-muted">{i.parts.length} parts</span>
-                        {curriculumHost(i.kind) === i.kind && <span className="rounded bg-accent px-1 font-mono text-[9.5px] text-white">0→hero</span>}
+                        {curriculumHost(i.kind) === i.kind && <span className="rounded bg-accent px-1 font-mono text-[9.5px] text-accent-ink">0→hero</span>}
                         {FOLDED_INTO[i.kind] && curriculumHost(i.kind) && (
                           <span className="rounded bg-sunken px-1 font-mono text-[9.5px] text-muted">in {FOLDED_INTO[i.kind]} blueprint</span>
                         )}
@@ -172,7 +172,7 @@ function Detail({ kind }: { kind: ComponentKind }) {
           <Link to="/system-design/inside" className="mb-3 inline-flex min-h-9 items-center gap-1 font-mono text-[12px] text-faint hover:text-ink md:hidden">
             <ArrowLeft size={13} /> All components
           </Link>
-          <InternalsView key={`${kind}:${tab}`} kind={kind} initialTab={tab === 'lab' ? 'lab' : undefined} />
+          <InternalsView key={`${kind}:${tab}`} kind={kind} asPage initialTab={tab === 'lab' ? 'lab' : undefined} />
         </div>
       </main>
     </div>

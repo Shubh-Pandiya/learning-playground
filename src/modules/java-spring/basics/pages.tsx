@@ -44,7 +44,7 @@ export function TracksHome() {
         <div className="flex items-center gap-2 text-accent">{t.icon}<p className="eyebrow">{t.step}</p></div>
         <h2 className="font-mono text-lg font-semibold">{t.title}</h2>
         <p className="flex-1 text-sm text-muted">{t.text}</p>
-        <ProgressBar value={t.progress[0]} max={t.progress[1]} />
+        <ProgressBar value={t.progress[0]} max={t.progress[1]} ariaLabel={`${t.title} progress`} />
         <p className="text-xs text-muted">{t.progress[0]}/{t.progress[1]}</p>
       </Card>
     </Link>)}</div>

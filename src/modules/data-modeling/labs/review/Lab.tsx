@@ -243,7 +243,7 @@ function Picker({ sel, tags, onAdd, onClear }: { sel: string | null; tags: FlawT
           <span className="text-[12.5px] text-muted">Select a column or table in the schema, then pick what is wrong with it.</span>
         )}
       </div>
-      <div className={cn('space-y-2', !sel && 'pointer-events-none opacity-45')}>
+      <div {...(!sel && { inert: '' })} className={cn('space-y-2', !sel && 'pointer-events-none opacity-45')}>
         {KIND_ORDER.map(({ group, kinds }) => (
           <div key={group}>
             <div className="mb-0.5 font-mono text-[9.5px] uppercase tracking-wider text-faint">{group}</div>

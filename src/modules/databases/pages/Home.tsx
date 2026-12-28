@@ -14,7 +14,7 @@ export function Home() {
     <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
       <Panel title="Revise, then continue">
         <p className="mb-2 text-xs text-muted">{completed}/{ROADMAP.length} steps completed · {LESSONS.length} lessons · 9 capstones</p>
-        <ProgressBar value={completed} max={ROADMAP.length} />
+        <ProgressBar value={completed} max={ROADMAP.length} ariaLabel="Roadmap steps completed" />
         {rev.away > 0 && <p className="mt-3 text-sm text-muted">{rev.away} days since your last activity. Start with the highest-priority revisions.</p>}
         <ol className="mt-3 space-y-2" data-testid="db-revisions">{rev.items.map((r) => <li key={`${r.kind}:${r.id}`}><Link to={`${stepPath(r)}${r.kind === 'lesson' && r.review ? '?review=1' : ''}`} className="flex gap-2 rounded-lg border border-line p-3 text-sm hover:border-accent">
           <RotateCcw size={16} className="shrink-0 text-accent" /><span>{ROADMAP.find((s) => s.id === r.id)?.title}<span className="block text-xs text-muted">{r.reason.join(' · ')}</span></span>

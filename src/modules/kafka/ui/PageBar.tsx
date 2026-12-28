@@ -11,7 +11,7 @@ export function PageBar({ back = '/kafka', backLabel = 'Kafka', eyebrow, title, 
       <div className="h-5 w-px bg-line" />
       <div className="min-w-0">
         {eyebrow && <div className="eyebrow leading-none">{eyebrow}</div>}
-        <div className="truncate font-mono text-[13.5px] font-semibold leading-tight">{title}</div>
+        <h1 className="truncate font-mono text-[13.5px] font-semibold leading-tight tracking-normal">{title}</h1>
       </div>
       <div className="ml-auto flex max-w-full flex-wrap items-center gap-2">{children}</div>
     </div>

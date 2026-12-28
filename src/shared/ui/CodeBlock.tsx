@@ -5,7 +5,7 @@ import { cn } from '../cn';
 const paperTheme: PrismTheme = {
   plain: { color: 'rgb(var(--c-ink))', backgroundColor: 'transparent' },
   styles: [
-    { types: ['comment', 'prolog', 'doctype', 'cdata'], style: { color: 'rgb(var(--c-faint))', fontStyle: 'italic' } },
+    { types: ['comment', 'prolog', 'doctype', 'cdata'], style: { color: 'rgb(var(--c-muted))', fontStyle: 'italic' } },
     { types: ['keyword', 'operator', 'important'], style: { color: 'rgb(var(--c-accent))' } },
     { types: ['string', 'char', 'attr-value', 'regex'], style: { color: 'rgb(var(--c-ok))' } },
     { types: ['number', 'boolean', 'constant'], style: { color: 'rgb(var(--c-violet))' } },
@@ -23,15 +23,17 @@ export interface CodeBlockProps {
   /** Per-line inline annotation shown at the right, keyed by 1-based line. */
   annotations?: Record<number, string>;
   showLineNumbers?: boolean;
+  /** Accessible name for the (keyboard-scrollable) code region; defaults to "<language> code". */
+  label?: string;
   className?: string;
 }
 
 /** Syntax-highlighted code with optional active-line highlight — ideal for loop tracing. */
-export function CodeBlock({ code, language = 'python', highlightLines = [], annotations, showLineNumbers = true, className }: CodeBlockProps) {
+export function CodeBlock({ code, language = 'python', highlightLines = [], annotations, showLineNumbers = true, label, className }: CodeBlockProps) {
   return (
     <Highlight code={code.replace(/\n$/, '')} language={language} theme={paperTheme}>
       {({ tokens, getLineProps, getTokenProps }) => (
-        <pre className={cn('overflow-auto rounded-md bg-sunken py-3 font-mono text-[12.5px] leading-[1.7]', className)}>
+        <pre tabIndex={0} role="region" aria-label={label ?? `${language} code`} className={cn('overflow-auto rounded-md bg-sunken py-3 font-mono text-[12.5px] leading-[1.7]', className)}>
           {tokens.map((line, i) => {
             const n = i + 1;
             const active = highlightLines.includes(n);

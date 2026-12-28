@@ -28,7 +28,7 @@ export function ArrayView({ v }: { v: ArrayViz }) {
   const padL = hasLeftOutside ? w + gap : 0;
 
   return (
-    <div className="overflow-x-auto pb-1">
+    <div tabIndex={0} role="region" aria-label="Array" className="overflow-x-auto pb-1">
       <div className="relative" style={{ width: padL + (n + 1) * (w + gap), paddingLeft: padL }}>
         {v.showIndex && (
           <div className="flex" style={{ gap }}>
@@ -261,7 +261,7 @@ export function GridView({ v }: { v: GridViz }) {
   const ptrAt = new Map<string, string[]>();
   for (const [name, [r, c]] of Object.entries(v.pointers)) ptrAt.set(`${r},${c}`, [...(ptrAt.get(`${r},${c}`) ?? []), name]);
   return (
-    <div className="overflow-x-auto pb-1">
+    <div tabIndex={0} role="region" aria-label="Grid" className="overflow-x-auto pb-1">
       <table className="border-separate font-mono text-xs" style={{ borderSpacing: 3 }}>
         {v.colLabels && (
           <thead>
@@ -322,7 +322,7 @@ export function GridView({ v }: { v: GridViz }) {
 export function BitsView({ v }: { v: BitsViz }) {
   const w = Math.max(1, Math.min(32, v.width));
   return (
-    <div className="space-y-1 overflow-x-auto font-mono text-xs">
+    <div tabIndex={0} role="region" aria-label="Bits" className="space-y-1 overflow-x-auto font-mono text-xs">
       <div className="flex items-center gap-2">
         <span className="w-20 shrink-0" />
         <div className="flex gap-0.5">

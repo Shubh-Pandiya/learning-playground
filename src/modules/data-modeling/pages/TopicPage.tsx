@@ -44,9 +44,9 @@ function Header({ t, mode, children }: { t: Topic; mode: Mode; children: React.R
             <ChevronLeft size={15} />
           </Link>
         )}
-        <span className="truncate font-mono text-[14px] font-semibold">
+        <h1 className="truncate font-mono text-[14px] font-semibold tracking-normal">
           <span className="text-faint">#{String(t.num).padStart(2, '0')}</span> {t.title}
-        </span>
+        </h1>
         {next && (
           <Link to={go(next)} title={next.title} className="rounded p-0.5 text-faint hover:bg-ink/5 hover:text-ink">
             <ChevronRight size={15} />

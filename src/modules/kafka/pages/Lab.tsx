@@ -35,6 +35,7 @@ export function Lab() {
     <div className="flex h-full flex-col">
       <PageBar eyebrow="Sandbox" title="Kafka lab: build anything, break anything">
         <select
+          aria-label="Load a template"
           className="rounded-md border border-line bg-surface px-2 py-1 text-[12px]"
           value=""
           onChange={(e) => {

@@ -75,7 +75,7 @@ export default function Drill() {
       {!done && q ? (
         <motion.div key={i} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
           <div className="flex items-center gap-3">
-            <ProgressBar value={i} max={round.length} size="xs" className="flex-1" />
+            <ProgressBar value={i} max={round.length} ariaLabel="Drill progress" size="xs" className="flex-1" />
             <span className="font-mono text-[11px] text-muted">
               {i + 1}/{round.length} · {score} right
             </span>

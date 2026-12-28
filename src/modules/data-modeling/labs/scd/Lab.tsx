@@ -99,7 +99,7 @@ function DimTable({ title, sub, rows, cols, frame, live }: { title: string; sub:
           {rows.length} row{rows.length === 1 ? '' : 's'}
         </span>
       </div>
-      <div className="overflow-x-auto p-2">
+      <div tabIndex={0} role="region" aria-label={title} className="overflow-x-auto p-2">
         <div style={{ minWidth: width }}>
           <div className="flex px-1 pb-1 font-mono text-[10.5px] text-faint">
             {cols.map((c) => (
@@ -187,7 +187,7 @@ function FactTable({ frame, rep, dim, type }: { frame: Frame; rep: Report; dim: 
         <span className="font-mono text-[11px] text-faint">{type === 4 ? 'customer_sk → current table; as-was via history' : 'customer_sk → dim_customer'}</span>
         <span className="ml-auto font-mono text-[11px] tabular-nums text-muted">{frame.facts.length} rows</span>
       </div>
-      <div className="overflow-x-auto p-2">
+      <div tabIndex={0} role="region" aria-label="Fact table" className="overflow-x-auto p-2">
         <div style={{ minWidth: ws.reduce((a, b) => a + b, 0) }}>
           <div className="flex px-1 pb-1 font-mono text-[10.5px] text-faint">
             {cols.map((c, i) => (

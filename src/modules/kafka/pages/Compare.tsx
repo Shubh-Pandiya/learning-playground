@@ -34,7 +34,7 @@ export function ComparePage() {
                     <th className="px-3 py-2 text-left font-normal text-faint">dimension</th>
                     {SYSTEMS.map((s) => (
                       <th key={s.id} className="px-2 py-2">
-                        <button onClick={() => setSys(s.id)} className={cn('rounded-md px-2 py-0.5 font-mono text-[12px] font-semibold', sys === s.id ? 'bg-accent text-white' : 'hover:bg-sunken')}>
+                        <button onClick={() => setSys(s.id)} className={cn('rounded-md px-2 py-0.5 font-mono text-[12px] font-semibold', sys === s.id ? 'bg-accent text-accent-ink' : 'hover:bg-sunken')}>
                           {s.name.replace('Apache ', '').replace('Amazon ', '')}
                         </button>
                       </th>

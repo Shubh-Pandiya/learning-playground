@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, Lock, XCircle } from 'lucide-react';
-import { Button, Callout, Card, CodeBlock, StepControls, Tag, useStepper } from '@/shared/ui';
+import { Button, buttonClass, Callout, Card, CodeBlock, StepControls, Tag, useStepper } from '@/shared/ui';
 import { topicById } from '../data';
 import { Prediction } from '../exercises';
 import { BASICS, basicById, quizCardId, type BasicLesson } from './index';
@@ -121,8 +121,8 @@ function LessonContent({ lesson }: { lesson: BasicLesson }) {
       })}</div>
     </Card> : null}
     <nav className="flex flex-wrap justify-between gap-3" aria-label="Lesson navigation">
-      {prev ? <Link to={basicPath(prev)} className="max-w-full"><Button className="!h-auto min-h-9 max-w-full py-1.5 text-left" icon={<ArrowLeft size={14} className="shrink-0" />}>{prev.title.split(':')[0]}</Button></Link> : <span />}
-      {next && <Link to={basicPath(next)} className="ml-auto max-w-full"><Button variant="primary" className="!h-auto min-h-9 max-w-full py-1.5 text-left" icon={<ArrowRight size={14} className="shrink-0" />}>Next: {next.title.split(':')[0]}</Button></Link>}
+      {prev ? <Link to={basicPath(prev)} className={buttonClass({ className: 'max-w-full !h-auto min-h-9 py-1.5 text-left' })}><ArrowLeft size={14} className="shrink-0" />{prev.title.split(':')[0]}</Link> : <span />}
+      {next && <Link to={basicPath(next)} className={buttonClass({ variant: 'primary', className: 'ml-auto max-w-full !h-auto min-h-9 py-1.5 text-left' })}><ArrowRight size={14} className="shrink-0" />Next: {next.title.split(':')[0]}</Link>}
     </nav>
   </article>;
 }

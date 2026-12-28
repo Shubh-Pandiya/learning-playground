@@ -33,7 +33,7 @@ export function Labs() {
   const { hash } = useLocation();
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
   return <Page title="Optional runnable labs" sub="The core course remains browser-first. These bounded exercises provide real observations using synthetic data, with explicit prerequisites, cleanup and production limitations.">
-    {LOCAL_LABS.map((lab) => <div key={lab.id} id={lab.id} className="scroll-mt-4"><Panel title={lab.title}><p className="text-sm">{lab.setup}</p><pre className="my-4 max-w-full overflow-x-auto rounded-lg border border-line bg-paper p-3 text-xs leading-relaxed"><code>{lab.commands}</code></pre>
+    {LOCAL_LABS.map((lab) => <div key={lab.id} id={lab.id} className="scroll-mt-4"><Panel title={lab.title}><p className="text-sm">{lab.setup}</p><pre tabIndex={0} role="region" aria-label={`${lab.title} commands`} className="my-4 max-w-full overflow-x-auto rounded-lg border border-line bg-paper p-3 text-xs leading-relaxed"><code>{lab.commands}</code></pre>
       <p className="text-sm"><strong>Try:</strong> {lab.experiment}</p><p className="mt-3 text-sm"><strong>Expected:</strong> {lab.expected}</p><p className="mt-3 text-sm"><strong>Cleanup:</strong> {lab.cleanup}</p><p className="mt-3 text-sm text-muted"><strong>Limit:</strong> {lab.limitation}</p>
       <div className="mt-3 flex flex-wrap gap-3 text-sm text-accent">{lab.lessons.map((id) => <Link key={id} to={`/backend/learn/${id}`} className="underline">{LESSONS.find((l) => l.id === id)?.title}</Link>)}</div>
     </Panel></div>)}

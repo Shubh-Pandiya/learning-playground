@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Hammer, KeyRound, Play, XCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/shared/cn';
-import { Button, StepControls, Tag, useOptionOrder, useStepper } from '@/shared/ui';
+import { Button, buttonClass, StepControls, Tag, useOptionOrder, useStepper } from '@/shared/ui';
 import { Rich } from '../../ui/Rich';
 import { REL_KINDS, type LldProblem } from '../types';
 import { useLld } from '../store';
@@ -230,10 +230,9 @@ export function LldLearn({ p }: { p: LldProblem }) {
                 <Button size="sm" variant={flow ? 'secondary' : 'primary'} icon={<Play size={13} />} onClick={() => setFlow((f) => !f)}>
                   {flow ? 'Back to diagram' : 'Play call flows'}
                 </Button>
-                <Link to={`/system-design/lld/p/${p.id}/build`}>
-                  <Button size="sm" variant="secondary" icon={<Hammer size={13} />}>
-                    Build it yourself
-                  </Button>
+                <Link to={`/system-design/lld/p/${p.id}/build`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+                  <Hammer size={13} />
+                  Build it yourself
                 </Link>
               </div>
             </div>

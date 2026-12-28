@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Blocks, CalendarClock, Eye, PartyPopper } from 'lucide-react';
-import { Button, CodeBlock, Callout } from '@/shared/ui';
+import { Button, buttonClass, CodeBlock, Callout } from '@/shared/ui';
 import { cn } from '@/shared/cn';
 import type { RecallGrade } from '@/shared/progress';
 import { parseCode } from '../engine/tracer';
@@ -109,10 +109,9 @@ function ReviewQueue({ focus }: { focus: string | null }) {
                 <Button variant="primary" icon={<Eye className="h-4 w-4" />} onClick={() => setStage('reveal')}>
                   Reveal & compare
                 </Button>
-                <Link to={`/dsa/problem/${p.id}?tab=build`}>
-                  <Button variant="secondary" icon={<Blocks className="h-4 w-4" />}>
-                    Rebuild with blocks instead
-                  </Button>
+                <Link to={`/dsa/problem/${p.id}?tab=build`} className={buttonClass({ variant: 'secondary' })}>
+                  <Blocks className="h-4 w-4" />
+                  Rebuild with blocks instead
                 </Link>
               </div>
             </div>

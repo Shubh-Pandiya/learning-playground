@@ -104,7 +104,7 @@ function ReviewDrill({ c }: { c: ReviewCase }) {
       <aside className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
         <BackToPractice />
         <div className="eyebrow mt-3">Design review · {c.level}</div>
-        <h2 className="mt-0.5 font-mono text-[15px] font-semibold leading-snug">{c.title}</h2>
+        <h1 className="mt-0.5 font-mono text-[15px] font-semibold leading-snug">{c.title}</h1>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
           <Rich text={c.context} />
         </p>

@@ -161,7 +161,7 @@ export function ClosenessView({ close, reqs, solved, concealGaps = false }: { cl
           <span className="eyebrow">Closeness to reference</span>
           <span className={cn('font-mono text-lg font-semibold', solved ? 'text-ok' : 'text-ink')}>{close.score}%</span>
         </div>
-        <ProgressBar value={close.score} max={100} tone={tone} size="sm" />
+        <ProgressBar value={close.score} max={100} ariaLabel="Closeness to reference" tone={tone} size="sm" />
       </div>
       <div>
         <div className="eyebrow mb-1.5">
@@ -225,7 +225,7 @@ export function MetricStrip({ m, wl, traffic, score, fresh }: { m: Metrics; wl: 
             <span>closeness</span>
             <span className="text-ink">{score}%</span>
           </div>
-          <ProgressBar value={score} max={100} size="xs" tone={score >= 100 ? 'ok' : score >= 60 ? 'accent' : 'warn'} />
+          <ProgressBar value={score} max={100} ariaLabel="Closeness" size="xs" tone={score >= 100 ? 'ok' : score >= 60 ? 'accent' : 'warn'} />
         </div>
       )}
     </div>

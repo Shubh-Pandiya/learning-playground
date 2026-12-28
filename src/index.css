@@ -18,9 +18,9 @@
   --c-accent-ink: 255 248 240;
   --c-ok: 35 103 63;
   --c-warn: 133 81 13;
-  --c-bad: 186 48 48;
-  --c-info: 44 98 160;
-  --c-violet: 118 78 168;
+  --c-bad: 172 40 40;
+  --c-info: 38 88 146;
+  --c-violet: 108 68 156;
   --c-light: 255 255 255;
   --c-shadow: 78 50 31;
   color-scheme: light;
@@ -38,9 +38,9 @@
   --c-accent-ink: 24 18 12;
   --c-ok: 98 190 130;
   --c-warn: 226 172 72;
-  --c-bad: 236 106 106;
-  --c-info: 110 160 220;
-  --c-violet: 172 140 226;
+  --c-bad: 242 122 122;
+  --c-info: 128 174 230;
+  --c-violet: 182 154 232;
   --c-light: 65 54 46;
   --c-shadow: 0 0 0;
   color-scheme: dark;

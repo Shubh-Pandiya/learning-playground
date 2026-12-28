@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Eraser, Lightbulb, PartyPopper, X } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, Tag } from '@/shared/ui';
+import { Button, buttonClass, Callout, Tag } from '@/shared/ui';
 import { COMPONENTS } from '../data/components';
 import { diffEval, type ChangeAction, type ChangeEntry } from '../engine/diff';
 import { edgeFeedback, evaluate, hint, nodeFeedback } from '../engine/evaluate';
@@ -240,16 +240,14 @@ export function Workbench({ pattern, mode }: { pattern: Pattern; mode: 'build' |
                 <p className="text-[12px] text-muted">Now break it: kill nodes and spike traffic to see where it bends.</p>
               </div>
               {mode === 'build' ? (
-                <Link to={`/system-design/p/${pattern.id}/challenge`}>
-                  <Button size="sm" variant="success" icon={<ArrowRight size={14} />}>
-                    Transfer challenge
-                  </Button>
+                <Link to={`/system-design/p/${pattern.id}/challenge`} className={buttonClass({ variant: 'success', size: 'sm' })}>
+                  <ArrowRight size={14} />
+                  Transfer challenge
                 </Link>
               ) : (
-                <Link to="/system-design">
-                  <Button size="sm" variant="success" icon={<ArrowRight size={14} />}>
-                    Next pattern
-                  </Button>
+                <Link to="/system-design" className={buttonClass({ variant: 'success', size: 'sm' })}>
+                  <ArrowRight size={14} />
+                  Next pattern
                 </Link>
               )}
               <Button size="xs" variant="ghost" iconOnly aria-label="Dismiss" icon={<X size={14} />} onClick={() => setCelebrate(false)} />

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Briefcase, Clock, Cpu, Eye, Hammer, Lightbulb, MessageSquareText, PenLine, Radar, Scale } from 'lucide-react';
-import { Button, Callout, CodeBlock, Tag } from '@/shared/ui';
+import { Button, buttonClass, Callout, CodeBlock, Tag } from '@/shared/ui';
 import { cn } from '@/shared/cn';
 import type { Concept } from '../types';
 import { CONCEPTS, conceptById } from '../content';
@@ -98,17 +98,14 @@ export default function ConceptPage() {
         })}
         <div className="ml-auto flex gap-1 pb-1">
           {prev && (
-            <Link to={`/sql/c/${prev.id}`}>
-              <Button size="xs" variant="ghost" icon={<ArrowLeft className="h-3 w-3" />}>
-                {prev.title}
-              </Button>
+            <Link to={`/sql/c/${prev.id}`} className={buttonClass({ variant: 'ghost', size: 'xs' })}>
+              <ArrowLeft className="h-3 w-3" />
+              {prev.title}
             </Link>
           )}
           {next && (
-            <Link to={`/sql/c/${next.id}`}>
-              <Button size="xs" variant="ghost">
-                {next.title} <ArrowRight className="h-3 w-3" />
-              </Button>
+            <Link to={`/sql/c/${next.id}`} className={buttonClass({ variant: 'ghost', size: 'xs' })}>
+              {next.title} <ArrowRight className="h-3 w-3" />
             </Link>
           )}
         </div>

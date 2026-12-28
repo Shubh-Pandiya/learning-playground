@@ -48,7 +48,7 @@ function TreeView({ tree, frame, flash, covering }: { tree: BPlusTree; frame?: F
   const levels = tree.levels();
   const visited = new Set(frame?.visited ?? []);
   return (
-    <div className="space-y-5 overflow-x-auto pb-2">
+    <div tabIndex={0} role="region" aria-label="B-tree diagram" className="space-y-5 overflow-x-auto pb-2">
       {levels.map((lvl, d) => (
         <div key={d} className="flex items-start justify-center gap-1.5">
           {lvl.map((n) => (
@@ -90,7 +90,7 @@ function PageBox({ n, frame, visited, flash, isRoot, covering, last }: { n: BNod
               )}
             >
               {fmtKey(k)}
-              {n.leaf && <div className="text-[8px] leading-none opacity-60">{covering ? '+cols' : `(${n.tids[i]})`}</div>}
+              {n.leaf && <div className="text-[8px] leading-none opacity-80">{covering ? '+cols' : `(${n.tids[i]})`}</div>}
             </div>
           ))}
         </div>

@@ -35,7 +35,7 @@ export function MetricStrip({ impact, score }: { impact: Impact; score?: number 
             <span>closeness</span>
             <span className="text-ink">{score}%</span>
           </div>
-          <ProgressBar value={score} max={100} size="xs" tone={score >= 100 ? 'ok' : score >= 60 ? 'accent' : 'warn'} />
+          <ProgressBar value={score} max={100} ariaLabel="Closeness" size="xs" tone={score >= 100 ? 'ok' : score >= 60 ? 'accent' : 'warn'} />
         </div>
       )}
     </div>
@@ -57,7 +57,7 @@ export function ClosenessView({ close, reqs, solved, concealGaps = false }: { cl
           <span className="eyebrow">Closeness to reference</span>
           <span className={cn('font-mono text-lg font-semibold', solved ? 'text-ok' : 'text-ink')}>{close.score}%</span>
         </div>
-        <ProgressBar value={close.score} max={100} tone={tone} size="sm" />
+        <ProgressBar value={close.score} max={100} ariaLabel="Closeness to reference" tone={tone} size="sm" />
         <div className="mt-1.5 grid grid-cols-4 gap-1">
           {close.parts.map((p) => (
             <div key={p.label} className="rounded border border-line bg-surface px-1 py-0.5 text-center">

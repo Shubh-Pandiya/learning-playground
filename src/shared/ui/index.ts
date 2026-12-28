@@ -1,4 +1,4 @@
-export { Button, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button';
+export { Button, buttonClass, type ButtonClassOptions, type ButtonProps, type ButtonVariant, type ButtonSize } from './Button';
 export { Card, CardHeader, type CardProps, type CardHeaderProps } from './Card';
 export { Panel, type PanelProps } from './Panel';
 export { Tag, Badge, toneClasses, type Tone, type TagProps } from './Tag';

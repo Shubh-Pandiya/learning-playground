@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Flag, GraduationCap, History, Library, ListChecks, RotateCcw, Shuffle, Sparkles, Timer } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, ProgressBar, Tag } from '@/shared/ui';
+import { buttonClass, ProgressBar, Tag } from '@/shared/ui';
 import { useSd } from '../../store';
 import { BASE, revisionLabel, revisionPath, stepPath, stepTitle } from '../plan';
 import { LADDER_DAYS, MOCK_MINUTES, PHASES, REFRESH_DAYS, ROADMAP, emptyPath, isStepDone, nextStep, revisionPlan, type PathStep, type RevisionItem } from '../schedule';
@@ -96,7 +96,7 @@ export function PathHome() {
                 {done}/{ROADMAP.length} steps{rev.away > 0 ? ` · away ${rev.away}d` : ''}
               </span>
             </div>
-            <ProgressBar className="mt-2" value={done} max={ROADMAP.length} size="xs" />
+            <ProgressBar className="mt-2" value={done} max={ROADMAP.length} ariaLabel="Roadmap steps completed" size="xs" />
             {rev.items.length > 0 ? (
               <>
                 <p className="mt-3 text-[12px] text-faint" data-testid="away-note">
@@ -188,18 +188,16 @@ export function PathHome() {
                   <span className="font-mono text-[11px] text-faint">{steps.length ? `${n}/${steps.length}` : 'any time'}</span>
                 </div>
                 <p className="mt-0.5 text-[12px] leading-snug text-muted">{ph.goal}</p>
-                {steps.length > 0 && <ProgressBar className="mt-2" value={n} max={steps.length} size="xs" tone={n === steps.length ? 'ok' : 'accent'} />}
+                {steps.length > 0 && <ProgressBar className="mt-2" value={n} max={steps.length} ariaLabel={`${ph.title} progress`} size="xs" tone={n === steps.length ? 'ok' : 'accent'} />}
                 {ph.id === 'mocks' ? (
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Link to={`${BASE}/mock`}>
-                      <Button size="sm" icon={<Timer size={14} />}>
-                        Start a mock
-                      </Button>
+                    <Link to={`${BASE}/mock`} className={buttonClass({ size: 'sm' })}>
+                      <Timer size={14} />
+                      Start a mock
                     </Link>
-                    <Link to={`${BASE}/mixed`}>
-                      <Button size="sm" icon={<Shuffle size={14} />}>
-                        Mixed review
-                      </Button>
+                    <Link to={`${BASE}/mixed`} className={buttonClass({ size: 'sm' })}>
+                      <Shuffle size={14} />
+                      Mixed review
                     </Link>
                   </div>
                 ) : (

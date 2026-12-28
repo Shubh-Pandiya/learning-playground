@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Brain, Building2, CheckCircle2, Eye, Footprints, HelpCircle, X } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, StepControls, Tag, useOptionOrder, useStepper } from '@/shared/ui';
+import { Button, buttonClass, Callout, StepControls, Tag, useOptionOrder, useStepper } from '@/shared/ui';
 import { COMPONENTS, isSource } from '../data/components';
 import { diffEval } from '../engine/diff';
 import { evaluate, nodeFeedback } from '../engine/evaluate';
@@ -230,10 +230,9 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
                   </div>
                   <p className="mt-1 text-[12.5px] text-muted">Now rebuild it yourself from a blank canvas. The palette includes plausible traps.</p>
                   <div className="mt-2 flex gap-2">
-                    <Link to={`/de-system-design/p/${p.id}/build`}>
-                      <Button size="sm" variant="primary" icon={<ArrowRight size={14} />}>
-                        Build it yourself
-                      </Button>
+                    <Link to={`/de-system-design/p/${p.id}/build`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+                      <ArrowRight size={14} />
+                      Build it yourself
                     </Link>
                     <Button size="sm" variant="ghost" onClick={() => setTab('quiz')}>
                       Recall quiz

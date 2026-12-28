@@ -191,7 +191,7 @@ function RaceRun({ sc, mode, si, mi, setSi, setMi, onFixed }: { sc: Scenario; mo
             )}
             {!cur.locks && <div className="mt-1.5 flex items-center gap-1 border-t border-line pt-1.5 font-mono text-[11px] text-faint"><LockOpen size={11} /> no locks held</div>}
           </div>
-          <pre className="overflow-x-auto rounded-lg bg-sunken p-2 font-mono text-[10.5px] leading-snug text-ink/85">{mode.code}</pre>
+          <pre tabIndex={0} role="region" aria-label="Code" className="overflow-x-auto rounded-lg bg-sunken p-2 font-mono text-[10.5px] leading-snug text-ink/85">{mode.code}</pre>
         </div>
         {lane(2)}
       </div>

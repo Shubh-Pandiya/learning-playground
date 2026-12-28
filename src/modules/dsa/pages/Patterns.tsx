@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Brain, Layers, Server, ShieldCheck, Target } from 'lucide-react';
-import { Button, Callout, CodeBlock, ProgressBar, Tag } from '@/shared/ui';
+import { buttonClass, Callout, CodeBlock, ProgressBar, Tag } from '@/shared/ui';
 import { cn } from '@/shared/cn';
 import type { PatternId } from '../engine/types';
 import { patternById, patterns } from '../data/patterns';
@@ -44,7 +44,7 @@ export function PatternList() {
               </div>
               <p className="mt-1 flex-1 text-sm text-muted">{p.tagline}</p>
               <div className="mt-3 flex items-center gap-3">
-                <ProgressBar value={done} max={Math.max(1, list.length)} size="xs" tone="ok" className="flex-1" />
+                <ProgressBar value={done} max={Math.max(1, list.length)} ariaLabel={`${p.name} problems solved`} size="xs" tone="ok" className="flex-1" />
                 <span className="font-mono text-[11px] text-muted">
                   {done}/{list.length}
                 </span>
@@ -104,16 +104,13 @@ export function PatternDetail() {
         title={p.name}
         actions={
           <>
-            <Link to={`/dsa/drill?pattern=${p.id}`}>
-              <Button variant="secondary" size="sm" icon={<Target className="h-4 w-4" />}>
-                Recognition drill
-              </Button>
+            <Link to={`/dsa/drill?pattern=${p.id}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+              <Target className="h-4 w-4" />
+              Recognition drill
             </Link>
             {list[0] && (
-              <Link to={`/dsa/problem/${list[0].id}`}>
-                <Button variant="primary" size="sm">
-                  Start with {list[0].title} <ArrowRight className="h-4 w-4" />
-                </Button>
+              <Link to={`/dsa/problem/${list[0].id}`} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+                Start with {list[0].title} <ArrowRight className="h-4 w-4" />
               </Link>
             )}
           </>

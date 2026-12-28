@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Calculator, CheckCircle2, ClipboardCheck, FileWarning, Scale, Siren, Wrench, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, useOptionOrder } from '@/shared/ui';
+import { Button, buttonClass, Callout, useOptionOrder } from '@/shared/ui';
 import { applyOps, describeOp } from '../data/lesson';
 import { DECISIONS, INCIDENTS, SIZING, SPOT } from '../data/drills';
 import { useKafka } from '../store';
@@ -67,16 +67,12 @@ export function DrillPage() {
   if (!meta || idx < 0) return <Navigate to="/kafka/drills" replace />;
   const next = meta.items[idx + 1];
   const nextLink = next ? (
-    <Link to={`/kafka/drills/${kind}/${next.id}`}>
-      <Button size="sm">
-        Next drill <ArrowRight size={13} className="ml-1" />
-      </Button>
+    <Link to={`/kafka/drills/${kind}/${next.id}`} className={buttonClass({ size: 'sm' })}>
+      Next drill <ArrowRight size={13} className="ml-1" />
     </Link>
   ) : (
-    <Link to="/kafka/drills">
-      <Button size="sm" variant="secondary">
-        All drills
-      </Button>
+    <Link to="/kafka/drills" className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+      All drills
     </Link>
   );
   const body =

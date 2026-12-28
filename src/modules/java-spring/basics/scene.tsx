@@ -61,7 +61,7 @@ export function SceneView({ scene }: { scene: Scene }) {
     return () => observer.disconnect();
   }, [scene]);
 
-  return <div className="overflow-x-auto rounded-xl border border-line bg-sunken bg-grid">
+  return <div tabIndex={0} role="region" aria-label="Diagram" className="overflow-x-auto rounded-xl border border-line bg-sunken bg-grid">
     <div ref={wrap} className="relative grid min-w-[520px] gap-x-10 gap-y-4 p-4 pr-10"
       style={{ gridTemplateColumns: `repeat(${scene.zones.length}, minmax(0, 1fr))` }}
       role="img" aria-label={`${scene.title}. ${scene.zones.map((z) => `${z.label}: ${z.boxes.map((b) => b.text + (b.to ? ` points to ${b.to}` : '')).join(', ')}`).join('. ')}`}>
@@ -71,7 +71,7 @@ export function SceneView({ scene }: { scene: Scene }) {
           initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.35 }}
           className={`relative rounded-md border px-2.5 py-2 font-mono text-xs leading-snug ${toneClass[box.tone ?? 'plain']}`}>
           {box.text}
-          {box.tone && toneLabel[box.tone] && <span className={`absolute -right-1.5 -top-2 rounded px-1 text-[9px] font-sans uppercase tracking-wide no-underline ${box.tone === 'new' ? 'bg-ok text-white' : box.tone === 'gone' ? 'bg-bad text-white' : 'bg-accent text-white'}`}>{toneLabel[box.tone]}</span>}
+          {box.tone && toneLabel[box.tone] && <span className={`absolute -right-1.5 -top-2 rounded px-1 text-[9px] font-sans uppercase tracking-wide no-underline ${box.tone === 'new' ? 'bg-ok text-paper' : box.tone === 'gone' ? 'bg-bad text-paper' : 'bg-accent text-paper'}`}>{toneLabel[box.tone]}</span>}
         </motion.div>)}
       </div>)}
       <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">

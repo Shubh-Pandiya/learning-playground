@@ -23,7 +23,7 @@ export function EntryCard({ e, open: initial }: { e: LogEntry; open?: boolean })
         <V.icon size={15} className={cn('mt-0.5 shrink-0', V.cls)} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <span className={cn('rounded px-1 text-[9px] font-bold uppercase tracking-wider', e.source === 'chaos' ? 'bg-bad/15 text-bad' : e.source === 'lesson' ? 'bg-violet/15 text-violet' : 'bg-accent/15 text-accent-ink')}>{e.source === 'you' ? 'change' : e.source}</span>
+            <span className={cn('rounded px-1 text-[9px] font-bold uppercase tracking-wider', e.source === 'chaos' ? 'bg-bad/15 text-bad' : e.source === 'lesson' ? 'bg-violet/15 text-violet' : 'bg-accent/15 text-accent')}>{e.source === 'you' ? 'change' : e.source}</span>
             <span className="truncate text-[12.5px] font-medium text-ink">{e.change}</span>
           </div>
           {!open && <div className="mt-0.5 truncate text-[11px] text-muted">{headline(e)}</div>}

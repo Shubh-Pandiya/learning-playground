@@ -38,7 +38,7 @@ export const P = ({ t, className }: { t: string; className?: string }) => (
 
 export function Table({ t }: { t: DeepTable }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line">
+    <div tabIndex={0} role="region" aria-label={t.caption ?? 'Comparison table'} className="overflow-x-auto rounded-lg border border-line">
       <table className="w-full border-collapse text-left text-[11.5px]">
         <thead className="bg-sunken">
           <tr>

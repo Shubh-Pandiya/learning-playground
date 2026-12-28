@@ -27,7 +27,7 @@ const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '
 
 function Svg({ w, h, minScale = 0.55, children }: { w: number; h: number; minScale?: number; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto pb-1">
+    <div tabIndex={0} role="region" aria-label="Visualization" className="overflow-x-auto pb-1">
       <svg
         viewBox={`0 0 ${w} ${h}`}
         width={w}

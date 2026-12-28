@@ -162,7 +162,7 @@ export function Compare({ current, inputs, spike, gated, onPick }: { current: St
   const rows = STRATEGIES.map((s) => ({ s, m: metrics(s.id, inputs) }));
   const cell = 'px-2 py-1.5 text-right';
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-paper">
+    <div tabIndex={0} role="region" aria-label="Strategy comparison" className="overflow-x-auto rounded-xl border border-line bg-paper">
       <table className="w-full font-mono text-[11px]">
         <thead className="bg-surface text-faint">
           <tr>

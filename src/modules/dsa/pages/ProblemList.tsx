@@ -62,6 +62,7 @@ export default function ProblemList() {
         <Seg value={diff} onChange={setDiff} options={['all', 'Easy', 'Medium', 'Hard']} />
         <Seg value={status} onChange={setStatus} options={['all', 'new', 'started', 'completed', 'due']} />
         <select
+          aria-label="Filter by pattern"
           value={pattern}
           onChange={(e) => setPattern(e.target.value as PatternId | 'all')}
           className="h-8 rounded-md border border-line bg-surface px-2 text-xs text-ink"
@@ -96,7 +97,7 @@ export default function ProblemList() {
                   <p className="text-xs text-muted">{c.blurb}</p>
                 </div>
                 <div className="w-48">
-                  <ProgressBar value={done} max={list.length} size="xs" showValue="fraction" tone="ok" />
+                  <ProgressBar value={done} max={list.length} ariaLabel={`${c.name} problems solved`} size="xs" showValue="fraction" tone="ok" />
                 </div>
               </div>
               <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-paper">

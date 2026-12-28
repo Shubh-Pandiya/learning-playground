@@ -12,7 +12,7 @@ export function Reqs({ reqs, res, showWhy }: { reqs: Requirement[]; res: CheckRe
         <span className="eyebrow">Requirements</span>
         <span className={cn('font-mono text-[12px] font-semibold', res.done ? 'text-ok' : 'text-ink')}>{pct}% there</span>
       </div>
-      <ProgressBar value={res.closeness} tone={res.done ? 'ok' : 'accent'} />
+      <ProgressBar value={res.closeness} ariaLabel="Requirements met" tone={res.done ? 'ok' : 'accent'} />
       <ul className="space-y-1.5">
         {reqs.map((r) => {
           const ok = res.passed.includes(r.id);

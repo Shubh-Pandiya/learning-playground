@@ -73,7 +73,7 @@ function Flow({ d }: { d: Extract<D, { type: 'flow' }> }) {
               className={cn(
                 'min-w-[84px] max-w-[160px] flex-1 rounded-md border px-2 py-1.5 text-left transition-all duration-300',
                 TONE_BOX[n.tone ?? 'neutral'],
-                i === w.i ? 'shadow-lift ring-2 ring-accent/60' : 'opacity-90',
+                i === w.i && 'shadow-lift ring-2 ring-accent/60',
               )}
             >
               <div className="font-mono text-[11px] font-semibold leading-tight text-ink">{n.label}</div>
@@ -114,19 +114,20 @@ function Sequence({ d }: { d: Extract<D, { type: 'sequence' }> }) {
           const width = Math.max(Math.abs(b - a), 0.001);
           const active = i === w.i;
           const color = active ? TONE_LINE.accent : TONE_LINE[m.tone ?? 'neutral'];
+          const dim = active ? 'opacity-100' : i < w.i ? 'opacity-80' : 'opacity-55';
           return (
             <button
               key={i}
-              className={cn('relative block h-[30px] w-full text-left transition-opacity', active ? 'opacity-100' : i < w.i ? 'opacity-80' : 'opacity-55')}
+              className="relative block h-[30px] w-full text-left"
               onClick={() => {
                 w.setI(i);
                 w.setPlaying(false);
               }}
             >
               {self ? (
-                <div className="absolute top-[13px] h-[10px] w-[22px] rounded-r border border-l-0" style={{ left: `${a}%`, borderColor: color, borderStyle: m.dashed ? 'dashed' : 'solid' }} />
+                <div className={cn('absolute top-[13px] h-[10px] w-[22px] rounded-r border border-l-0 transition-opacity', dim)} style={{ left: `${a}%`, borderColor: color, borderStyle: m.dashed ? 'dashed' : 'solid' }} />
               ) : (
-                <div className="absolute top-[18px]" style={{ left: `${left}%`, width: `${width}%` }}>
+                <div className={cn('absolute top-[18px] transition-opacity', dim)} style={{ left: `${left}%`, width: `${width}%` }}>
                   <div className="h-0 border-t-[1.5px]" style={{ borderColor: color, borderStyle: m.dashed ? 'dashed' : 'solid' }} />
                   <div
                     className="absolute -top-[4.5px] h-0 w-0 border-y-[4px] border-y-transparent"

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Brain, CalendarClock, Database, Flame, GitBranch, Lock, PlayCircle, Scale, Target, Terminal } from 'lucide-react';
-import { Button, ProgressBar } from '@/shared/ui';
+import { buttonClass, ProgressBar } from '@/shared/ui';
 import { CONCEPTS, conceptById, conceptsInTrack, TRACKS } from '../content';
 import { isConceptDue, mastery, useSql } from '../store';
 import { DbBadge, InterviewHeat, MasteryDots, PageHeader, Stat, StatusIcon } from '../ui/common';
@@ -39,16 +39,14 @@ export default function Dashboard() {
           <div className="flex items-center gap-2">
             <DbBadge />
             {last ? (
-              <Link to={`/sql/c/${last.id}`}>
-                <Button variant="primary" icon={<PlayCircle className="h-4 w-4" />}>
-                  Continue: {last.title}
-                </Button>
+              <Link to={`/sql/c/${last.id}`} className={buttonClass({ variant: 'primary' })}>
+                <PlayCircle className="h-4 w-4" />
+                Continue: {last.title}
               </Link>
             ) : nextNew ? (
-              <Link to={`/sql/c/${nextNew.id}`}>
-                <Button variant="primary" icon={<PlayCircle className="h-4 w-4" />}>
-                  Start with {nextNew.title}
-                </Button>
+              <Link to={`/sql/c/${nextNew.id}`} className={buttonClass({ variant: 'primary' })}>
+                <PlayCircle className="h-4 w-4" />
+                Start with {nextNew.title}
               </Link>
             ) : null}
           </div>
@@ -103,7 +101,7 @@ export default function Dashboard() {
                 <div className="font-mono text-[10px] text-faint">{String(t.order).padStart(2, '0')}</div>
                 <div className="font-medium text-ink">{t.name}</div>
                 <div className="mt-0.5 text-[12px] text-muted">{t.blurb}</div>
-                <ProgressBar value={done} max={Math.max(1, list.length)} size="xs" tone="ok" className="mt-3" />
+                <ProgressBar value={done} max={Math.max(1, list.length)} ariaLabel={`${t.name} concepts done`} size="xs" tone="ok" className="mt-3" />
                 <ul className="mt-2 space-y-0.5">
                   {list.map((c) => (
                     <li key={c.id}>
@@ -140,9 +138,7 @@ export default function Dashboard() {
               <div className="text-sm text-muted">Every screen applies a specific finding from learning science.</div>
             </div>
           </div>
-          <Link to="/sql/method">
-            <Button variant="secondary">How this playground teaches</Button>
-          </Link>
+          <Link to="/sql/method" className={buttonClass({ variant: 'secondary' })}>How this playground teaches</Link>
         </div>
       </section>
     </div>
@@ -158,11 +154,15 @@ function Step({ n, icon, title, body, to, cta, disabled }: { n: number; icon: Re
       </div>
       <div className="mt-2 font-medium text-ink">{title}</div>
       <p className="mt-1 flex-1 text-[13px] text-muted">{body}</p>
-      <Link to={to} className={disabled ? 'pointer-events-none opacity-50' : ''}>
-        <Button size="sm" variant="secondary" className="mt-3">
+      {disabled ? (
+        <span aria-disabled="true" className={buttonClass({ variant: 'secondary', size: 'sm', className: 'mt-3 self-start opacity-50' })}>
           {cta}
-        </Button>
-      </Link>
+        </span>
+      ) : (
+        <Link to={to} className={buttonClass({ variant: 'secondary', size: 'sm', className: 'mt-3 self-start' })}>
+          {cta}
+        </Link>
+      )}
     </div>
   );
 }

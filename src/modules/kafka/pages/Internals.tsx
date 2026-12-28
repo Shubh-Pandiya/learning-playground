@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, CheckCircle2, Clock, Cpu, Hash, Lock, MessageSquare, Scale, Target, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, useOptionOrder } from '@/shared/ui';
+import { Button, buttonClass, useOptionOrder } from '@/shared/ui';
 import { DIVES, diveById } from '../data/internals';
 import { LESSONS } from '../data/lessons';
 import { useKafka } from '../store';
@@ -115,7 +115,7 @@ export function DivePage() {
 
               {f.predict && (
                 <div className={cn('mt-4 rounded-xl border p-3.5', waiting ? 'border-accent bg-accent/5' : 'border-line bg-surface')}>
-                  <div className="eyebrow flex items-center gap-1 text-accent-ink">
+                  <div className="eyebrow flex items-center gap-1 text-accent">
                     <Target size={11} /> Predict first
                   </div>
                   <p className="mt-1 text-[13px] font-medium">
@@ -332,10 +332,8 @@ export function DivePage() {
                   <Check size={13} /> Predictions added to your review deck
                 </span>
                 {next && (
-                  <Link to={`/kafka/internals/${next.id}`} className="ml-auto">
-                    <Button size="sm">
-                      Next: {next.title} <ArrowRight size={13} className="ml-1" />
-                    </Button>
+                  <Link to={`/kafka/internals/${next.id}`} className={buttonClass({ size: 'sm', className: 'ml-auto' })}>
+                    Next: {next.title} <ArrowRight size={13} className="ml-1" />
                   </Link>
                 )}
               </div>

@@ -9,6 +9,8 @@ export interface ProgressBarProps {
   tone?: Tone;
   /** Label left of the numbers row. */
   label?: string;
+  /** Accessible name when there is no visible `label` (defaults to "Progress"). */
+  ariaLabel?: string;
   /** Show "value / max" or percentage on the right. */
   showValue?: 'fraction' | 'percent' | false;
   size?: 'xs' | 'sm' | 'md';
@@ -22,6 +24,7 @@ export function ProgressBar({
   max = 1,
   tone = 'accent',
   label,
+  ariaLabel,
   showValue = false,
   size = 'sm',
   markers,
@@ -49,7 +52,7 @@ export function ProgressBar({
         aria-valuemin={0}
         aria-valuemax={max}
         aria-valuenow={value}
-        aria-label={label}
+        aria-label={ariaLabel ?? label ?? 'Progress'}
       >
         <div
           className={cn('h-full rounded-full motion-safe:transition-[width] motion-safe:duration-200', toneClasses[tone].dot)}

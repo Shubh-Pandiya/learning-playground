@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, BookOpen, Brain, CheckCircle2, FlaskConical } from 'lucide-react';
-import { Button, Callout, Card, CodeBlock, StepControls, Tag, useStepper } from '@/shared/ui';
+import { Button, buttonClass, Callout, Card, CodeBlock, StepControls, Tag, useStepper } from '@/shared/ui';
 import { useReportProgress } from '@/shared/progress';
 import { SOURCES, TOPICS, topicById, type Topic } from './data';
 import { Incident, Ordering, Prediction, Recall } from './exercises';
@@ -186,8 +186,8 @@ function TopicContent({ topic, inside }: { topic: Topic; inside: boolean }) {
       <Recall key={topic.id} topic={topic} onGraded={(grade, confident, correct) => state.grade(`${topic.id}:recall`, grade, confident, correct)} />
     </Card>
     <div className="flex flex-wrap gap-3">
-      <Link to={`${base}/drills/${topic.id}`}><Button variant="primary" icon={<Brain size={16} />}>Apply it to an incident</Button></Link>
-      <Link to={`${base}/review`}><Button>Review due concepts</Button></Link>
+      <Link to={`${base}/drills/${topic.id}`} className={buttonClass({ variant: 'primary' })}><Brain size={16} />Apply it to an incident</Link>
+      <Link to={`${base}/review`} className={buttonClass()}>Review due concepts</Link>
     </div>
   </div>;
 }

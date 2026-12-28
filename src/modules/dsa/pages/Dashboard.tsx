@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Brain, CalendarClock, Compass, Flame, PlayCircle, Target } from 'lucide-react';
-import { Button, ProgressBar } from '@/shared/ui';
+import { buttonClass, ProgressBar } from '@/shared/ui';
 import { categories } from '../data/categories';
 import { patterns } from '../data/patterns';
 import { problemById, problems, problemsByCategory, variants } from '../problems';
@@ -25,16 +25,14 @@ export default function Dashboard() {
         title="Patterns playground"
         actions={
           last ? (
-            <Link to={`/dsa/problem/${last.id}`}>
-              <Button variant="primary" icon={<PlayCircle className="h-4 w-4" />}>
-                Continue: {last.title}
-              </Button>
+            <Link to={`/dsa/problem/${last.id}`} className={buttonClass({ variant: 'primary' })}>
+              <PlayCircle className="h-4 w-4" />
+              Continue: {last.title}
             </Link>
           ) : nextNew ? (
-            <Link to={`/dsa/problem/${nextNew.id}`}>
-              <Button variant="primary" icon={<PlayCircle className="h-4 w-4" />}>
-                Start with {nextNew.title}
-              </Button>
+            <Link to={`/dsa/problem/${nextNew.id}`} className={buttonClass({ variant: 'primary' })}>
+              <PlayCircle className="h-4 w-4" />
+              Start with {nextNew.title}
             </Link>
           ) : null
         }
@@ -114,7 +112,7 @@ export default function Dashboard() {
               >
                 <div className="font-mono text-[10px] text-faint">{String(c.order).padStart(2, '0')}</div>
                 <div className="text-sm font-medium text-ink group-hover:text-accent">{c.name}</div>
-                <ProgressBar value={done} max={Math.max(1, list.length)} size="xs" tone="ok" className="mt-2" />
+                <ProgressBar value={done} max={Math.max(1, list.length)} ariaLabel={`${c.name} problems solved`} size="xs" tone="ok" className="mt-2" />
                 <div className="mt-1 font-mono text-[10px] text-muted">
                   {done}/{list.length} completed · {exp} explored
                 </div>
@@ -133,9 +131,7 @@ export default function Dashboard() {
               <div className="text-sm text-muted">Every screen applies a specific finding from learning science. See which, and how to use them.</div>
             </div>
           </div>
-          <Link to="/dsa/method">
-            <Button variant="secondary">How this playground teaches</Button>
-          </Link>
+          <Link to="/dsa/method" className={buttonClass({ variant: 'secondary' })}>How this playground teaches</Link>
         </div>
       </section>
     </div>
@@ -151,11 +147,15 @@ function Step({ n, icon, title, body, to, cta, disabled }: { n: number; icon: Re
       </div>
       <div className="font-medium text-ink">{title}</div>
       <p className="mt-1 flex-1 text-sm text-muted">{body}</p>
-      <Link to={to} className="mt-3" aria-disabled={disabled}>
-        <Button size="sm" variant={disabled ? 'ghost' : 'secondary'} disabled={disabled}>
+      {disabled ? (
+        <span aria-disabled="true" className={buttonClass({ variant: 'ghost', size: 'sm', disabled: true, className: 'mt-3 self-start' })}>
           {cta} →
-        </Button>
-      </Link>
+        </span>
+      ) : (
+        <Link to={to} className={buttonClass({ variant: 'secondary', size: 'sm', className: 'mt-3 self-start' })}>
+          {cta} →
+        </Link>
+      )}
     </div>
   );
 }

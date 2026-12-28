@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Brain, CalendarClock, Cpu, FlaskConical, GraduationCap, Scale, Siren, Target } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, ProgressBar, Tag } from '@/shared/ui';
+import { buttonClass, ProgressBar, Tag } from '@/shared/ui';
 import { DIVES } from '../data/internals';
 import { LESSONS } from '../data/lessons';
 import { dueCards, isMastered, useKafka, type LessonProgress } from '../store';
@@ -82,23 +82,16 @@ export function KafkaHome() {
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {s.last ? (
-                <Link to={s.last.path}>
-                  <Button icon={<ArrowRight size={14} />}>Resume: {s.last.label}</Button>
-                </Link>
+                <Link to={s.last.path} className={buttonClass()}><ArrowRight size={14} />Resume: {s.last.label}</Link>
               ) : (
-                <Link to={`/kafka/l/${LESSONS[0].id}/learn`}>
-                  <Button icon={<GraduationCap size={14} />}>Start lesson 1</Button>
-                </Link>
+                <Link to={`/kafka/l/${LESSONS[0].id}/learn`} className={buttonClass()}><GraduationCap size={14} />Start lesson 1</Link>
               )}
               {next && s.last && (
-                <Link to={`/kafka/l/${next.id}/${s.lessons[next.id]?.learnDone ? 'build' : 'learn'}`}>
-                  <Button variant="secondary">Next: {next.title}</Button>
-                </Link>
+                <Link to={`/kafka/l/${next.id}/${s.lessons[next.id]?.learnDone ? 'build' : 'learn'}`} className={buttonClass({ variant: 'secondary' })}>Next: {next.title}</Link>
               )}
-              <Link to="/kafka/lab">
-                <Button variant="ghost" icon={<FlaskConical size={14} />}>
-                  Open the lab
-                </Button>
+              <Link to="/kafka/lab" className={buttonClass({ variant: 'ghost' })}>
+                <FlaskConical size={14} />
+                Open the lab
               </Link>
             </div>
           </div>
@@ -109,7 +102,7 @@ export function KafkaHome() {
                 {mastered}/{LESSONS.length} lessons
               </span>
             </div>
-            <ProgressBar value={mastered / LESSONS.length} className="mt-1.5" />
+            <ProgressBar value={mastered / LESSONS.length} ariaLabel="Lessons mastered" className="mt-1.5" />
             <div className="mt-3 space-y-2">
               {calib.map((c) => (
                 <div key={c.label} className="flex items-center gap-2 text-[12px]">

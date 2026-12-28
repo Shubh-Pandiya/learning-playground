@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Brain, CheckCircle2, Footprints, X } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, StepControls, Tag, useStepper } from '@/shared/ui';
+import { Button, buttonClass, Callout, StepControls, Tag, useStepper } from '@/shared/ui';
 import { applyOps, diffImpact, startSchema, type Impact } from '../engine/analyze';
 import { evaluate } from '../engine/evaluate';
 import { topicPath, useDm } from '../store';
@@ -185,10 +185,9 @@ export function Learn({ topic }: { topic: CanvasTopic }) {
                   </div>
                   <p className="mt-1 text-[12.5px] text-muted">Now model it yourself. The palette includes plausible traps, and the impact panel scores every move.</p>
                   <div className="mt-2 flex gap-2">
-                    <Link to={topicPath(topic, 'build')}>
-                      <Button size="sm" variant="primary" icon={<ArrowRight size={14} />}>
-                        Build it yourself
-                      </Button>
+                    <Link to={topicPath(topic, 'build')} className={buttonClass({ variant: 'primary', size: 'sm' })}>
+                      <ArrowRight size={14} />
+                      Build it yourself
                     </Link>
                     <Button size="sm" variant="ghost" onClick={() => setTab('quiz')}>
                       Recall quiz

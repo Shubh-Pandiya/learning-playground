@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarClock, Cpu, GitFork, Layers, Puzzle, Shapes } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, ProgressBar, Tag } from '@/shared/ui';
+import { buttonClass, ProgressBar, Tag } from '@/shared/ui';
 import { LLD_PROBLEMS } from '../data/problems';
 import { SOLID } from '../data/solid';
 import { DESIGN_PATTERNS } from '../data/patterns';
@@ -86,17 +86,15 @@ export function LldHome() {
       right={
         <div className="flex gap-2">
           {last && (
-            <Link to={last.path}>
-              <Button variant="secondary" icon={<ArrowRight size={15} />}>
-                Resume {last.label}
-              </Button>
+            <Link to={last.path} className={buttonClass({ variant: 'secondary' })}>
+              <ArrowRight size={15} />
+              Resume {last.label}
             </Link>
           )}
           {next && (
-            <Link to={`/system-design/lld/p/${next.id}/${nextMode(problems[next.id])}`}>
-              <Button variant="primary" icon={<ArrowRight size={15} />}>
-                {solved ? 'Next' : 'Start with'} {next.title}
-              </Button>
+            <Link to={`/system-design/lld/p/${next.id}/${nextMode(problems[next.id])}`} className={buttonClass({ variant: 'primary' })}>
+              <ArrowRight size={15} />
+              {solved ? 'Next' : 'Start with'} {next.title}
             </Link>
           )}
         </div>
@@ -147,7 +145,7 @@ export function LldHome() {
               <div className="mb-1 font-mono text-[10px] text-faint">
                 {prog}/{total}
               </div>
-              <ProgressBar value={prog} max={total} size="xs" tone={prog >= total ? 'ok' : 'accent'} />
+              <ProgressBar value={prog} max={total} ariaLabel={`${title} progress`} size="xs" tone={prog >= total ? 'ok' : 'accent'} />
             </div>
           </Link>
         ))}

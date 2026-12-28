@@ -138,7 +138,7 @@ function Detail({ kind }: { kind: ComponentKind }) {
           <Link to="/de-system-design/inside" className="mb-3 inline-flex min-h-9 items-center gap-1 font-mono text-[12px] text-faint hover:text-ink md:hidden">
             <ArrowLeft size={13} /> All components
           </Link>
-          <InternalsView key={`${kind}:${tab}`} kind={kind} initialTab={tab === 'lab' ? 'lab' : 'anatomy'} />
+          <InternalsView key={`${kind}:${tab}`} kind={kind} asPage initialTab={tab === 'lab' ? 'lab' : 'anatomy'} />
         </div>
       </main>
     </div>

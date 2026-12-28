@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Circle, Eraser, ExternalLink, Pause, Play, SkipForward, Timer } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, ProgressBar, Tag } from '@/shared/ui';
+import { Button, buttonClass, Callout, ProgressBar, Tag } from '@/shared/ui';
 import { Diagram } from '../../internals/deep/Diagram';
 import { useSd } from '../../store';
 import { Rich } from '../../ui/Rich';
@@ -303,7 +303,7 @@ function Attempt({ p, mode }: { p: DesignProblem; mode: 'faded' | 'timed' }) {
               </span>
               <span className={cn('text-faint', total < 0 && 'text-bad')}>{total >= 0 ? `${fmt(total)} total left` : `over by ${fmt(-total)}`}</span>
             </div>
-            <ProgressBar className="mt-1.5" value={Math.min(elapsed, MOCK_MINUTES * 60)} max={MOCK_MINUTES * 60} size="xs" markers={ends.slice(0, -1).map((e) => e / (MOCK_MINUTES * 60))} />
+            <ProgressBar className="mt-1.5" ariaLabel="Mock time elapsed" value={Math.min(elapsed, MOCK_MINUTES * 60)} max={MOCK_MINUTES * 60} size="xs" markers={ends.slice(0, -1).map((e) => e / (MOCK_MINUTES * 60))} />
           </div>
         ) : null}
         <ol className="flex gap-1 overflow-x-auto pb-1">
@@ -461,9 +461,7 @@ function Attempt({ p, mode }: { p: DesignProblem; mode: 'faded' | 'timed' }) {
       </div>
       <FollowUps p={p} />
       <div className="flex flex-wrap gap-2">
-        <Link to={`${BASE}/gaps`}>
-          <Button size="sm">Open gap log</Button>
-        </Link>
+        <Link to={`${BASE}/gaps`} className={buttonClass({ size: 'sm' })}>Open gap log</Link>
         {due[0] ? (
           <Button size="sm" variant="primary" icon={<ArrowRight size={14} />} onClick={() => nav(revisionPath(due[0], path))}>
             Revise next: {itemTitle(due[0].id)}
@@ -507,9 +505,7 @@ function Worked({ p }: { p: DesignProblem }) {
         <Button variant={studied ? 'success' : 'primary'} icon={<Check size={14} />} onClick={() => mark(p.id)}>
           {studied ? 'Studied' : 'I studied this example'}
         </Button>
-        <Link to={`${BASE}/design/${p.id}?mode=${idx < WORKED_COUNT ? 'faded' : 'timed'}`}>
-          <Button icon={<ArrowRight size={14} />}>Now try it yourself</Button>
-        </Link>
+        <Link to={`${BASE}/design/${p.id}?mode=${idx < WORKED_COUNT ? 'faded' : 'timed'}`} className={buttonClass()}><ArrowRight size={14} />Now try it yourself</Link>
       </div>
     </div>
   );

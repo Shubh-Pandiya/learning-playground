@@ -208,7 +208,7 @@ export function DiveViz({ viz }: { viz: Viz }) {
                         r.s === 'open' && 'border border-dashed border-warn bg-warn/10',
                         r.s === 'commit' && 'bg-ok/20 text-ok',
                         r.s === 'abort' && 'bg-bad/15 text-bad line-through',
-                        r.s === 'marker' && 'bg-violet text-white',
+                        r.s === 'marker' && 'bg-violet text-paper',
                       )}
                     >
                       {r.label}

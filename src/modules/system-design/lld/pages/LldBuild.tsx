@@ -276,7 +276,7 @@ export function LldBuild({ p }: { p: LldProblem }) {
               {m.classes}/{p.classes.length} classes · {m.rels}/{p.rels.length} arrows
             </span>
           </div>
-          <ProgressBar value={m.score} max={100} size="xs" tone={m.solved ? 'ok' : 'accent'} />
+          <ProgressBar value={m.score} max={100} ariaLabel="Closeness to reference" size="xs" tone={m.solved ? 'ok' : 'accent'} />
           <div className="mt-2.5 space-y-1.5">
             {QUALITIES.map(({ q, label, hint: h }) => (
               <div key={q} title={h}>

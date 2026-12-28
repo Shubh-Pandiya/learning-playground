@@ -21,6 +21,7 @@
     "test:predict": "node --experimental-strip-types --test src/modules/de-system-design/data/predict.test.ts src/modules/sql/content/predict.test.ts",
     "test:learning-standard": "node --experimental-strip-types scripts/learning-standard.check.ts",
     "test:options": "node --experimental-strip-types --test src/shared/ui/optionOrder.test.ts",
+    "test:a11y-static": "node --experimental-strip-types --test src/shared/ui/nestedInteractive.test.ts",
     "preview": "vite preview",
     "test:safety": "node --experimental-strip-types --test src/shared/cloud/*.test.ts src/modules/sql/engine/txControl.test.ts",
     "test:option-skew": "node --experimental-strip-types scripts/option-skew.check.ts",

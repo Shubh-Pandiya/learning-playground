@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, Cpu, Eye, Lightbulb, PartyPopper, RotateCcw, Target, XCircle } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, Callout, useOptionOrder } from '@/shared/ui';
+import { Button, buttonClass, Callout, useOptionOrder } from '@/shared/ui';
 import { RevealButton } from '@/shared/ui/RevealButton';
 import { countWords } from '@/shared/progress/reveal';
 import { applyOps, describeOp, type Lesson, type Scenario } from '../data/lesson';
@@ -156,7 +156,7 @@ function LearnView({ lesson }: { lesson: Lesson }) {
       </div>
       {step.predict && (
         <div className={cn('rounded-xl border p-2.5', waiting ? 'border-accent bg-accent/5' : 'border-line bg-surface')}>
-          <div className="eyebrow flex items-center gap-1 text-accent-ink">
+          <div className="eyebrow flex items-center gap-1 text-accent">
             <Target size={11} /> Predict before you see it
           </div>
           <p className="mt-1 text-[12.5px] font-medium leading-snug">
@@ -326,9 +326,7 @@ function ScenarioView({ lesson, mode, s }: { lesson: Lesson; mode: 'build' | 'ch
                 <Rich text={s.debrief} />
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
-                <Link to={`/kafka/l/${lesson.id}/${mode === 'build' ? 'challenge' : 'recap'}`}>
-                  <Button size="xs">{mode === 'build' ? 'Transfer it: Challenge →' : 'Recap & quiz →'}</Button>
-                </Link>
+                <Link to={`/kafka/l/${lesson.id}/${mode === 'build' ? 'challenge' : 'recap'}`} className={buttonClass({ size: 'xs' })}>{mode === 'build' ? 'Transfer it: Challenge →' : 'Recap & quiz →'}</Link>
                 <Button size="xs" variant="ghost" onClick={() => setCelebrate(false)}>
                   Now break it with chaos
                 </Button>

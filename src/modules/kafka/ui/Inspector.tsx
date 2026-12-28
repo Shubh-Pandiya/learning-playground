@@ -21,7 +21,7 @@ function KnobEditor({ k, value, onChange, disabled }: { k: Knob; value: unknown;
           <div className="text-[12.5px] font-medium text-ink">{k.label}</div>
           <div className="truncate font-mono text-[10px] text-faint">{k.config}</div>
         </div>
-        <span className="shrink-0 font-mono text-[11.5px] font-semibold text-accent-ink">{fmtKnobValue(k, value)}</span>
+        <span className="shrink-0 font-mono text-[11.5px] font-semibold text-accent">{fmtKnobValue(k, value)}</span>
       </div>
       <div className="mt-2">
         {k.type === 'select' && (
@@ -86,7 +86,7 @@ function KnobEditor({ k, value, onChange, disabled }: { k: Knob; value: unknown;
       <p className="mt-1.5 text-[11.5px] leading-snug text-muted">
         <Rich text={opt?.note ?? k.what} />
       </p>
-      <button onClick={() => setOpen((o) => !o)} className="mt-1 flex items-center gap-1 text-[11px] font-medium text-accent-ink hover:underline">
+      <button onClick={() => setOpen((o) => !o)} className="mt-1 flex items-center gap-1 text-[11px] font-medium text-accent hover:underline">
         <ChevronDown size={12} className={cn('transition', open && 'rotate-180')} /> How it works{k.interview ? ' · interview' : ''}
       </button>
       {open && (

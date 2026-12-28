@@ -79,7 +79,7 @@ function IncidentDrill({ c }: { c: IncidentCase }) {
           </div>
           <p className="mt-1.5 font-mono text-[12.5px] font-semibold leading-snug">{c.alert}</p>
         </div>
-        <h2 className="mt-3 font-mono text-[15px] font-semibold leading-snug">{c.title}</h2>
+        <h1 className="mt-3 font-mono text-[15px] font-semibold leading-snug">{c.title}</h1>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
           <Rich text={c.context} />
         </p>

@@ -263,7 +263,7 @@ export function TableCard({
           </span>
         )}
       </motion.div>
-      <div className="overflow-x-auto">
+      <div tabIndex={0} role="region" aria-label="Table and functional dependencies" className="overflow-x-auto">
         <div style={{ width }}>
           {lanes && <FDLanes cols={t.cols} fds={fds} multi={t.multi} colW={colW} focus={focus} />}
           <div className="flex border-b border-line">
@@ -400,7 +400,7 @@ export function SchemaCard({
         <span className="font-mono text-[13px] font-semibold">{name}</span>
         <span className="ml-auto flex items-center gap-1.5">{right}</span>
       </div>
-      <div className="overflow-x-auto">
+      <div tabIndex={0} role="region" aria-label={`${name} table`} className="overflow-x-auto">
         <div style={{ width: cols.length * colW }}>
           <FDLanes cols={cols} fds={fds} multi={multi} colW={colW} focus={focus} neutral={neutral} />
           <div className="flex rounded border border-line bg-sunken/50">

@@ -3,7 +3,7 @@ import { PracticeTeaser } from './Practice';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Brain, CalendarClock, Footprints, Hammer, Shuffle, Skull, Trophy } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, ProgressBar, Tag } from '@/shared/ui';
+import { buttonClass, ProgressBar, Tag } from '@/shared/ui';
 import { isSource } from '../data/components';
 import { PATTERNS, getPattern } from '../data/patterns';
 import { dueQuestions, isMastered, useDesd, type PatternProgress } from '../store';
@@ -110,17 +110,15 @@ export function Home() {
           </div>
           <div className="flex gap-2">
             {lastP && last && (
-              <Link to={`/de-system-design/p/${lastP.id}/${last.mode}`}>
-                <Button variant="secondary" icon={<ArrowRight size={15} />}>
-                  Resume {lastP.title}
-                </Button>
+              <Link to={`/de-system-design/p/${lastP.id}/${last.mode}`} className={buttonClass({ variant: 'secondary' })}>
+                <ArrowRight size={15} />
+                Resume {lastP.title}
               </Link>
             )}
             {next && (!lastP || next.id !== lastP.id) && (
-              <Link to={`/de-system-design/p/${next.id}/${patterns[next.id]?.guidedDone ? 'build' : 'learn'}`}>
-                <Button variant="primary" icon={<ArrowRight size={15} />}>
-                  {lastP ? 'Next pattern' : 'Start with'} {next.title}
-                </Button>
+              <Link to={`/de-system-design/p/${next.id}/${patterns[next.id]?.guidedDone ? 'build' : 'learn'}`} className={buttonClass({ variant: 'primary' })}>
+                <ArrowRight size={15} />
+                {lastP ? 'Next pattern' : 'Start with'} {next.title}
               </Link>
             )}
           </div>
@@ -156,7 +154,7 @@ export function Home() {
           </Link>
         </div>
         <div className="mt-3">
-          <ProgressBar value={mastered} max={PATTERNS.length} size="xs" tone="ok" />
+          <ProgressBar value={mastered} max={PATTERNS.length} ariaLabel="Patterns mastered" size="xs" tone="ok" />
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <InsideTeaser />

@@ -63,6 +63,7 @@ export function AsciiFig({ a, className }: { a: Ascii; className?: string }) {
       </figcaption>
       <pre
         role="img"
+        tabIndex={0}
         aria-label={`${a.title}. ${a.alt}`}
         className="overflow-x-auto px-3 py-2 font-mono text-[11px] leading-[1.45] text-ink/90 sm:text-[11.5px]"
       >
@@ -102,7 +103,7 @@ function Eli5({ c, d }: { c: Curriculum; d: Deep }) {
           ))}
         </div>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-line">
+      <div tabIndex={0} role="region" aria-label="How the analogy maps to the real system" className="overflow-x-auto rounded-lg border border-line">
         <table className="w-full text-left text-[12.5px]">
           <caption className="sr-only">How the analogy maps to the real system</caption>
           <thead className="bg-sunken font-mono text-[10.5px] uppercase tracking-wider text-faint">
@@ -461,7 +462,7 @@ function LabCard({ lab }: { lab: Curriculum['lab'] }) {
         {showOut ? 'hide' : 'predict first, then show'} the expected output →
       </button>
       {showOut && (
-        <pre className="overflow-x-auto rounded-md border border-line bg-sunken px-3 py-2 font-mono text-[11.5px] leading-[1.5]">{lab.sample.trim()}</pre>
+        <pre tabIndex={0} role="region" aria-label="Expected output" className="overflow-x-auto rounded-md border border-line bg-sunken px-3 py-2 font-mono text-[11.5px] leading-[1.5]">{lab.sample.trim()}</pre>
       )}
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
@@ -493,7 +494,7 @@ function LabCard({ lab }: { lab: Curriculum['lab'] }) {
               </div>
             ))}
             <div className="eyebrow">Run</div>
-            <pre className="overflow-x-auto rounded-md bg-ink/[0.06] px-2.5 py-1.5 font-mono text-[11.5px]">
+            <pre tabIndex={0} role="region" aria-label="Run commands" className="overflow-x-auto rounded-md bg-ink/[0.06] px-2.5 py-1.5 font-mono text-[11.5px]">
               {lab.realTool.run.map((r) => `$ ${r}`).join('\n')}
             </pre>
             <div className="eyebrow">You should see</div>

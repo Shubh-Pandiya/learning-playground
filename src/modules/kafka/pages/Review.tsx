@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarCheck, Shuffle } from 'lucide-react';
-import { Button } from '@/shared/ui';
+import { Button, buttonClass } from '@/shared/ui';
 import { dueCards, useKafka } from '../store';
 import { PageBar } from '../ui/PageBar';
 import { QuizCard } from '../ui/Quiz';
@@ -36,19 +36,15 @@ export function ReviewPage() {
               <p className="mt-1 text-[12.5px] text-muted">
                 {total ? `${total} cards scheduled. They come back just before you’d forget them.` : 'Finish a lesson’s Learn mode or a deep dive. Their predictions and quiz questions become review cards.'}
               </p>
-              <Link to="/kafka" className="mt-3 inline-block">
-                <Button size="sm" variant="secondary">
-                  Back to Kafka
-                </Button>
+              <Link to="/kafka" className={buttonClass({ variant: 'secondary', size: 'sm', className: 'mt-3' })}>
+                Back to Kafka
               </Link>
             </div>
           ) : i >= queue.length ? (
             <div className="rounded-xl border border-ok/40 bg-ok/5 p-6 text-center">
               <p className="font-mono text-[14px] font-semibold text-ok">Session done · {queue.length} cards</p>
               <p className="mt-1 text-[12.5px] text-muted">Short, mixed sessions beat long blocked ones. Come back tomorrow.</p>
-              <Link to="/kafka/drills" className="mt-3 inline-block">
-                <Button size="sm">Try an interleaved drill</Button>
-              </Link>
+              <Link to="/kafka/drills" className={buttonClass({ size: 'sm', className: 'mt-3' })}>Try an interleaved drill</Link>
             </div>
           ) : (
             <>

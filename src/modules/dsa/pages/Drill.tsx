@@ -147,6 +147,7 @@ export default function Drill() {
         title="Pattern recognition drill"
         actions={
           <select
+            aria-label="Drill pattern"
             value={focus ?? ''}
             onChange={(e) => {
               const v = e.target.value;
@@ -169,7 +170,7 @@ export default function Drill() {
       </PageHeader>
 
       <div className="mb-4 flex items-center gap-3">
-        <ProgressBar value={Math.min(i, deck.length)} max={deck.length} size="sm" className="flex-1" />
+        <ProgressBar value={Math.min(i, deck.length)} max={deck.length} ariaLabel="Drill progress" size="sm" className="flex-1" />
         <span className="font-mono text-xs text-muted">
           {right}/{score.length} right
         </span>

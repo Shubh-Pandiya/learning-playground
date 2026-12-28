@@ -131,7 +131,8 @@ function Interview({ data }: { data: Internals }) {
 }
 
 /** "Inside" view: how a component is actually implemented — anatomy, assembly, design knobs, lab, interview. */
-export function InternalsView({ kind, initialTab = 'anatomy' }: { kind: ComponentKind; initialTab?: Tab }) {
+export function InternalsView({ kind, initialTab = 'anatomy', asPage }: { kind: ComponentKind; initialTab?: Tab; /** Render the component name as the page <h1> (standalone page, not the inspector). */ asPage?: boolean }) {
+  const Title = asPage ? 'h1' : 'div';
   const data = getInternals(kind);
   const def = COMPONENTS[kind];
   const prog = useDesd((s) => s.inside[kind]);
@@ -167,7 +168,7 @@ export function InternalsView({ kind, initialTab = 'anatomy' }: { kind: Componen
         <IsoGlyph kind={kind} size={48} />
         <div className="min-w-0 flex-1">
           <div className="eyebrow">How it’s built</div>
-          <div className="font-mono text-[15px] font-semibold">{def.name}</div>
+          <Title className="font-mono text-[15px] font-semibold tracking-normal">{def.name}</Title>
           <div className="font-mono text-[11px] text-faint">{def.tech}</div>
         </div>
         {data.lab && (

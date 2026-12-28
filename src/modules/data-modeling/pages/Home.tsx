@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Brain, CalendarClock, Database, FlaskConical, Footprints, Hammer, Layers, Network, Shuffle, Table2, Trophy, Workflow, Boxes } from 'lucide-react';
 import { cn } from '@/shared/cn';
-import { Button, ProgressBar, Tag } from '@/shared/ui';
+import { buttonClass, ProgressBar, Tag } from '@/shared/ui';
 import { getTopic, TOPICS } from '../data/topics';
 import { dueQuestions, exercisesDone, isMastered, isStarted, nextMode, progressOf, topicPath, useDm, type TopicProgress } from '../store';
 import type { Topic, TopicGroup } from '../types';
@@ -52,7 +52,7 @@ function TopicCard({ t, prog }: { t: Topic; prog?: TopicProgress }) {
         ) : (
           <div className="flex items-center gap-2">
             <div className="w-16">
-              <ProgressBar value={exercisesDone(t, prog)} max={t.exercises.length} size="xs" tone="ok" />
+              <ProgressBar value={exercisesDone(t, prog)} max={t.exercises.length} ariaLabel={`${t.title} exercises done`} size="xs" tone="ok" />
             </div>
             <span className="font-mono text-[10px] text-faint">
               {exercisesDone(t, prog)}/{t.exercises.length} exercises
@@ -106,17 +106,15 @@ export function Home() {
           </div>
           <div className="flex gap-2">
             {lastT && last && (
-              <Link to={topicPath(lastT, last.mode)}>
-                <Button variant="secondary" icon={<ArrowRight size={15} />}>
-                  Resume {lastT.title}
-                </Button>
+              <Link to={topicPath(lastT, last.mode)} className={buttonClass({ variant: 'secondary' })}>
+                <ArrowRight size={15} />
+                Resume {lastT.title}
               </Link>
             )}
             {next && (!lastT || next.id !== lastT.id) && (
-              <Link to={topicPath(next, nextMode(next, prog(next)))}>
-                <Button variant="primary" icon={<ArrowRight size={15} />}>
-                  {lastT ? 'Next topic' : 'Start with'} {next.title}
-                </Button>
+              <Link to={topicPath(next, nextMode(next, prog(next)))} className={buttonClass({ variant: 'primary' })}>
+                <ArrowRight size={15} />
+                {lastT ? 'Next topic' : 'Start with'} {next.title}
               </Link>
             )}
           </div>
@@ -152,7 +150,7 @@ export function Home() {
           </Link>
         </div>
         <div className="mt-3">
-          <ProgressBar value={mastered} max={Math.max(1, N)} size="xs" tone="ok" />
+          <ProgressBar value={mastered} max={Math.max(1, N)} ariaLabel="Topics mastered" size="xs" tone="ok" />
         </div>
 
         <div className="mt-6 grid gap-2 rounded-xl border border-line bg-sunken/60 p-3 text-[12.5px] sm:grid-cols-4">

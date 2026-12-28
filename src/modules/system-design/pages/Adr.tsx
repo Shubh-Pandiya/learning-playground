@@ -48,7 +48,7 @@ function AdrDrill({ c }: { c: AdrCase }) {
         <BackToPractice />
         <div>
           <div className="eyebrow">Architecture decision record · lite</div>
-          <h2 className="mt-0.5 font-mono text-[17px] font-semibold leading-snug">{c.title}</h2>
+          <h1 className="mt-0.5 font-mono text-[17px] font-semibold leading-snug">{c.title}</h1>
         </div>
         <p className="text-[13px] leading-relaxed text-muted">
           <Rich text={c.context} />
