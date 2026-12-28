@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Briefcase, CheckCircle2, GraduationCap, Layers } from 'lucide-react';
-import { Button, Callout, Card, ProgressBar, Tag } from '@/shared/ui';
+import { Button, buttonClass, Callout, Card, ProgressBar, Tag } from '@/shared/ui';
 import { TOPICS, topicById } from '../data';
 import { mastered, useJava } from '../store';
 import { BASICS, basicById, basicUnits } from './index';
@@ -128,6 +128,10 @@ export function InterviewBankPage() {
     <div className="flex flex-wrap gap-2">{BANDS.map((b) => <Button key={b.id} active={band === b.id} onClick={() => setBand(b.id)}>{b.label} · {INTERVIEW_BANK.filter((q) => q.band === b.id).length}</Button>)}</div>
     <div className="flex gap-2">{(['All', 'Java', 'Spring'] as const).map((t) => <Button key={t} size="sm" active={track === t} onClick={() => setTrack(t)}>{t}</Button>)}</div>
     <Callout tone="info" title={`What ${current.label} interviews look for`}><p className="text-sm">{current.focus}</p></Callout>
+    <Card className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm"><strong>Practise under time pressure.</strong> A timed round mixes 5 questions from different lessons and shows which key points you missed.</p>
+      <Link to={`${base}/interviews/mock`} className={buttonClass({ variant: 'primary', size: 'sm' })}>Start a timed mock round</Link>
+    </Card>
     <div className="space-y-3">{items.map(({ item, id }) => <QuestionCard key={id} item={item} id={id} />)}</div>
     <details className="text-xs text-muted"><summary className="cursor-pointer">Where these questions come from</summary>
       <ul className="mt-2 list-disc space-y-1 pl-5">{INTERVIEW_SOURCES.map((s) => <li key={s.url}><a className="underline" href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ul>

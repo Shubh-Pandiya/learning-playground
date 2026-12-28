@@ -17,6 +17,7 @@ import { WORKED_EXAMPLES } from './worked-examples';
 import { BASICS, basicById, basicsFor, quizCardId } from './basics';
 import { BasicLessonPage } from './basics/lesson';
 import { BasicsList, InterviewBankPage, TracksHome } from './basics/pages';
+import { MockInterviewPage } from './basics/mock-page';
 import { dueBasics, useBasics } from './basics/store';
 import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
 
@@ -357,6 +358,7 @@ export default function JavaSpringModule() {
         <Route path="depth" element={<Home />} />
         <Route path="essentials" element={<Home interviews />} />
         <Route path="interviews" element={<InterviewBankPage />} />
+        <Route path="interviews/mock" element={<MockInterviewPage />} />
         <Route path="security" element={<SecurityPage />} />
         <Route path="learn/:id" element={<TopicPage />} />
         <Route path="inside" element={<Home inside />} />

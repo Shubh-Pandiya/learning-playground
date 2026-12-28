@@ -16,7 +16,6 @@ export const INTERVIEW_SOURCES: { title: string; url: string }[] = [
   { title: 'InterviewBit: Java interview questions', url: 'https://www.interviewbit.com/java-interview-questions/' },
   { title: 'GeeksforGeeks: Java interview questions', url: 'https://www.geeksforgeeks.org/java/java-interview-questions/' },
   { title: 'Baeldung: Java concurrency interview questions', url: 'https://www.baeldung.com/java-concurrency-interview-questions' },
-  { title: 'InterviewBit: Spring Boot interview questions', url: 'https://www.interviewbit.com/spring-boot-interview-questions/' },
   { title: 'Baeldung: Spring interview questions', url: 'https://www.baeldung.com/spring-interview-questions' },
   { title: 'Spring Boot reference documentation', url: 'https://docs.spring.io/spring-boot/reference/' },
   { title: 'Spring Boot 4.0 migration guide', url: 'https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide' },

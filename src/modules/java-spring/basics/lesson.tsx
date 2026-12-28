@@ -8,6 +8,8 @@ import { BASICS, basicById, quizCardId, type BasicLesson } from './index';
 import { SceneView } from './scene';
 import { useBasics } from './store';
 import { NotFoundPanel } from '@/shared/ui/NotFoundPanel';
+import { RevealButton } from '@/shared/ui/RevealButton';
+import { countWords } from '@/shared/progress/reveal';
 
 const base = '/java-spring';
 export const basicPath = (lesson: BasicLesson) => `${base}/basics/${lesson.id}`;
@@ -49,6 +51,26 @@ function Visual({ lesson, onSeenAll }: { lesson: BasicLesson; onSeenAll: () => v
           <Button key={i} size="xs" active={stepper.step === i} onClick={() => { stepper.pause(); stepper.goTo(i); }}>{seen.has(i) ? '✓ ' : ''}{i + 1}. {s.title}</Button>)}</div>
       </div>
     </div>
+  </div>;
+}
+
+/** Self-explanation with a model to compare against (LEARNING_STANDARD.md L8). The draft is not saved. */
+function ExplainBack({ lesson }: { lesson: BasicLesson }) {
+  const [text, setText] = useState('');
+  const [shown, setShown] = useState(false);
+  const [said, setSaid] = useState<Set<number>>(new Set());
+  const id = `explain-${lesson.id}`;
+  return <div className="space-y-3">
+    <p className="text-sm text-muted">Scroll the picture out of view. In your own words, explain what happens from the first highlighted line to the last: what is created, what moves, and why. Then compare with our walkthrough.</p>
+    <label htmlFor={id} className="sr-only">Your explanation</label>
+    <textarea id={id} value={text} disabled={shown} onChange={(e) => setText(e.target.value)} rows={4} placeholder="First… then… because…" className="w-full max-w-3xl rounded-lg border border-line bg-paper p-3 text-sm" />
+    {!shown ? <RevealButton words={countWords(text)} onReveal={() => setShown(true)}>Compare with our walkthrough</RevealButton> : <Card className="max-w-3xl space-y-2">
+      <p className="eyebrow">Our walkthrough: tick what your explanation included</p>
+      <ol className="space-y-2">{lesson.scenes.map((sc, i) => <li key={i}><label className="flex gap-3 text-sm">
+        <input type="checkbox" className="mt-1 shrink-0" checked={said.has(i)} onChange={(e) => setSaid((cur) => { const n = new Set(cur); if (e.target.checked) n.add(i); else n.delete(i); return n; })} />
+        <span><strong>{i + 1}. {sc.title}.</strong> {sc.caption}</span></label></li>)}</ol>
+      <p role="status" className="text-sm text-muted">{said.size === lesson.scenes.length ? 'You covered every step. Nice.' : `You covered ${said.size} of ${lesson.scenes.length} steps. Step through the unticked ones again in section 4.`}</p>
+    </Card>}
   </div>;
 }
 
@@ -101,7 +123,7 @@ function LessonContent({ lesson }: { lesson: BasicLesson }) {
       <Visual lesson={lesson} onSeenAll={() => { if (!seenAll) { setSeenAll(true); state.learn(lesson.id); } }} />
     </Section>
     <Section n={5} title="Explain it back (no peeking)">
-      <p className="text-sm text-muted">Cover the picture. For each highlighted line in step 4, say out loud what changes in memory or in the flow. Then step through again to check yourself. Explaining in your own words is one of the most reliable ways to make an idea stick.</p>
+      <ExplainBack key={lesson.id} lesson={lesson} />
     </Section>
     <Section n={6} title="Common mistakes">
       <div className="grid gap-3">{lesson.mistakes.map(([wrong, right]) => <Card key={wrong} className="grid gap-3 sm:grid-cols-2">

@@ -276,8 +276,8 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 | L5 | met | `basics/lesson.tsx:98-102`: step-through visual tied to highlighted code with an explanation. |  |
 | L6 | partial | Analogy before each visual; no "picture it" prompt. | Add a "picture it" prompt before each visual. |
 | L7 | partial | Basics lessons teach first, then quiz. | Add a prediction prompt before each basics lesson. |
-| L8 | partial | `basics/lesson.tsx:102`: explain-back prompt with no reference to compare. | Add a model explanation and checklist after explain-back. |
-| L9 | gap | No timed interview practice. | Add timed interview rounds with feedback on missed points. |
+| L8 | met | `basics/lesson.tsx` `ExplainBack`: written explanation (15+ words) unlocks a model walkthrough built from the step captions, with a tick list of covered steps. |  |
+| L9 | met | `basics/mock-page.tsx` (`/java-spring/interviews/mock`): 5 mixed questions, 2 minutes each, written answer before the model, key-point ticks name the misses and link the lesson. |  |
 | L10 | met | Graded quizzes and step-through visuals in every lesson. |  |
 | L11 | partial | Depth and interview content uses terms without first-use definitions. | Define each term plainly at first use. |
 | L12 | partial | Code-linked visuals; no full predict, run, change, write (PRIMM) loop per unit. | Add a PRIMM sequence with a code-tracing question per unit. |
