@@ -5,6 +5,7 @@ import { RevealButton } from '@/shared/ui/RevealButton';
 import { getLesson, LESSONS, LOOP, type LoopStep } from '../curriculum';
 import { LOCAL_LABS } from '../localLabs';
 import { useBackend } from '../store';
+import { isEarly } from '../schedule';
 import { Draft, Figure, MixedPair, Page, Panel, Sketch, words } from '../ui';
 import type { Lesson as LessonData } from '../types';
 
@@ -49,7 +50,7 @@ function Content({ l, reviewing }: { l: LessonData; reviewing: boolean }) {
       <RevealButton className="mt-3" size="md" words={words(p.drafts[recallKey] ?? '')} min={20} onReveal={() => setShow(true)}>Compare my recall</RevealButton>
       {show && <div className="mt-4 space-y-3"><Figure data={l.figure} />{l.points.map((x, i) => <label key={x.q} className="flex gap-3 rounded-lg border border-line p-3 text-sm"><input type="checkbox" disabled={!!result} className="mt-1 shrink-0" checked={covered.includes(i)} onChange={(e) => setCovered((c) => e.target.checked ? [...c, i] : c.filter((n) => n !== i))} /><span><strong>{x.a}</strong><span className="mt-1 block text-muted">{covered.includes(i) ? 'Covered in my original recall.' : `Gap: ${x.why}`}</span></span></label>)}
         <p className="text-xs text-muted">Only check ideas present before seeing the reference.</p>
-        {reviewing && u?.learnedAt ? <Button disabled={!!result} onClick={() => { const pass = covered.length / l.points.length >= 0.8; review(l.id, pass); setRecalled(true); setResult(pass ? 'Passed review recorded. Next spacing is scheduled.' : 'Lapse recorded. Repair the gaps and review tomorrow.'); }}>{covered.length / l.points.length >= 0.8 ? 'Record passed review' : 'Record lapse and repair'}</Button> : <Button onClick={() => mark('recall')}>Record comparison and explain why</Button>}
+        {reviewing && u?.learnedAt ? <Button disabled={!!result} onClick={() => { const pass = covered.length / l.points.length >= 0.8; const early = !!u && isEarly(u, Date.now()); review(l.id, pass); setRecalled(true); setResult(pass ? early ? `Practice recorded. This review is not due until ${new Date(u!.due!).toLocaleDateString()}, so the spacing ladder stays where it is.` : 'Passed review recorded. Next spacing is scheduled.' : 'Lapse recorded. Repair the gaps and review tomorrow.'); }}>{covered.length / l.points.length >= 0.8 ? 'Record passed review' : 'Record lapse and repair'}</Button> : <Button onClick={() => mark('recall')}>Record comparison and explain why</Button>}
         {result && <p role="status" className="text-sm text-accent">{result}</p>}
       </div>}
     </Panel>}

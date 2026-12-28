@@ -32,8 +32,12 @@ export function completeStep(unit: UnitProgress, step: LoopStep, now: number): U
   const first = !unit.learnedAt && LOOP.every((s) => steps.includes(s));
   return { ...unit, steps, lastActive: iso(now), ...(first ? { learnedAt: iso(now), due: iso(now + DAY), rung: 0 } : {}) };
 }
+/** True when a review is taken before its scheduled date. */
+export const isEarly = (u: { due?: string }, now: number): boolean => !!u.due && now < Date.parse(u.due);
 export function review(unit: UnitProgress, pass: boolean, now: number): UnitProgress {
   if (!unit.learnedAt) throw new Error('Complete the learning loop before reviewing.');
+  // Before the due date a pass is extra practice: it must not climb the 1/3/7/21 ladder.
+  if (pass && isEarly(unit, now)) return { ...unit, lastActive: iso(now) };
   if (!pass) return { ...unit, lastActive: iso(now), lastReview: iso(now), lapses: unit.lapses + 1, due: iso(now + DAY) };
   const rung = Math.min(4, unit.rung + 1);
   const gap = rung < 4 ? LADDER[rung] - LADDER[rung - 1] : 0;

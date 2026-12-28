@@ -12,18 +12,19 @@ import { LessonBody, Question, quizId } from './lesson';
 import RoleCourse from './roles';
 import { ROLE_COURSES } from './roles/catalog';
 import { useAI } from './store';
+import { aiDueReviews } from './reviewPlan';
 
 const LEVELS: Level[] = ['SDE-1', 'SDE-2', 'SDE-3'];
 export function ProgressReporter() {
   const state = useAI();
   const done = LESSONS.filter((l) => l.quiz.every((_, i) => state.reviews[quizId(l, i)]?.correct));
-  const due = LESSONS.flatMap((l) => l.quiz.map((q, i) => ({ l, q, id: quizId(l, i) }))).filter(({ id }) => state.reviews[id]?.due <= Date.now());
+  const due = aiDueReviews(state.reviews);
   const next = LESSONS.find((l) => !done.includes(l)) ?? LESSONS[0];
   useReportProgress('ai', {
-    completed: done.length, total: LESSONS.length, unit: 'lessons', dueForReview: due.length,
+    completed: done.length, total: LESSONS.length, unit: 'lessons', dueForReview: due.count,
     detail: `${LESSONS.filter((l) => state.learned[l.id]).length} visual lessons explored · ${LABS.filter((l) => state.labs[l.id]).length}/${LABS.length} lab reflections`,
     resume: { label: next.title, path: `/ai/learn/${next.id}` },
-    reviews: due.slice(0, 5).map(({ l }) => ({ label: l.title, path: '/ai/review', kind: 'review', minutes: 2 })),
+    reviews: due.items.slice(0, 5),
     nextSteps: [{ label: next.title, path: `/ai/learn/${next.id}`, kind: 'learn', minutes: 15 }],
   });
   return null;

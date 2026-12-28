@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { LESSONS, LOOP, PHASES } from './curriculum.ts';
 import { CAPSTONES, DIMS } from './capstones.ts';
-import { completeStep, emptyProgress, emptyUnit, interleave, nextStep, recordAttempt, review, revisionPlan, scoreAttempt, type Attempt } from './schedule.ts';
+import { completeStep, emptyProgress, emptyUnit, interleave, isEarly, nextStep, recordAttempt, review, revisionPlan, scoreAttempt, type Attempt } from './schedule.ts';
 import { QUESTIONS } from './questions.ts';
 import { graftDeviceOnly, isSyncKey, stripForCloud } from '../../shared/cloud/policy.ts';
 
@@ -127,4 +127,15 @@ test('capacity examples keep explicit units and representative arithmetic matche
   assert.equal(LESSONS.find((l) => l.id === 'columnar')!.math.value, 2000 * 0.05 * 0.1);
   assert.equal(LESSONS.find((l) => l.id === 'backup-pitr')!.math.value, 1000000 / 200 / 60);
   assert.equal(LESSONS.find((l) => l.id === 'lakehouse')!.math.value, 5000 * 400 * 86400 / 1e9);
+});
+test('reviewing before the due date is practice: the ladder cannot be finished on day 0', () => {
+  let u = learned();
+  for (let i = 0; i < 6; i++) u = review(u, true, NOW + i * 1000);
+  assert.equal(u.rung, 0);
+  assert.equal(Date.parse(u.due!), NOW + DAY);
+  assert.equal(isEarly(u, NOW), true);
+  assert.equal(isEarly(u, NOW + DAY), false);
+  // Forgetting still counts at any time.
+  assert.equal(review(u, false, NOW + 1000).lapses, u.lapses + 1);
+  assert.equal(review(u, true, NOW + DAY).rung, 1);
 });

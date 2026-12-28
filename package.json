@@ -22,7 +22,8 @@
     "test:options": "node --experimental-strip-types --test src/shared/ui/optionOrder.test.ts",
     "preview": "vite preview",
     "test:safety": "node --experimental-strip-types --test src/shared/cloud/*.test.ts src/modules/sql/engine/txControl.test.ts",
-    "test:option-skew": "node --experimental-strip-types scripts/option-skew.check.ts"
+    "test:option-skew": "node --experimental-strip-types scripts/option-skew.check.ts",
+    "test:reviews": "node --experimental-strip-types --test src/modules/dsa/lab/recallTitles.test.ts src/modules/ai/reviewPlan.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

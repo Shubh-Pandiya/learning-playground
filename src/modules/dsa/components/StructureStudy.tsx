@@ -128,6 +128,7 @@ export function RecallStudy({ lessonId, check }: { lessonId: string; check: LabS
   const order = useOptionOrder(`dsa:recall:${lessonId}`, check.options.length);
   const card = useDsa((s) => s.visualRecall[lessonId]);
   const grade = useDsa((s) => s.recordVisualRecall);
+  const finish = useDsa((s) => s.finishVisualLesson);
   const label = card && (isDue(card) ? 'Due now' : `Next review: ${new Date(card.due).toLocaleDateString()}`);
   return <section id="ds-recall" aria-labelledby="ds-recall-title" className={studyCard} tabIndex={-1}>
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -142,6 +143,7 @@ export function RecallStudy({ lessonId, check }: { lessonId: string; check: LabS
             if (guess !== null) return;
             setGuess(i);
             if (!card || isDue(card)) grade(lessonId, i === check.answer);
+            finish(lessonId);
           }}
           className={`min-h-11 w-full rounded-lg border px-3 py-2 text-left text-sm ${guess === i ? 'border-accent bg-accent/10' : 'border-line bg-paper hover:border-accent'}`}>{option}</button>)}
       </div>

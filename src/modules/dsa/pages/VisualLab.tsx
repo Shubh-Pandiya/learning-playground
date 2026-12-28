@@ -63,9 +63,6 @@ function Simulation({ lesson, recall }: { lesson: LabLesson; recall: boolean }) 
     if (recall) focusSection('ds-recall');
   }, [lesson.id, recall]);
 
-  useEffect(() => {
-    if (index === last && last > 0) finish(lesson.id);
-  }, [finish, index, last, lesson.id]);
 
   useEffect(() => {
     if (!playing || index === last) return;
@@ -205,7 +202,7 @@ function Simulation({ lesson, recall }: { lesson: LabLesson; recall: boolean }) 
             <div className="flex flex-wrap gap-2">
               {prediction.options.map((option, i) => <button key={i} type="button" className={`${button} max-w-full whitespace-normal break-words text-left`}
                 aria-pressed={guess === i} aria-disabled={guess !== null}
-                onClick={() => { if (guess === null) setGuess(i); }}>{option}</button>)}
+                onClick={() => { if (guess !== null) return; setGuess(i); if (!study) finish(lesson.id); }}>{option}</button>)}
             </div>
             {guess !== null && <p role="status" className="break-words text-sm text-ink">
               <strong>{guess === prediction.answer ? 'Correct. ' : 'Not quite. '}</strong>{prediction.why}
@@ -233,6 +230,7 @@ function Simulation({ lesson, recall }: { lesson: LabLesson; recall: boolean }) 
       </>}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line bg-surface p-4 text-sm">
+        {!done && <span className="w-full text-muted">{study ? 'Answer the quick self-test above to mark this trace complete and schedule its review.' : 'Tick “Predict before stepping” and answer one prediction to mark this trace complete.'}</span>}
         <span className="font-semibold text-ink">Practice this next</span>
         <Link className="text-accent underline underline-offset-4" to={`/dsa/patterns/${pattern.id}`}>{pattern.name} pattern</Link>
         {related && <Link className="text-accent underline underline-offset-4" to={`/dsa/problem/${related.id}?tab=visualize`}>{related.title}</Link>}

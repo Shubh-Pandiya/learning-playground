@@ -1,7 +1,8 @@
 import { lazy, Suspense, useMemo } from 'react';
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { BookOpen, CalendarClock, Compass, GraduationCap, LayoutDashboard, ListChecks, Play, Target } from 'lucide-react';
-import { useReportProgress, type PlanItem, type ProgressSummary } from '@/shared/progress';
+import { isDue, useReportProgress, type PlanItem, type ProgressSummary, type ReviewCard } from '@/shared/progress';
+import { RECALL_TITLES } from './lab/recallTitles';
 import { cn } from '@/shared/cn';
 import { patternById, patterns } from './data/patterns';
 import { problemById, problems, TOTAL_PROBLEMS, variants } from './problems';
@@ -87,8 +88,26 @@ function buildPlan(prog: Record<string, ProblemProgress>, transfer: Record<strin
   return { reviews, nextSteps: nextSteps.slice(0, 3) };
 }
 
+/** Visual Lab self-tests that are due, most overdue first. */
+export function visualReviews(cards: Partial<Record<string, ReviewCard>>, now = Date.now()): PlanItem[] {
+  return Object.keys(RECALL_TITLES)
+    .filter((id) => isDue(cards[id], new Date(now)))
+    .sort((a, b) => Date.parse(cards[a]!.due) - Date.parse(cards[b]!.due))
+    .map((id) => {
+      const days = Math.floor((now - Date.parse(cards[id]!.due)) / DAY);
+      return {
+        label: `Review: Visual Lab · ${RECALL_TITLES[id]}`,
+        path: `/dsa/visual-lab?topic=${id}&recall=1`,
+        kind: 'review' as const,
+        minutes: 2,
+        detail: days > 0 ? `self-test from memory · ${days} day${days === 1 ? '' : 's'} overdue` : 'self-test from memory · due today',
+      };
+    });
+}
+
 function useSummary(): ProgressSummary {
   const prog = useDsa((s) => s.problems);
+  const visualCards = useDsa((s) => s.visualRecall);
   const transfer = useDsa((s) => s.transfer);
   const last = useDsa((s) => s.lastProblem);
   return useMemo(() => {
@@ -96,16 +115,26 @@ function useSummary(): ProgressSummary {
     const due = problems.filter((p) => isProblemDue(prog[p.id])).length;
     const started = patterns.filter((pt) => problems.some((p) => p.pattern === pt.id && mastery(prog[p.id]) > 0)).length;
     const lp = last ? problemById[last] : undefined;
+    const visual = visualReviews(visualCards);
     return {
       completed: solved,
       total: TOTAL_PROBLEMS,
       unit: 'problems',
       detail: `${started} / ${patterns.length} patterns started`,
-      dueForReview: due,
+      dueForReview: due + visual.length,
       resume: lp ? { label: lp.title, path: `/dsa/problem/${lp.id}` } : { label: 'Problem roadmap', path: '/dsa/problems' },
-      ...buildPlan(prog, transfer, last ?? undefined),
+      ...(() => {
+        const plan = buildPlan(prog, transfer, last ?? undefined);
+        // Interleave problem and Visual Lab reviews so neither crowds the other out.
+        const reviews: PlanItem[] = [];
+        for (let i = 0; reviews.length < 5 && (i < plan.reviews.length || i < visual.length); i++) {
+          if (plan.reviews[i]) reviews.push(plan.reviews[i]);
+          if (visual[i] && reviews.length < 5) reviews.push(visual[i]);
+        }
+        return { ...plan, reviews };
+      })(),
     };
-  }, [prog, transfer, last]);
+  }, [prog, transfer, last, visualCards]);
 }
 
 function useDsaReport() {

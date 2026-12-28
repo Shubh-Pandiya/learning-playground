@@ -4,7 +4,7 @@ import { CAPSTONES, DIMS, MOCK_MINUTES } from './capstones.ts';
 import { LESSONS, LOOP, PHASES } from './curriculum.ts';
 import { QUESTIONS, mixedSet } from './questions.ts';
 import { LOCAL_LABS } from './localLabs.ts';
-import { attemptFor, completeStep, done, emptyProgress, emptyUnit, interleave, nextStep, recordAttempt, review, revisionPlan, ROADMAP, scoreAttempt, stepPath, type Attempt } from './schedule.ts';
+import { attemptFor, completeStep, done, emptyProgress, emptyUnit, interleave, isEarly, nextStep, recordAttempt, review, revisionPlan, ROADMAP, scoreAttempt, stepPath, type Attempt } from './schedule.ts';
 import { graftDeviceOnly, isSyncKey, stripForCloud } from '../../shared/cloud/policy.ts';
 
 const DAY = 86400000, NOW = Date.parse('2026-10-01T12:00:00Z');
@@ -152,4 +152,15 @@ test('representative capacity examples use the stated arithmetic and units', () 
   assert.equal(value('cost'), 240 / 120000);
   assert.equal(value('incidents'), 600000 / 200 / 60);
   assert.equal(value('streams'), 2400000 / (14000 - 10000));
+});
+test('reviewing before the due date is practice: the ladder cannot be finished on day 0', () => {
+  let u = learned();
+  for (let i = 0; i < 6; i++) u = review(u, true, NOW + i * 1000);
+  assert.equal(u.rung, 0);
+  assert.equal(Date.parse(u.due!), NOW + DAY);
+  assert.equal(isEarly(u, NOW), true);
+  assert.equal(isEarly(u, NOW + DAY), false);
+  // Forgetting still counts at any time.
+  assert.equal(review(u, false, NOW + 1000).lapses, u.lapses + 1);
+  assert.equal(review(u, true, NOW + DAY).rung, 1);
 });
