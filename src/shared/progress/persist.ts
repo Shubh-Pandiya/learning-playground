@@ -1,5 +1,8 @@
 import { create, type StateCreator } from 'zustand';
 import { persist, createJSONStorage, type PersistOptions } from 'zustand/middleware';
+import { planImport, type ImportPlan } from './importPlan.ts';
+
+export { planImport, type ImportPlan };
 
 /** Storage namespaces. Every persisted key is `lp:<namespace>:<name>`. */
 export type ProgressNamespace = 'dsa' | 'sd' | 'kafka' | 'sql' | 'dm' | 'desd' | 'app' | 'java' | 'ai' | 'db' | 'backend' | 'ddia';
@@ -92,18 +95,32 @@ export function exportProgress(): ProgressExport {
   return { app: 'learning-playground', format: 1, exportedAt: new Date().toISOString(), data };
 }
 
-/** Writes every `lp:*` key from an export. Returns number of keys imported. Reload afterwards. */
-export function importProgress(payload: unknown, { replace = true } = {}): number {
-  const p = payload as Partial<ProgressExport> | null;
-  if (!p || p.app !== 'learning-playground' || typeof p.data !== 'object' || p.data === null) {
-    throw new Error('Not a learning-playground progress file.');
+/** Every `lp:*` key and its raw value. */
+export function readAllProgress(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of listStorageKeys()) out[k] = localStorage.getItem(k) ?? '';
+  return out;
+}
+
+/** Apply a checked {@link planImport} result. Returns the number of keys written. Reload afterwards. */
+export function applyImport(plan: ImportPlan): number {
+  let n = 0;
+  for (const [k, v] of Object.entries(plan.writes)) {
+    if (v === null) localStorage.removeItem(k);
+    else {
+      localStorage.setItem(k, v);
+      n++;
+    }
   }
-  const entries = Object.entries(p.data).filter(
-    ([k, v]) => k.startsWith(STORAGE_PREFIX) && typeof v === 'string',
-  );
-  if (replace) resetProgress();
-  for (const [k, v] of entries) localStorage.setItem(k, v);
-  return entries.length;
+  return n;
+}
+
+/**
+ * Check an export and write it, replacing current progress. Notes and drafts on this device are
+ * kept where the file has the same record. Throws (writing nothing) on a bad file.
+ */
+export function importProgress(payload: unknown): number {
+  return applyImport(planImport(payload, readAllProgress()));
 }
 
 /** Removes persisted keys (all, or one namespace). Reload afterwards so stores re-initialise. */

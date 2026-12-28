@@ -129,7 +129,7 @@ export async function runQuery(sql: string, opts: RunOpts = {}, timeoutMs = DEFA
   await bootDb();
   if (needsPerf(sql + (opts.setup ?? ''))) await ensurePerf();
   const r = await send<QueryResult>({ type: 'run', sql, opts }, timeoutMs);
-  if (opts.rollback === false && /\b(create|drop|alter|insert|update|delete|truncate)\b/i.test(sql)) {
+  if (r.leaked || (opts.rollback === false && /\b(create|drop|alter|insert|update|delete|truncate)\b/i.test(sql))) {
     useDbStatus.setState((s) => ({ labChanges: s.labChanges + 1 }));
   }
   return r;

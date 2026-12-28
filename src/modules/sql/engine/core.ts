@@ -3,6 +3,7 @@
  * instance and normalises results to plain, structured-clone-safe values.
  */
 import type { PGlite } from '@electric-sql/pglite';
+import { rewriteTxControl } from './txControl.ts';
 
 export type Cell = string | number | boolean | null;
 
@@ -13,6 +14,10 @@ export interface QueryResult {
   rows: Cell[][];
   /** Total rows returned (rows may be truncated to `maxRows`). */
   rowCount: number;
+  /** The learner's BEGIN/COMMIT/ROLLBACK ran as a savepoint inside the rolled-back run. */
+  txMapped?: boolean;
+  /** Changes stuck although a rollback was asked for (should never happen; Reset DB clears them). */
+  leaked?: boolean;
   /** Rows changed by INSERT/UPDATE/DELETE when there is no RETURNING. */
   affected?: number;
   truncated?: boolean;
@@ -78,11 +83,21 @@ export async function runSql(pg: PGlite, sql: string, opts: RunOpts = {}): Promi
   const { rollback = true, setup, maxRows = 2000 } = opts;
   const t0 = performance.now();
   let results: Awaited<ReturnType<PGlite['exec']>>;
+  let txMapped = false;
+  let leaked = false;
   if (rollback) {
+    const tx = rewriteTxControl(sql);
+    txMapped = tx.changed;
     await pg.exec('BEGIN');
     try {
       if (setup) await pg.exec(setup);
-      results = await pg.exec(sql, { rowMode: 'array', parsers: PARSERS });
+      results = await pg.exec(tx.sql, { rowMode: 'array', parsers: PARSERS });
+      // Still inside our transaction? A savepoint is only allowed there.
+      try {
+        await pg.exec('SAVEPOINT lp_guard; RELEASE SAVEPOINT lp_guard');
+      } catch {
+        leaked = true;
+      }
     } finally {
       await pg.exec('ROLLBACK');
     }
@@ -94,7 +109,8 @@ export async function runSql(pg: PGlite, sql: string, opts: RunOpts = {}): Promi
   // the last statement that returned columns wins; otherwise the last statement
   const withCols = [...results].reverse().find((r) => r.fields.length > 0);
   const last = withCols ?? results[results.length - 1];
-  if (!last) return { columns: [], types: [], rows: [], rowCount: 0, ms };
+  const flags = { ...(txMapped && { txMapped }), ...(leaked && { leaked }) };
+  if (!last) return { columns: [], types: [], rows: [], rowCount: 0, ms, ...flags };
   const raw = (last.rows as unknown[][]) ?? [];
   const rows = raw.slice(0, maxRows).map((r) => r.map(toCell));
   return {
@@ -105,6 +121,7 @@ export async function runSql(pg: PGlite, sql: string, opts: RunOpts = {}): Promi
     affected: withCols ? undefined : last.affectedRows,
     truncated: raw.length > maxRows,
     ms,
+    ...flags,
   };
 }
 

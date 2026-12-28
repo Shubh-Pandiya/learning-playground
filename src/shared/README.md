@@ -130,6 +130,10 @@ store `ReviewCard`s in your own store.
 
 Export / Import / Reset of every `lp:*` key is handled by the Settings page
 (`exportProgress`, `importProgress`, `resetProgress(namespace?)`, `listStorageKeys`).
+Import is two steps: `planImport(file, readAllProgress())` checks the file and counts what
+changes (it throws, writing nothing, on a bad file), then `applyImport(plan)` writes it. Notes and
+drafts on this device are kept wherever the file has the same record; Settings downloads a
+backup first.
 Keep all module state JSON-serialisable so it round-trips. The Settings reset buttons
 and the header **Progress** menu (shown on every module page: storage size, Export, Reset
 <module>) are generated from the registry in `src/app/modules.tsx`, so modules need no
@@ -165,6 +169,9 @@ tap so mobile pop-ups do not wait for an SDK download.
 - Sync bookkeeping lives at `lpsync:meta`, outside `lp:*`, so export, import and reset ignore it.
   Per key it stores `t` (this device's version) and `b` (the cloud version last confirmed);
   `t !== b` means unsent.
+- Account switch: "merge" unions both sides; "replace" sets `replace` in the meta, downloads a
+  backup, and the first sync takes the account's copy per key with this device's notes grafted in
+  (only into records the account also has, so no half-built records appear).
 - Uploads are batched: 30 s idle, 2 min max, and immediately on hide, pagehide, sign-out and
   Sync now. Writing a store many times in quick succession is cheap. Avoid writing synced keys on
   a timer, because every distinct value can end up in an upload.

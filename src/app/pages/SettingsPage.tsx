@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
-import { downloadProgressBackup, importProgress, listStorageKeys, type ModuleId, type ProgressNamespace } from '@/shared/progress';
+import { applyImport, downloadProgressBackup, listStorageKeys, planImport, readAllProgress, type ImportPlan, type ModuleId, type ProgressNamespace } from '@/shared/progress';
 import { Button, Callout, Card, CardHeader, ResetProgressButton, Tag, type Tone } from '@/shared/ui';
 import { allModules } from '../modules';
 import { StorageCard } from './StorageCard';
@@ -28,6 +28,7 @@ function reloadSoon() {
 export default function SettingsPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<Status>(null);
+  const [pendingImport, setPendingImport] = useState<{ name: string; plan: ImportPlan } | null>(null);
   const synced = storageMode(useCloud((s) => s.user)) === 'synced';
   const keys = listStorageKeys();
 
@@ -36,13 +37,29 @@ export default function SettingsPage() {
   };
 
   const onImportFile = async (file: File) => {
+    setPendingImport(null);
     try {
-      const n = importProgress(JSON.parse(await file.text()));
-      setStatus({ tone: 'ok', text: `Imported ${n} keys. Reloading…` });
-      reloadSoon();
+      let payload: unknown;
+      try {
+        payload = JSON.parse(await file.text());
+      } catch {
+        throw new Error('That file is not valid JSON. Nothing was changed.');
+      }
+      setPendingImport({ name: file.name, plan: planImport(payload, readAllProgress()) });
+      setStatus(null);
     } catch (e) {
-      setStatus({ tone: 'bad', text: e instanceof Error ? e.message : 'Import failed.' });
+      setStatus({ tone: 'bad', text: e instanceof Error ? e.message : 'Import failed. Nothing was changed.' });
     }
+  };
+
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    // Safety net first: everything on this device, notes included, goes into a file.
+    if (keys.length) downloadProgressBackup();
+    const n = applyImport(pendingImport.plan);
+    setPendingImport(null);
+    setStatus({ tone: 'ok', text: `Imported ${n} keys${keys.length ? ' (your previous progress was downloaded as a backup)' : ''}. Reloading…` });
+    reloadSoon();
   };
 
   return (
@@ -82,7 +99,7 @@ export default function SettingsPage() {
           <CardHeader
             eyebrow="Restore"
             title="Import progress"
-            description="Replace current progress with a previously exported file."
+            description="Restore a previously exported file. You can check what changes before anything is replaced."
           />
           <input
             ref={fileRef}
@@ -100,6 +117,41 @@ export default function SettingsPage() {
           </Button>
         </Card>
       </div>
+
+      {pendingImport && (
+        <Card className="mt-4" tone="warn" role="alertdialog" aria-label="Confirm import">
+          <CardHeader eyebrow="Check before replacing" title={`Replace progress with ${pendingImport.name}?`} />
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-muted">
+            <li>
+              The file has <strong className="text-ink">{pendingImport.plan.incoming}</strong> saved key{pendingImport.plan.incoming === 1 ? '' : 's'}
+              {pendingImport.plan.exportedAt ? ` (exported ${pendingImport.plan.exportedAt.slice(0, 10)})` : ''}. This browser has{' '}
+              <strong className="text-ink">{pendingImport.plan.current}</strong>.
+            </li>
+            {pendingImport.plan.dropped.length > 0 && (
+              <li>
+                {pendingImport.plan.dropped.length} key{pendingImport.plan.dropped.length === 1 ? '' : 's'} not in the file will be removed:{' '}
+                <span className="font-mono text-xs">{pendingImport.plan.dropped.join(', ')}</span>.
+              </li>
+            )}
+            <li>Notes and drafts on this device are kept wherever the file has the same lesson or problem.</li>
+            {pendingImport.plan.unplacedNotes > 0 && (
+              <li>
+                {pendingImport.plan.unplacedNotes === 1 ? '1 note or draft has' : `${pendingImport.plan.unplacedNotes} notes or drafts have`} no
+                matching lesson in the file; {pendingImport.plan.unplacedNotes === 1 ? 'it stays' : 'they stay'} in the backup file only.
+              </li>
+            )}
+            {synced && <li>You are signed in: the imported progress replaces your cloud copy too.</li>}
+            {keys.length > 0 && <li>A backup of everything in this browser downloads first.</li>}
+          </ul>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="danger" onClick={confirmImport}>
+              {keys.length ? 'Download backup and replace' : 'Import'}
+            </Button>
+            <Button onClick={() => setPendingImport(null)}>Cancel</Button>
+          </div>
+        </Card>
+      )}
+
 
       <StorageCard />
       <CloudCard />

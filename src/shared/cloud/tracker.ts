@@ -24,6 +24,11 @@ export interface SyncMeta {
   email?: string;
   /** Restore the session (and load Firebase) on startup. */
   signedIn?: boolean;
+  /**
+   * Set when the learner chose "replace this device's progress" on an account switch: the
+   * first sync then takes the cloud copy per key instead of merging, keeping device-only notes.
+   */
+  replace?: true;
   keys: Record<string, KeyMeta>;
 }
 

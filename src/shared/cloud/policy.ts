@@ -130,3 +130,45 @@ export function unionMergeRaw(localRaw: string, cloudRaw: string): string {
   if (c === undefined) return localRaw;
   return JSON.stringify(unionMerge(l, c));
 }
+
+/**
+ * Incoming value with the device-only fields it lacks filled in from this device's copy.
+ * Fields are only placed inside objects the incoming value already has, so no half-built
+ * records (a note without its score) are created.
+ */
+export function fillDeviceOnly(incomingRaw: string, localRaw: string | null): string {
+  const inc = parse(incomingRaw);
+  const loc = parse(localRaw);
+  if (inc === undefined || loc === undefined) return incomingRaw;
+  const fill = (a: Json, b: Json): Json => {
+    if (!isObj(a) || !isObj(b)) return a;
+    const out: Record<string, Json> = { ...a };
+    for (const [k, bv] of Object.entries(b)) {
+      if (DEVICE_ONLY_FIELDS.has(k)) {
+        if (!(k in a)) out[k] = bv;
+      } else if (k in a) out[k] = fill(a[k], bv);
+    }
+    return out;
+  };
+  return JSON.stringify(fill(inc, loc));
+}
+
+/**
+ * How many device-only fields in `localRaw` have no place in `targetRaw` (their record is
+ * missing there, or the whole key is going). Those survive only in a backup file.
+ */
+export function unplacedDeviceOnly(targetRaw: string | null, localRaw: string | null): number {
+  const loc = parse(localRaw);
+  const tgt = targetRaw === null ? undefined : parse(targetRaw);
+  const count = (l: Json, t: Json): number => {
+    if (!isObj(l)) return 0;
+    let n = 0;
+    for (const [k, lv] of Object.entries(l)) {
+      const there = isObj(t) && k in t;
+      if (DEVICE_ONLY_FIELDS.has(k)) n += there ? 0 : 1;
+      else n += count(lv, there ? (t as Record<string, Json>)[k] : undefined);
+    }
+    return n;
+  };
+  return count(loc, tgt);
+}

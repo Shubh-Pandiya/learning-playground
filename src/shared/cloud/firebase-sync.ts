@@ -46,7 +46,7 @@ import {
   type DocumentReference,
   type Firestore,
 } from 'firebase/firestore';
-import { rehydratePersisted, resetProgress, type ProgressSummary, type ModuleId } from '@/shared/progress';
+import { downloadProgressBackup, rehydratePersisted, resetProgress, type ProgressSummary, type ModuleId } from '@/shared/progress';
 import { firebaseConfig, useEmulator } from './firebase-config';
 import { cloudUserIsAdmin, useCloud, type CloudUser } from './index';
 import { graftDeviceOnly, SYNC_KEYS, stripForCloud, unionMergeRaw } from './policy';
@@ -80,6 +80,7 @@ let ref: DocumentReference | null = null;
 let currentUser: User | null = null;
 let unsubDoc: (() => void) | null = null;
 let firstSync = false;
+let replaceOnFirstSync = false;
 let lastCloud: CloudKeys = {};
 /** What the last server snapshot said about the profile fields (null before the first one). */
 let cloudProfile: Record<string, unknown> | null = null;
@@ -193,12 +194,16 @@ function attach(u: User) {
     const merge = window.confirm(
       `This device has progress from ${meta.email ?? 'another account'}.\n\n` +
         `OK: merge it into ${u.email ?? 'this account'}.\n` +
-        `Cancel: replace it with ${u.email ?? 'this account'}'s cloud progress.`,
+        `Cancel: replace it with ${u.email ?? 'this account'}'s cloud progress. ` +
+        `A backup file of this device downloads first, and your notes and drafts stay for lessons the account also has.`,
     );
-    if (!merge) withoutTracking(() => SYNC_KEYS.forEach((k) => localStorage.removeItem(k)));
+    if (!merge) {
+      downloadProgressBackup();
+      replaceOnFirstSync = true;
+    }
   }
   firstSync = meta.uid !== u.uid;
-  if (firstSync) writeMeta({ ...meta, keys: {}, signedIn: true });
+  if (firstSync) writeMeta({ ...meta, keys: {}, signedIn: true, replace: replaceOnFirstSync ? true : undefined });
   else writeMeta({ ...meta, signedIn: true });
 
   const user = toUser(u);
@@ -228,7 +233,8 @@ function listen(u: User) {
         reconcile(lastCloud, firstSync);
         if (firstSync) {
           firstSync = false;
-          writeMeta({ ...readMeta(), uid: u.uid, email: u.email ?? undefined, signedIn: true });
+          replaceOnFirstSync = false;
+          writeMeta({ ...readMeta(), replace: undefined, uid: u.uid, email: u.email ?? undefined, signedIn: true });
         }
         // On open: push anything left unsent last time (crash, killed tab, offline) right away.
         // Profile and the daily lastActive ride along with that write, or go alone if needed.
@@ -303,6 +309,16 @@ function reconcile(cloud: CloudKeys, first: boolean) {
         pending.add(k);
       }
     };
+
+    if (first && meta.replace) {
+      // "Replace" on an account switch: the account's copy wins, notes on this device are grafted in.
+      if (c) takeCloud();
+      else {
+        if (local !== null) write(null);
+        delete meta.keys[k];
+      }
+      continue;
+    }
 
     if (first || !lm) {
       // Nothing known about this key yet: keep everything from both sides.

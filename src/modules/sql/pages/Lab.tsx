@@ -138,7 +138,7 @@ export default function Lab() {
               </Button>
             )}
           </div>
-          {!persist && /\b(insert|update|delete|create|drop|alter)\b/i.test(sql) && (
+          {!persist && /\b(insert|update|delete|create|drop|alter|begin|commit)\b/i.test(sql) && (
             <Callout tone="info">Statements run inside BEGIN … ROLLBACK, so you see their effect but nothing persists. Tick “Keep changes” to make an index or row stick for later runs.</Callout>
           )}
 
@@ -150,12 +150,23 @@ export default function Lab() {
 
           {run?.status === 'loading' && <div className="text-sm text-muted">running…</div>}
           {run?.status === 'error' && <SqlErrorBox message={run.error} hint={run.hint} />}
+          {run?.status === 'ok' && run.result.txMapped && (
+            <Callout tone="info" title="Your BEGIN / COMMIT / ROLLBACK ran inside the lab's own transaction">
+              They behaved as a savepoint: ROLLBACK undid your block and COMMIT kept it for the rest of this run. At the end the lab
+              rolled everything back, so the data is unchanged. Tick “Keep changes” to run them for real.
+            </Callout>
+          )}
+          {run?.status === 'ok' && run.result.leaked && (
+            <Callout tone="warn" title="These changes were saved">
+              Something in this run ended the lab's transaction early, so the changes stuck. Use Reset DB to undo them.
+            </Callout>
+          )}
           {run?.status === 'ok' &&
             (run.result.columns.length ? (
               <RunResult result={run.result} change={run.change} prevRows={run.prev} />
             ) : (
               <Callout tone="ok">
-                Done{run.result.affected !== undefined ? ` · ${run.result.affected} row(s) affected` : ''} · {run.result.ms.toFixed(1)} ms{persist ? ' · persisted' : ' · rolled back'}
+                Done{run.result.affected !== undefined ? ` · ${run.result.affected} row(s) affected` : ''} · {run.result.ms.toFixed(1)} ms{persist || run.result.leaked ? ' · persisted' : ' · rolled back'}
               </Callout>
             ))}
 
