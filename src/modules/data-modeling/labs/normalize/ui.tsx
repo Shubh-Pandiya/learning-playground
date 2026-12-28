@@ -15,7 +15,7 @@ export function Shell({ header, footer, left, center }: { header: ReactNode; foo
     <div className="split-pane flex h-full min-h-0">
       <aside className="flex w-[390px] shrink-0 flex-col border-r border-line bg-paper">
         {header}
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">{left}</div>
+        <div tabIndex={0} role="region" aria-label="Lesson content" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">{left}</div>
         {footer}
       </aside>
       <main className="bg-grid relative min-w-0 flex-1 overflow-auto bg-sunken/60">{center}</main>

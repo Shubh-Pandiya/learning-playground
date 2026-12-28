@@ -117,7 +117,7 @@ export function LldLearn({ p }: { p: LldProblem }) {
             {predicts ? ` · ${correct}/${predicts} predicted` : ''}
           </span>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">
+        <div tabIndex={0} role="region" aria-label="Lesson content" className="min-h-0 flex-1 overflow-y-auto p-3.5">
           <h2 className="font-mono text-[15px] font-semibold leading-snug">{step.title}</h2>
           {step.predict && (
             <div className="mt-2.5 rounded-xl border border-accent/40 bg-accent/[0.05] p-3">

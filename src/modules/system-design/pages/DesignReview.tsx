@@ -100,7 +100,7 @@ function ReviewDrill({ c }: { c: ReviewCase }) {
 
   return (
     <div className="split-pane flex h-full min-h-0">
-      <aside className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
+      <aside tabIndex={0} aria-label="Side panel" className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
         <BackToPractice />
         <div className="eyebrow mt-3">Design review · {c.level}</div>
         <h1 className="mt-0.5 font-mono text-[15px] font-semibold leading-snug">{c.title}</h1>

@@ -337,7 +337,7 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
       </main>
 
       {/* right: inspector / capabilities */}
-      <aside className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper p-3.5">
+      <aside tabIndex={0} aria-label="Side panel" className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper p-3.5">
         {sel ? (
           <>
             <div className="mb-2 flex items-center justify-between">

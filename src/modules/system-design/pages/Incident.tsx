@@ -63,7 +63,7 @@ function IncidentDrill({ c }: { c: IncidentCase }) {
 
   return (
     <div className="split-pane flex h-full min-h-0">
-      <aside className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
+      <aside tabIndex={0} aria-label="Side panel" className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
         <BackToPractice />
         <div className={cn('mt-3 rounded-xl border p-3', c.severity === 'SEV1' ? 'border-bad/50 bg-bad/[0.07]' : 'border-warn/50 bg-warn/[0.07]')}>
           <div className="flex items-center gap-1.5">

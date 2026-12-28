@@ -181,7 +181,7 @@ export function Workbench(p: WorkbenchProps) {
             </button>
           ))}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-3.5">{cur.content}</div>
+        <div tabIndex={0} role="region" aria-label="Lesson content" className="min-h-0 flex-1 overflow-y-auto p-3.5">{cur.content}</div>
       </aside>
     </div>
   );

@@ -477,7 +477,7 @@ export default function TenancyLab({ topic }: { topic: LabTopic }) {
       </main>
 
       {/* ───────── right ───────── */}
-      <aside className="w-[330px] shrink-0 space-y-3 overflow-y-auto border-l border-line bg-paper p-3.5">
+      <aside tabIndex={0} aria-label="Side panel" className="w-[330px] shrink-0 space-y-3 overflow-y-auto border-l border-line bg-paper p-3.5">
         <div>
           <div className="eyebrow mb-1">What changed</div>
           {gated ? (

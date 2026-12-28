@@ -455,7 +455,7 @@ function Collection({ pk, index, rows, hot, big, trace, run }: { pk: string; ind
               )}
               <span className={cn('relative h-1.5 w-1.5 shrink-0 rounded-full', ENT[r.entity].dot)} />
               <span className="relative min-w-0 flex-1 truncate font-mono text-[9.5px] text-ink" title={`${names.sk} = ${r.sk || '(none)'}`}>
-                {r.sk || <span className="text-faint">no SK</span>}
+                {r.sk || <span className="text-muted">no SK</span>}
               </span>
               <span className={cn('relative shrink-0 font-mono text-[9px]', ENT[r.entity].text)}>{r.label}</span>
             </motion.div>

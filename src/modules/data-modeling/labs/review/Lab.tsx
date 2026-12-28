@@ -111,7 +111,7 @@ export default function ReviewLab({ topic }: { topic: LabTopic }) {
             ))}
           </div>
         </div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        <div tabIndex={0} role="region" aria-label="Lesson content" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           <PrCard schema={schema} />
           {!sheet.submitted ? (
             <Picker sel={sel} tags={sheet.tags} onAdd={addTag} onClear={() => setSel(null)} />
