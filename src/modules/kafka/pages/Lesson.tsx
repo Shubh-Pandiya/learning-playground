@@ -357,6 +357,44 @@ function ScenarioView({ lesson, mode, s }: { lesson: Lesson; mode: 'build' | 'ch
   return <Workbench lab={lab} left={left} palette={s.palette} overlay={celebrate ? overlay : null} onPredict={st.recordChaos} fitKey={key} />;
 }
 
+/** Self-explanation before the takeaways are shown (LEARNING_STANDARD.md L8). The draft is not saved. */
+function ExplainBack({ lesson }: { lesson: Lesson }) {
+  const [text, setText] = useState('');
+  const [shown, setShown] = useState(false);
+  const [said, setSaid] = useState<Set<number>>(new Set());
+  return (
+    <div className="rounded-xl border border-line bg-surface p-3.5">
+      <div className="eyebrow mb-1.5">Explain it to a teammate</div>
+      {!shown ? (
+        <div className="space-y-2">
+          <label className="block text-[12px] leading-relaxed text-muted">
+            In your own words: what does this lesson teach, how does Kafka do it, and why does it matter in production? The takeaways unlock after you write.
+            <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Kafka… because… so in production…" className="mt-1 block w-full resize-y rounded-lg border border-line bg-paper p-2 text-[12.5px] leading-relaxed text-ink focus:border-accent" />
+          </label>
+          <RevealButton size="xs" variant="secondary" words={countWords(text)} min={25} onReveal={() => setShown(true)}>Compare with the takeaways</RevealButton>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-[12px] text-muted">Tick each takeaway your explanation included.</p>
+          <ul className="space-y-1.5 text-[12.5px] leading-snug">
+            {lesson.takeaways.map((t, k) => (
+              <li key={k}>
+                <label className="flex gap-2">
+                  <input type="checkbox" className="mt-0.5 shrink-0" checked={said.has(k)} onChange={(e) => setSaid((cur) => { const n = new Set(cur); if (e.target.checked) n.add(k); else n.delete(k); return n; })} />
+                  <span><Rich text={t} /></span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          <p role="status" className="text-[12px] text-muted">
+            {said.size === lesson.takeaways.length ? 'You explained every takeaway.' : `You covered ${said.size} of ${lesson.takeaways.length}. Re-read the Learn steps for the unticked ones, then explain again tomorrow.`}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ---------------- Recap: retrieval + interview ---------------- */
 
 function Recap({ lesson }: { lesson: Lesson }) {
@@ -416,19 +454,7 @@ function Recap({ lesson }: { lesson: Lesson }) {
           </div>
         </div>
         <aside className="space-y-4">
-          <div className="rounded-xl border border-line bg-surface p-3.5">
-            <div className="eyebrow mb-1.5">Takeaways</div>
-            <ul className="space-y-1.5 text-[12.5px] leading-snug">
-              {lesson.takeaways.map((t, k) => (
-                <li key={k} className="flex gap-1.5">
-                  <Check size={13} className="mt-0.5 shrink-0 text-ok" />
-                  <span>
-                    <Rich text={t} />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <ExplainBack key={lesson.id} lesson={lesson} />
           {lesson.deepDives.length > 0 && (
             <div className="rounded-xl border border-line bg-surface p-3.5">
               <div className="eyebrow mb-1.5">Go deeper: how it’s built</div>

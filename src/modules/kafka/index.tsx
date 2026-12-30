@@ -7,6 +7,7 @@ import { LessonPage, LessonRedirect } from './pages/Lesson';
 import { KafkaNotFound } from './ui/KafkaNotFound';
 import { DivePage, InternalsHome } from './pages/Internals';
 import { DrillPage, DrillsHome } from './pages/Drills';
+import { MockRoundPage } from './pages/MockRound';
 import { ComparePage } from './pages/Compare';
 import { ReviewPage } from './pages/Review';
 import { MethodPage } from './pages/Method';
@@ -54,6 +55,7 @@ export default function KafkaModule() {
           <Route path="internals" element={<InternalsHome />} />
           <Route path="internals/:id" element={<DivePage />} />
           <Route path="drills" element={<DrillsHome />} />
+          <Route path="drills/mock" element={<MockRoundPage />} />
           <Route path="drills/:kind/:id" element={<DrillPage />} />
           <Route path="compare" element={<ComparePage />} />
           <Route path="review" element={<ReviewPage />} />

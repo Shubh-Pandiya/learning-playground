@@ -30,6 +30,10 @@ export function DrillsHome() {
           <p className="max-w-3xl text-[13px] leading-relaxed text-muted">
             Knowing configs isn’t the same as making good calls under pressure. These drills mix every lesson together (interleaving), so you practise <b className="text-ink">choosing</b> the right concept, not just recalling it.
           </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/40 bg-accent/5 p-3.5">
+            <p className="text-[13px] leading-relaxed"><b>Practise against the clock.</b> A timed round mixes 5 interview questions from different lessons and shows which key points you missed.</p>
+            <Link to="/kafka/drills/mock" className={buttonClass({ variant: 'primary', size: 'sm' })}>Start a timed interview round</Link>
+          </div>
           {KINDS.map((k) => (
             <section key={k.id}>
               <div className="flex items-center gap-2">

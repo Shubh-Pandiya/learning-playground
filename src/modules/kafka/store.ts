@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { createPersistedStore, isDue, newCard, review, useReportProgress, type PlanItem, type RecallGrade, type ReviewCard } from '@/shared/progress';
 import { DIVES } from './data/internals';
 import { DECISIONS, INCIDENTS, SIZING, SPOT } from './data/drills';
+import { addResult, type RoundResult } from './mockRound';
 import { LESSONS } from './data/lessons';
 import { kafkaReviewReport } from './reviewReport';
 import type { KGraph } from './types';
@@ -39,6 +40,8 @@ interface KData {
   dives: Record<string, { frame: number; done: boolean }>;
   /** `${type}:${id}` */
   drills: Record<string, DrillResult>;
+  /** Timed interview rounds, newest first: scores and question ids only, never typed answers. */
+  rounds?: RoundResult[];
 }
 
 interface KActions {
@@ -55,6 +58,7 @@ interface KActions {
   grade: (cardId: string, g: RecallGrade) => void;
   setDive: (id: string, frame: number, done?: boolean) => void;
   recordDrill: (type: string, id: string, score: number) => void;
+  saveRound: (r: RoundResult) => void;
 }
 
 export type KState = KData & KActions;
@@ -109,11 +113,12 @@ export const useKafka = createPersistedStore<KState>(
           const cur = s.drills[k];
           return { drills: { ...s.drills, [k]: { best: Math.max(cur?.best ?? 0, score), attempts: (cur?.attempts ?? 0) + 1, at: new Date().toISOString() } } };
         }),
+      saveRound: (r) => set((s) => ({ rounds: addResult(s.rounds, r) })),
     };
   },
   {
     version: 1,
-    partialize: (s) => ({ lessons: s.lessons, cards: s.cards, canvases: s.canvases, last: s.last, chaos: s.chaos, predict: s.predict, dives: s.dives, drills: s.drills }),
+    partialize: (s) => ({ lessons: s.lessons, cards: s.cards, canvases: s.canvases, last: s.last, chaos: s.chaos, predict: s.predict, dives: s.dives, drills: s.drills, rounds: s.rounds }),
   },
 );
 
