@@ -331,20 +331,20 @@ ORDER BY id;`,
     id: 'mvcc-locking',
     track: 'transactions',
     title: 'MVCC, row locks & concurrency patterns',
-    tagline: 'Every UPDATE writes a new row version; locks only serialize writers. Pick the right tool: atomic UPDATE, FOR UPDATE, SKIP LOCKED, optimistic versions, or SERIALIZABLE.',
+    tagline: 'Postgres keeps versions of a row so ordinary reads can continue during row updates. Pick the right tool to coordinate changes: atomic UPDATE, row locks, version checks, or SERIALIZABLE.',
     level: 'advanced',
     minutes: 20,
     interview: 3,
     viz: 'isolation',
     scenarios: ['lost-update-fixed', 'write-skew', 'deadlock'],
     intuition: [
-      'Postgres never overwrites a row in place. An `UPDATE` marks the current version as dead (sets its `xmax`) and appends a **new version** (with a new `xmin` and a new physical address, `ctid`). Readers pick the version their snapshot can see, which is why reads never wait for writes.',
-      'Writers on the **same row** do wait: the second `UPDATE` blocks until the first transaction ends. That row lock is what makes `UPDATE … SET stock = stock - 1 WHERE stock > 0` safe. When the decision needs several statements, take the lock yourself up front with `SELECT … FOR UPDATE`, decide, then write — the **pessimistic** approach.',
-      'The **optimistic** approach takes no lock: read a `version` column, and write with `WHERE id = :id AND version = :read_version`, bumping the version. If 0 rows were updated, someone else won; reload and retry (or show “this record was changed”). Great for long user think-time (edit forms) where holding a lock is impossible.',
+      'Picture a shop replacing a price tag while keeping the old one for shoppers who already started checking the old prices. Postgres does something similar with **multi-version concurrency control (MVCC)**. An `UPDATE` creates a new row version; a plain `SELECT` uses a **snapshot**, the rule for which versions it can see. It does not wait on the writer’s row lock, but an exclusive table lock such as one taken by `TRUNCATE` can still block it.',
+      'Two writers changing the **same row** can conflict: the second `UPDATE` waits for the first transaction to finish. At the default Read Committed isolation level it then rechecks its condition against the latest version of that row. That is why `UPDATE … SET stock = stock - 1 WHERE stock > 0` will not subtract twice from a stock of one. If the decision takes several statements, use `SELECT … FOR UPDATE` in the same transaction before deciding and writing. That is **pessimistic locking**: assume another writer might interfere, so lock first.',
+      'With an **optimistic version check**, the first read does not lock the row. Later, the `UPDATE` locks the row it changes, but only writes if `WHERE id = :id AND version = :read_version` still matches. Increase the version on each edit. If the row still exists but the update changed 0 rows, reload or show a conflict. No lock is held while a user edits the form.',
       'Locks have their own failure modes. **Deadlocks** happen when two transactions lock the same rows in opposite orders — fix by always locking in a consistent order (e.g. by id). **Write skew** happens when the invariant spans rows nobody writes in common — lock all of them, or use SERIALIZABLE. **Queues** need workers to skip rows others hold: `FOR UPDATE SKIP LOCKED`; and **NOWAIT** fails fast instead of queueing.',
     ],
     internals: [
-      'Each heap tuple has a header with **xmin** (inserting transaction), **xmax** (deleting or locking transaction) and **ctid** (pointer to the newer version). Visibility = is xmin committed and in my snapshot, and is xmax not. Commit status lives in the commit log (pg_xact); hint bits cache it on the tuple. An UPDATE that changes no indexed column and fits on the same page is a **HOT** update: no new index entries, which is why `fillfactor` < 100 helps hot-updated tables.',
+      'A **tuple** is one stored row version. The SQL system column `xmin` identifies the transaction that created it; `xmax` can be set on a visible row, for example when another transaction locks it or has not yet committed its update. The SQL column `ctid` is this version’s physical address, not a stable row ID; use the primary key for that. A **heap-only tuple (HOT) update** can avoid new entries in ordinary indexes when no column they reference changes and the new version fits on the same page, a block of storage. A lower `fillfactor` leaves space on each page for those updates.',
       'Dead versions are reclaimed by **VACUUM** (autovacuum) once no snapshot can still see them — i.e. older than the oldest running transaction’s xmin. One idle-in-transaction session or a long analytics query holds that horizon back and the table **bloats**: more pages to scan, bigger indexes. VACUUM also **freezes** old xids to avoid 32-bit transaction-id wraparound; `VACUUM FULL` rewrites the table but takes an ACCESS EXCLUSIVE lock.',
       'Row locks are stored **in the tuple** (xmax + infomask bits; a MultiXact when several share it), not in a lock table, so locking a million rows costs no shared memory but does dirty pages. Modes, strongest first: `FOR UPDATE`, `FOR NO KEY UPDATE` (taken by ordinary UPDATEs), `FOR SHARE`, `FOR KEY SHARE` (taken by foreign-key checks). A waiter sleeps on the holder’s transaction id; after `deadlock_timeout` (1 s) the deadlock detector walks the wait-for graph and aborts one victim with SQLSTATE `40P01`.',
       '**Advisory locks** (`pg_advisory_xact_lock(key)`, `pg_try_advisory_lock(key)`) are app-defined locks on a bigint in the shared lock table — handy for “only one cron run at a time” or per-tenant migrations. Transaction-level ones release at commit; session-level ones survive it and are dangerous behind a transaction-pooling PgBouncer. Under **SERIALIZABLE**, SSI adds non-blocking SIREAD locks to detect write skew and aborts with `40001` instead.',
@@ -363,18 +363,18 @@ UPDATE products SET stock = stock - 1 WHERE id = :id AND stock > 0 RETURNING sto
 -- pessimistic: lock first (consistent order!), decide, then write
 SELECT id, balance FROM accounts WHERE id IN (:a, :b) ORDER BY id FOR UPDATE;
 
--- optimistic: no lock, compare-and-set on a version column (0 rows = conflict → retry)
+-- optimistic: no lock during editing; UPDATE checks the version before writing
 UPDATE docs SET body = :body, version = version + 1 WHERE id = :id AND version = :read_version;
 
--- work queue: each worker grabs a different row, nobody waits
+-- work queue: skip conflicting row locks; usual table locks still apply
 UPDATE jobs SET status = 'running', worker = :me
 WHERE id = (SELECT id FROM jobs WHERE status = 'queued'
-            ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+            ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
 RETURNING id;`,
     realWorld: [
       {
         title: 'Postgres as a job queue (and outbox)',
-        body: 'Tools like Que, GoodJob, graphile-worker and many outbox relays claim work with `FOR UPDATE SKIP LOCKED`: workers never block each other and a crashed worker’s lock disappears with its connection. Pair it with a partial index on the queued rows (`WHERE status = \'queued\'`) and delete/archive finished jobs, or the table bloats from constant updates.',
+        body: 'Picture two staff members picking orders from the same shelf: worker A claims job 17; worker B skips that locked row and takes job 18. If A disconnects before commit, Postgres rolls back the claim and job 17 is available again. After commit, job 17 stays `running` even if A crashes. Use a **lease** (an expiry time for the claim) so a worker can reclaim it. If A already shipped the order but crashed before recording success, the next worker could ship it again. Pass the same job ID as an **idempotency key**, a token the shipping service uses to recognize repeat requests and avoid repeating the effect.',
       },
       {
         title: 'Optimistic locking in ORMs and APIs',
@@ -393,7 +393,7 @@ RETURNING id;`,
       },
       {
         title: 'SELECT then UPDATE a queue row without SKIP LOCKED',
-        why: 'Two workers read the same “next job” and both process it; with plain `FOR UPDATE` they don’t double-process but queue behind each other, killing throughput.',
+        why: 'Two workers can read the same next job if neither locks it or rechecks its status. `FOR UPDATE` in the same claim transaction prevents the race, but a worker can wait for the oldest row instead of taking other available work.',
         fix: '`… ORDER BY created_at LIMIT n FOR UPDATE SKIP LOCKED` inside the claiming UPDATE.',
       },
       {
@@ -414,7 +414,7 @@ FROM accounts
 ORDER BY id`,
       notes: {
         from: 'A sequential scan reads heap page 0 and checks each tuple header against this statement’s snapshot. Dead versions would be read too and skipped — that is the cost of bloat.',
-        select: '`ctid` = (page, slot) physical address; `xmin` = id of the transaction that created this version (all three rows come from the same seed transaction); `xmax` = 0 means nobody has deleted, updated or locked it. If you see a non-zero xmax on a live row, it belongs to a transaction that **aborted** (every exercise here runs in BEGIN … ROLLBACK) — the version stays visible because the commit log says that writer never committed.',
+        select: '`ctid` is the version’s physical address (page, slot). `xmin` is the transaction that created it; all three rows here come from the same seed transaction. A nonzero `xmax` does not mean the row is gone: it may be locked, or its update or deletion may not be visible to this snapshot.',
         order: 'ctid order and id order coincide here only because rows were inserted in id order and never updated. After updates, physical order drifts — never rely on it without ORDER BY.',
       },
       predictions: [
@@ -432,10 +432,10 @@ ORDER BY id`,
           question: 'T1 has updated alice but not committed. T2 runs this query. What happens?',
           options: ['T2 blocks until T1 finishes', 'T2 sees balance 70 (T1’s new version)', 'T2 sees 100, and alice’s xmax shows T1’s transaction id', 'T2 gets a serialization error'],
           answer: 2,
-          explain: 'Readers never wait for writers: T2 reads the old version (visible to its snapshot). Its xmax is now T1’s id — a hint that someone is changing it — but T1 hasn’t committed, so the version is still live for T2.',
+          explain: 'T2’s plain SELECT does not need T1’s row lock. It reads the old version because T1 has not committed; that version’s xmax still records T1’s update.',
         },
       ],
-      takeaway: 'MVCC = new version per write + snapshot per reader; locks only order writers on the same row. Every concurrency pattern (atomic update, FOR UPDATE, SKIP LOCKED, version checks) builds on that.',
+      takeaway: 'Row versions determine what a query can see. Locks determine which operations can proceed. A plain SELECT can read an older version while a locking read or update may have to wait for the row.',
     },
     build: {
       prompt: 'Build the claim query for a worker that processes **pending** orders as a queue: the 2 oldest pending orders (`id`, `user_id`, `amount`, `ordered_at`), oldest first (ties by id), locked for this worker while other workers skip them.',
@@ -443,10 +443,10 @@ ORDER BY id`,
         { slot: 'select', sql: 'o.id', why: 'The job key the worker will update when done.' },
         { slot: 'select', sql: 'o.user_id', why: 'Payload the worker needs.' },
         { slot: 'select', sql: 'o.amount', why: 'Payload the worker needs.' },
-        { slot: 'select', sql: 'o.ordered_at', why: 'Shows FIFO order in the result.' },
+        { slot: 'select', sql: 'o.ordered_at', why: 'Shows the time used to prefer older orders.' },
         { slot: 'from', sql: 'orders o', why: 'The queue table. Plain rows only: row locks need to know which physical row each output row came from.' },
         { slot: 'where', sql: "o.status = 'pending'", why: 'Only unclaimed work. In production, a partial index `WHERE status = \'pending\'` keeps this cheap as finished rows pile up.' },
-        { slot: 'orderBy', sql: 'o.ordered_at', why: 'FIFO: oldest work first, so nothing starves.' },
+        { slot: 'orderBy', sql: 'o.ordered_at', why: 'Prefer the oldest available order. A locked older order can still be skipped.' },
         { slot: 'orderBy', sql: 'o.id', why: 'Deterministic tie-break — also gives every worker the same lock order.' },
         {
           slot: 'limit',
@@ -516,7 +516,7 @@ WHERE id = (
 )
 RETURNING id, user_id, status`,
         hints: ['Pick the row in a subquery with ORDER BY … LIMIT 1.', 'Add `FOR UPDATE SKIP LOCKED` to the subquery and RETURNING to the UPDATE.'],
-        explanation: 'The subquery locks one pending row that no one else holds; the UPDATE claims it and RETURNING hands it to the worker in the same round trip. Concurrent workers each get a different order without waiting. If a worker crashes before committing, its lock vanishes and the row is claimable again. Without SKIP LOCKED, workers serialize behind the first one; without FOR UPDATE, two workers can claim the same row.',
+        explanation: 'The subquery locks one available pending row, if there is one. The UPDATE records the claim and RETURNING hands it to the worker. Other workers skip rows held by this transaction, but can still wait on table locks. A crash before commit rolls back the claim. A crash after commit leaves the order `processing`; your app needs a way to recover it.',
       },
       {
         id: 'mvcc-batch-transfers',
@@ -568,11 +568,11 @@ SELECT id, status FROM orders WHERE id IN (7, 12) ORDER BY id;`,
           {
             text: 'The read takes no lock, so both workers pick order 7; claim in one UPDATE with FOR UPDATE SKIP LOCKED.',
             correct: true,
-            why: 'Each worker then locks a different pending row: A gets 7, B skips it and gets 12. Both are processed exactly once and nobody waits.',
+            why: 'While A holds the row lock on 7, B skips it and can claim 12. This prevents a concurrent double claim, not a repeat shipment after a crash.',
           },
           {
             text: 'Add `FOR UPDATE` (without SKIP LOCKED) to the SELECT, so the second worker blocks and then claims the next free order.',
-            why: 'Prevents the double claim only if the UPDATE re-checks status, and B waits for A’s whole transaction — two replicas, one worker’s throughput.',
+            why: 'If that SELECT filters for pending rows and the UPDATE is in the same transaction, this can prevent a double claim. But B can wait for A to finish before checking whether row 7 is still pending.',
           },
           {
             text: 'Run the workers under SERIALIZABLE, so concurrent claims never conflict.',
@@ -644,9 +644,10 @@ FROM accounts WHERE id IN (1, 2) ORDER BY id;`,
     ],
     recall: [
       { q: 'What physically happens on an UPDATE in Postgres?', a: 'A new tuple version is written (new xmin, new ctid); the old version gets xmax = updater’s xid and becomes dead after commit. VACUUM reclaims it once no snapshot needs it. HOT updates avoid new index entries when no indexed column changes.' },
-      { q: 'FOR UPDATE vs FOR UPDATE SKIP LOCKED vs NOWAIT?', a: 'FOR UPDATE waits for conflicting locks; SKIP LOCKED silently omits locked rows (queues); NOWAIT raises an error (55P03) immediately instead of waiting.' },
+      { q: 'FOR UPDATE vs FOR UPDATE SKIP LOCKED vs NOWAIT?', a: 'For a conflicting row lock: FOR UPDATE waits, SKIP LOCKED leaves that row out, and NOWAIT reports error 55P03. The usual table locks still apply.' },
       { q: 'Optimistic vs pessimistic locking — when each?', a: 'Pessimistic (FOR UPDATE) for short, high-contention critical sections inside one transaction. Optimistic (version column, compare-and-set, retry on 0 rows) for low contention or long think-time where holding locks is impossible.' },
       { q: 'How do you prevent deadlocks?', a: 'Acquire locks in a consistent global order (e.g. ORDER BY id FOR UPDATE), keep transactions short, touch rows in one statement when possible — and still retry on 40P01.' },
+      { q: 'Why can a job still run twice after a successful database claim?', a: 'The worker can ship the order and crash before recording success. When its lease expires, another worker can retry. Use a stable idempotency key such as job-17 on every attempt, and have the shipping service use it to prevent repeating the shipment.' },
     ],
     transfer: [
       {

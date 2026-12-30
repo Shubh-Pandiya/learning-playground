@@ -43,6 +43,8 @@ Every query runs on a real Postgres 17 (PGlite/WASM in a Web Worker) against sma
 
 `scripts/validate.ts` runs every worked query, build assembly, trap block, exercise solution, starter, judgment pair and plan variant against the same seeded PGlite in Node. It checks that predictions match real results, fix-bug starters actually differ, optimize plans meet their constraints, and the pipeline parser can stage worked queries.
 
+The MVCC lesson uses a two-worker queue example and a crash-recovery recall question. It distinguishes skipping a conflicting row lock from waiting on a table lock, and committing a claim from completing the work. See PostgreSQL's [locking clause](https://www.postgresql.org/docs/18/sql-select.html#SQL-FOR-UPDATE-SHARE) and AWS's [duplicate-delivery guidance for outbox consumers](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html).
+
 ## Learning standard checklist: Advanced SQL
 
 Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but weak or only in some places; `gap` = missing.
