@@ -282,7 +282,7 @@ function RequestPanel({ p, run }: { p: PatternEval; run: number }) {
         {seqs.map((q, i) => {
           const ss = p.steps.filter((s) => s.seq === q);
           return (
-            <motion.span key={q} className="flex items-center gap-1.5" initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.7 }}>
+            <motion.span key={q} className="flex items-center gap-1.5" initial={{ clipPath: 'inset(0 100% 0 0)', x: -8 }} animate={{ clipPath: 'inset(0 0% 0 0)', x: 0 }} transition={{ delay: 0.15 + i * 0.7 }}>
               <ArrowRight size={12} className={i ? 'text-faint' : 'text-accent'} />
               {i > 0 && <span className="text-[10px] text-faint">then</span>}
               {ss.map((s, j) => (
@@ -447,7 +447,7 @@ function Collection({ pk, index, rows, hot, big, trace, run }: { pk: string; ind
               {t && (
                 <motion.span
                   key={run}
-                  className={cn('pointer-events-none absolute inset-0 rounded ring-1', t.kept ? 'bg-ok/25 ring-ok' : 'bg-warn/20 ring-warn/70')}
+                  className={cn('pointer-events-none absolute inset-0 rounded ring-1', t.kept ? 'bg-ok/15 ring-ok' : 'bg-warn/15 ring-warn/70')}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: [0, 1, 0.85] }}
                   transition={{ delay: (t.seq - 1) * 0.7 + 0.45 + Math.min(t.order, 12) * 0.07, duration: 0.5 }}

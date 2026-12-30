@@ -130,7 +130,7 @@ function KNodeImpl({ data, selected }: NodeProps<KFlowNode>) {
         v && RING[v.status],
         selected && 'outline outline-2 outline-offset-2 outline-accent',
         data.fresh && 'animate-pulse-soft shadow-[0_0_0_6px_rgb(var(--c-accent)/0.18)]',
-        data.dim && 'opacity-50',
+        data.dim && 'border-line/60 bg-surface/70 shadow-none',
       )}
     >
       <Handle type="target" position={Position.Left} id="t" className={hcls} />
@@ -142,27 +142,30 @@ function KNodeImpl({ data, selected }: NodeProps<KFlowNode>) {
       )}
       {isGroup && c.consumers > 1 && <span className="absolute -left-2 -top-2 rounded-full bg-ink px-1.5 font-mono text-[10px] font-semibold text-paper">×{c.consumers}</span>}
       {isTopic && <span className="absolute -left-2 -top-2 rounded-full bg-violet px-1.5 font-mono text-[10px] font-semibold text-paper">{c.partitions}p</span>}
-      <div className="flex w-full items-center gap-1.5">
-        <Glyph kind={data.kind} size={26} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-mono text-[11px] font-semibold leading-tight text-ink">{data.label}</div>
-          <div className="truncate font-mono text-[9px] leading-tight text-faint">{def.tech}</div>
+      {/* Dimming fades the body only; the count badges above stay fully opaque so they remain readable. */}
+      <div className={cn('flex w-full flex-col items-center', data.dim && 'opacity-50')}>
+        <div className="flex w-full items-center gap-1.5">
+          <Glyph kind={data.kind} size={26} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-mono text-[11px] font-semibold leading-tight text-ink">{data.label}</div>
+            <div className="truncate font-mono text-[9px] leading-tight text-faint">{def.tech}</div>
+          </div>
         </div>
+        {chips.length > 0 && <Chips items={chips} />}
+        {isTopic && data.parts && <TopicLogs parts={data.parts} />}
+        {isGroup && <Members g={data.group} n={c.consumers} />}
+        {v && v.line && (
+          <div className="mt-1 w-full">
+            {(isGroup || data.kind === 'sink' || producer) && (
+              <div className="h-1 w-full overflow-hidden rounded-full bg-ink/10">
+                <div className={cn('h-full rounded-full transition-all duration-500', LOAD(v.util))} style={{ width: `${Math.min(100, v.util * 100)}%` }} />
+              </div>
+            )}
+            <div className={cn('mt-0.5 truncate text-center font-mono text-[9.5px]', v.status === 'overloaded' || v.status === 'blocked' || v.status === 'wrong' ? 'text-bad' : v.status === 'hot' || v.status === 'degraded' ? 'text-warn' : 'text-muted')}>{v.line}</div>
+            {v.sub && <div className="truncate text-center font-mono text-[9px] text-faint">{v.sub}</div>}
+          </div>
+        )}
       </div>
-      {chips.length > 0 && <Chips items={chips} />}
-      {isTopic && data.parts && <TopicLogs parts={data.parts} />}
-      {isGroup && <Members g={data.group} n={c.consumers} />}
-      {v && v.line && (
-        <div className="mt-1 w-full">
-          {(isGroup || data.kind === 'sink' || producer) && (
-            <div className="h-1 w-full overflow-hidden rounded-full bg-ink/10">
-              <div className={cn('h-full rounded-full transition-all duration-500', LOAD(v.util))} style={{ width: `${Math.min(100, v.util * 100)}%` }} />
-            </div>
-          )}
-          <div className={cn('mt-0.5 truncate text-center font-mono text-[9.5px]', v.status === 'overloaded' || v.status === 'blocked' || v.status === 'wrong' ? 'text-bad' : v.status === 'hot' || v.status === 'degraded' ? 'text-warn' : 'text-muted')}>{v.line}</div>
-          {v.sub && <div className="truncate text-center font-mono text-[9px] text-faint">{v.sub}</div>}
-        </div>
-      )}
     </div>
   );
 }
