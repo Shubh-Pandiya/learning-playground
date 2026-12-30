@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Timer, XCircle } from 'lucide-react';
 import { Button, Callout, Card, Tag } from '@/shared/ui';
 import { RevealButton } from '@/shared/ui/RevealButton';
 import { countWords } from '@/shared/progress/reveal';
+import { clock } from '@/shared/progress/timedRound';
+import { useRoundClock } from '@/shared/progress/useRoundClock';
 import { basicById } from './index';
 import { INTERVIEW_BANK, type InterviewQuestion } from './interviews';
 import { basicPath } from './lesson';
@@ -14,7 +16,6 @@ const base = '/java-spring';
 const BANDS: { id: InterviewQuestion['band']; label: string }[] = [
   { id: '0-2', label: '0–2 years' }, { id: '2-5', label: '2–5 years' }, { id: '5+', label: '5+ years' },
 ];
-const clock = (s: number) => `${Math.floor(Math.abs(s) / 60)}:${String(Math.abs(s) % 60).padStart(2, '0')}`;
 const trackOf = (lesson: string) => basicById(lesson)?.track;
 
 /** A timed, mixed round from the interview bank with key-point feedback (LEARNING_STANDARD.md L9, L3). */
@@ -24,7 +25,6 @@ export function MockInterviewPage() {
   const [band, setBand] = useState<InterviewQuestion['band']>('0-2');
   const [seed, setSeed] = useState<number | null>(null);
   const [startedAt, setStartedAt] = useState(0);
-  const [now, setNow] = useState(0);
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState('');
@@ -36,14 +36,9 @@ export function MockInterviewPage() {
 
   const round = useMemo(() => (seed === null ? [] : pickMock(INTERVIEW_BANK, band, seed, trackOf)), [band, seed]);
   const running = seed !== null && stoppedAt === null;
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, [running]);
 
   const limit = round.length * SECONDS_PER_QUESTION;
-  const elapsed = Math.max(0, Math.round(((stoppedAt ?? now) - startedAt) / 1000));
+  const elapsed = useRoundClock(startedAt, stoppedAt, running);
   const remaining = limit - elapsed;
   const finished = seed !== null && items.length === round.length && round.length > 0;
   const current = round[index];
@@ -51,7 +46,7 @@ export function MockInterviewPage() {
 
   const start = () => {
     const t = Date.now();
-    setSeed(t); setStartedAt(t); setNow(t); setStoppedAt(null); setIndex(0); setAnswer(''); setShown(false); setTicked(new Set()); setItems([]); setSaved(false);
+    setSeed(t); setStartedAt(t); setStoppedAt(null); setIndex(0); setAnswer(''); setShown(false); setTicked(new Set()); setItems([]); setSaved(false);
     requestAnimationFrame(() => heading.current?.focus());
   };
   const next = () => {
