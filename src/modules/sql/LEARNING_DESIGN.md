@@ -58,8 +58,8 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 | L5 | met | Visual query pipeline over real rows next to explanations. |  |
 | L6 | partial | Concrete seeded rows; no everyday analogy or "picture the rows" prompt. | Add a "picture how the rows change" prompt before each concept. |
 | L7 | met | `pages/ConceptPage.tsx:217-218`: predictions feed the visualisation before the reveal. |  |
-| L8 | partial | `pages/ConceptPage.tsx:317`: "Explain it to a junior" exists with no reference comparison. | Add a reference explanation to compare after the learner writes. |
-| L9 | gap | No timed mode. | Add timed query and diagnosis rounds with feedback naming the error type. |
+| L8 | met | `pages/ConceptPage.tsx` Reflect: a written "explain it to a junior" (15+ words) unlocks a reference (problem, how Postgres does it, trap) as a tick list. |  |
+| L9 | met | `pages/Drill.tsx`: optional timed mode (45 s per question, timeouts count as misses); results name each confusion ("picked X when it was Y"), the signals to look for, and link the concept. |  |
 | L10 | met | Real Postgres queries, builder and labs. |  |
 | L11 | partial | Concept text uses terms without first-use definitions. | Define terms (sargable, cardinality, window frame) at first use. |
 | L12 | met | Real queries with immediate results; predict the result table; known SQL error types targeted. |  |

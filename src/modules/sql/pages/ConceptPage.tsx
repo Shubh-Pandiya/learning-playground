@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, ArrowRight, BookOpen, Briefcase, Clock, Cpu, Eye, Hammer, Lightbulb, MessageSquareText, PenLine, Radar, Scale } from 'lucide-react';
 import { Button, buttonClass, Callout, CodeBlock, Tag } from '@/shared/ui';
+import { RevealButton } from '@/shared/ui/RevealButton';
+import { countWords } from '@/shared/progress/reveal';
+import { explainReference } from '../selfCheck';
 import { cn } from '@/shared/cn';
 import type { Concept } from '../types';
 import { CONCEPTS, conceptById } from '../content';
@@ -300,12 +303,22 @@ function Reflect({ c }: { c: Concept }) {
   const transfer = useSql((s) => s.transfer);
   const [shown, setShown] = useState<Record<number, boolean>>({});
   const [tShown, setTShown] = useState<Record<string, boolean>>({});
+  const [tries, setTries] = useState<Record<string, string>>({});
   const [draft, setDraft] = useState(note);
+  const [refShown, setRefShown] = useState(false);
+  const [covered, setCovered] = useState<Set<number>>(new Set());
+  const reference = explainReference(c);
+  const attempt = (key: string, label: string, rows = 2) => (
+    <label className="mt-2 block text-[12px] text-muted">
+      {label}
+      <textarea rows={rows} value={tries[key] ?? ''} onChange={(e) => setTries((t) => ({ ...t, [key]: e.target.value }))} className="mt-1 block w-full rounded-md border border-line bg-paper p-2 text-[13px] text-ink focus:border-accent focus:outline-none" />
+    </label>
+  );
   return (
     <div className="grid gap-6 xl:grid-cols-2">
       <section className="space-y-2">
         <h2 className="text-[15px] font-semibold text-ink">Recall check</h2>
-        <p className="text-[13px] text-muted">Answer out loud or in your head first, then reveal. Retrieval — not re-reading — is what makes it stick.</p>
+        <p className="text-[13px] text-muted">Write your answer from memory first, then reveal. Retrieval, not re-reading, is what makes it stick.</p>
         {c.recall.map((r, i) => (
           <div key={i} className="rounded-lg border border-line bg-surface p-3 text-[13px]">
             <div className="font-medium text-ink">
@@ -316,9 +329,12 @@ function Reflect({ c }: { c: Concept }) {
                 <Md text={r.a} />
               </div>
             ) : (
-              <Button size="xs" variant="ghost" className="mt-1" onClick={() => setShown((s) => ({ ...s, [i]: true }))}>
-                reveal
-              </Button>
+              <div>
+                {attempt(`r${i}`, 'Your answer (stays on this page)')}
+                <RevealButton size="xs" variant="ghost" className="mt-1" words={countWords(tries[`r${i}`] ?? '')} onReveal={() => setShown((s) => ({ ...s, [i]: true }))}>
+                  Reveal the answer
+                </RevealButton>
+              </div>
             )}
           </div>
         ))}
@@ -335,6 +351,28 @@ function Reflect({ c }: { c: Concept }) {
             className="w-full rounded-md border border-line bg-surface p-2.5 text-[13px] text-ink focus:border-accent focus:outline-none"
             placeholder="When I need …, I reach for … because …. Under the hood Postgres …. Watch out for …."
           />
+          {!refShown ? (
+            <RevealButton size="xs" variant="ghost" words={countWords(draft)} onReveal={() => { patch(c.id, { note: draft }); setRefShown(true); }}>
+              Compare with a reference explanation
+            </RevealButton>
+          ) : (
+            <div className="space-y-2 rounded-lg border border-line bg-surface p-3">
+              <p className="text-[12px] text-muted">Tick each part your explanation covered.</p>
+              <ul className="space-y-2">
+                {reference.map((r, k) => (
+                  <li key={r.label}>
+                    <label className="flex gap-2 text-[13px]">
+                      <input type="checkbox" className="mt-1 shrink-0" checked={covered.has(k)} onChange={(e) => setCovered((cur) => { const n = new Set(cur); if (e.target.checked) n.add(k); else n.delete(k); return n; })} />
+                      <span><b className="text-ink">{r.label}.</b> <Md text={r.text} /></span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <p role="status" className="text-[12px] text-muted">
+                {covered.size === reference.length ? 'Your explanation covers all three parts.' : `You covered ${covered.size} of ${reference.length}. Add the missing part to your note in your own words.`}
+              </p>
+            </div>
+          )}
         </section>
         <section className="space-y-2">
           <h2 className="text-[15px] font-semibold text-ink">Transfer: same idea, new problem</h2>
@@ -361,9 +399,12 @@ function Reflect({ c }: { c: Concept }) {
                   )}
                 </div>
               ) : (
-                <Button size="xs" variant="ghost" className="mt-1" onClick={() => setTShown((s) => ({ ...s, [t.id]: true }))}>
-                  I’ve sketched my approach — show one
-                </Button>
+                <div>
+                  {attempt(`t${t.id}`, 'Sketch your approach: which technique, and the query shape', 3)}
+                  <RevealButton size="xs" variant="ghost" className="mt-1" words={countWords(tries[`t${t.id}`] ?? '')} onReveal={() => setTShown((s) => ({ ...s, [t.id]: true }))}>
+                    Compare with one approach
+                  </RevealButton>
+                </div>
               )}
             </div>
           ))}

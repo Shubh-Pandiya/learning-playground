@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
+import { CheckCircle2, RefreshCw, Timer, XCircle } from 'lucide-react';
 import { Button, Callout, ProgressBar, Tag } from '@/shared/ui';
 import { cn } from '@/shared/cn';
 import type { Concept, TransferItem } from '../types';
@@ -9,6 +9,7 @@ import { CONCEPTS, conceptById } from '../content';
 import { trackName } from '../content/tracks';
 import { useSql } from '../store';
 import { Md, PageHeader, shuffle, trackTone } from '../ui/common';
+import { averageSeconds, DRILL_SECONDS, drillMisses, type DrillAnswer } from '../selfCheck';
 
 interface Q {
   concept: Concept;
@@ -17,6 +18,7 @@ interface Q {
 }
 
 const ROUND = 10;
+const TIMEOUT = '__timeout__';
 
 function makeRound(seed: number): Q[] {
   const pool = CONCEPTS.flatMap((c) => c.transfer.map((item) => ({ c, item })));
@@ -46,16 +48,30 @@ export default function Drill() {
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [score, setScore] = useState(0);
+  const [timed, setTimed] = useState(false);
+  const [answers, setAnswers] = useState<DrillAnswer[]>([]);
+  const [left, setLeft] = useState(DRILL_SECONDS);
+  const shownAt = useRef(Date.now());
   const q = round[i];
   const done = i >= round.length;
+  const outOfTime = picked === TIMEOUT;
+
+  useEffect(() => { shownAt.current = Date.now(); setLeft(DRILL_SECONDS); }, [i, seed, timed]);
+  useEffect(() => {
+    if (!timed || picked || done) return;
+    const t = setInterval(() => setLeft(Math.max(0, DRILL_SECONDS - Math.floor((Date.now() - shownAt.current) / 1000))), 250);
+    return () => clearInterval(t);
+  }, [timed, picked, done, i]);
 
   const answer = (id: string) => {
     if (picked) return;
     setPicked(id);
     const ok = id === q.concept.id;
     if (ok) setScore((s) => s + 1);
+    setAnswers((a) => [...a, { conceptId: q.concept.id, pickedId: id === TIMEOUT ? null : id, ms: Date.now() - shownAt.current }]);
     recordDrill(q.concept.id, q.item.id, ok);
   };
+  useEffect(() => { if (timed && left === 0 && !picked && !done) answer(TIMEOUT); });
   const nextQ = () => {
     setPicked(null);
     setI((x) => x + 1);
@@ -65,7 +81,9 @@ export default function Drill() {
     setI(0);
     setScore(0);
     setPicked(null);
+    setAnswers([]);
   };
+  const misses = drillMisses(answers);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -74,11 +92,21 @@ export default function Drill() {
       </PageHeader>
       {!done && q ? (
         <motion.div key={i} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
-          <div className="flex items-center gap-3">
-            <ProgressBar value={i} max={round.length} ariaLabel="Drill progress" size="xs" className="flex-1" />
+          <div className="flex flex-wrap items-center gap-3">
+            <ProgressBar value={i} max={round.length} ariaLabel="Drill progress" size="xs" className="min-w-32 flex-1" />
             <span className="font-mono text-[11px] text-muted">
               {i + 1}/{round.length} · {score} right
             </span>
+            {i === 0 && !picked ? (
+              <label className="flex items-center gap-1.5 text-[12px] text-muted">
+                <input type="checkbox" checked={timed} onChange={(e) => setTimed(e.target.checked)} />
+                Timed: {DRILL_SECONDS} s per question
+              </label>
+            ) : timed ? (
+              <span role="timer" aria-live="off" className={cn('flex items-center gap-1 font-mono text-[13px]', left <= 10 ? 'text-bad' : 'text-ink')}>
+                <Timer className="h-3.5 w-3.5" aria-hidden />{left}s
+              </span>
+            ) : null}
           </div>
           <div className="rounded-xl border border-line bg-surface p-5 text-[15px] leading-relaxed text-ink shadow-paper">
             <Md text={q.item.scenario} />
@@ -109,7 +137,7 @@ export default function Drill() {
           </div>
           {picked && (
             <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
-              <Callout tone={picked === q.concept.id ? 'ok' : 'bad'} title={picked === q.concept.id ? 'Right technique' : `It’s ${q.concept.title}`}>
+              <Callout tone={picked === q.concept.id ? 'ok' : 'bad'} title={picked === q.concept.id ? 'Right technique' : outOfTime ? `Out of time: it’s ${q.concept.title}` : `It’s ${q.concept.title}`}>
                 <div className="mb-1 text-[12px]">
                   Signals:{' '}
                   {q.concept.signals.slice(0, 3).map((s, k) => (
@@ -137,6 +165,24 @@ export default function Drill() {
             {score}/{round.length}
           </div>
           <p className="mt-1 text-sm text-muted">{score >= round.length * 0.8 ? 'Strong recognition. Push on with judgment drills.' : 'Misses show which concepts blur together. Revisit them, then drill again tomorrow.'}</p>
+          {answers.length > 0 && <p className="mt-1 font-mono text-[12px] text-muted">{timed ? 'Timed round · ' : ''}{averageSeconds(answers)} s per question on average</p>}
+          {misses.length > 0 && (
+            <div className="mx-auto mt-4 max-w-xl text-left">
+              <h2 className="text-[13px] font-semibold text-ink">What to fix</h2>
+              <ul className="mt-2 space-y-2">
+                {misses.map((m) => {
+                  const right = conceptById(m.conceptId), wrong = m.pickedId ? conceptById(m.pickedId) : undefined;
+                  return right ? (
+                    <li key={`${m.conceptId}|${m.pickedId}`} className="rounded-lg border border-line p-2.5 text-[12.5px]">
+                      <span className="text-ink">{wrong ? <>You picked <b>{wrong.title}</b> when it was <b>{right.title}</b></> : <>Ran out of time on <b>{right.title}</b></>}{m.count > 1 ? ` (${m.count}×)` : ''}.</span>{' '}
+                      <span className="text-muted">Look for: {right.signals.slice(0, 2).map((x) => x.replace(/[`*]/g, '')).join('; ')}.</span>{' '}
+                      <Link to={`/sql/c/${right.id}`} className="text-accent underline">Revise {right.title}</Link>
+                    </li>
+                  ) : null;
+                })}
+              </ul>
+            </div>
+          )}
           <Button className="mt-4" variant="primary" icon={<RefreshCw className="h-4 w-4" />} onClick={restart}>
             New round
           </Button>

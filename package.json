@@ -31,7 +31,8 @@
     "test:onboarding": "node --experimental-strip-types --test src/shared/progress/streak.test.ts src/app/onboarding.test.ts",
     "test:notfound": "node --experimental-strip-types --test src/shared/ui/closeMatches.test.ts",
     "test:java-mock": "node --experimental-strip-types --test src/modules/java-spring/basics/mock.test.ts",
-    "test:kafka-round": "node --experimental-strip-types --test src/modules/kafka/mockRound.test.ts"
+    "test:kafka-round": "node --experimental-strip-types --test src/modules/kafka/mockRound.test.ts",
+    "test:sql-selfcheck": "node --experimental-strip-types --test src/modules/sql/selfCheck.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
