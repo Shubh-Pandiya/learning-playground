@@ -586,7 +586,7 @@ export const L4: Lesson = {
     {
       title: 'The silent killer: max.poll.interval.ms',
       body: 'If one `poll()` batch takes longer than `max.poll.interval.ms` (5 min) to process, the consumer is considered dead and **evicted**. It rebalances, another member gets the same uncommitted batch and also times out: a rebalance storm with zero progress. Keep `max.poll.records × worst-case processing time` well under the limit.',
-      internals: 'Two liveness checks: the background heartbeat thread (session.timeout.ms, 45 s) detects crashed processes; max.poll.interval.ms detects stuck processing loops.',
+      internals: 'Two liveness checks: missing heartbeats for the session timeout (45 s by default) detect crashed processes; max.poll.interval.ms detects stuck processing loops. Static members (`group.instance.id` set) are the exception: on a poll timeout they stop heartbeating and keep their partitions until the session timeout also expires. Under the classic protocol the session timeout is the client `session.timeout.ms`; under `group.protocol=consumer` it is the broker setting `group.consumer.session.timeout.ms`.',
     },
   ],
   build: {

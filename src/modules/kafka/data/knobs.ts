@@ -270,7 +270,8 @@ export const KNOBS: Knob[] = [
     stops: [0.1, 1, 5, 20, 50, 200],
     unit: 'ms',
     what: 'Average time your code spends per record (DB write, HTTP call…).',
-    how: 'One member processes its partitions sequentially, so its throughput ≈ 1000 / procMs records/s. A batch of `max.poll.records` must finish within `max.poll.interval.ms` (5 min) or the member is evicted and a rebalance starts.',
+    how: 'One member processes its partitions sequentially, so its throughput ≈ 1000 / procMs records/s. A batch of `max.poll.records` must finish before the next `poll()` is due, within `max.poll.interval.ms` (default 5 min). If it does not, an ordinary (dynamic) member leaves the group and a rebalance starts at once. A static member (one with `group.instance.id` set) instead stops heartbeating, and its partitions move only when the session timeout runs out: the client `session.timeout.ms` (default 45 s) under the classic protocol, or the broker `group.consumer.session.timeout.ms` (default 45 s) under `group.protocol=consumer`.',
+    interview: '“A handler is stuck but the process is alive. When do its partitions move?” Dynamic member: as soon as `max.poll.interval.ms` passes. Static member: after the poll timeout plus the session timeout.',
   },
   {
     key: 'commit',
