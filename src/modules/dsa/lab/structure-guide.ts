@@ -110,7 +110,8 @@ export const guides: Record<string, Guide> = {
     'Transpose swaps row and column, not the values themselves.'),
   'hash-map': guide(
     ['A hash maps a key to a bucket; equality confirms the key. Two different keys can share a bucket, so equal hashes are not proof of equal keys.',
-      'This demo chains collisions. Production tables may use probing or other layouts. Keeping the load factor bounded usually involves resizing.'],
+      'This demo chains collisions. Production tables may use probing or other layouts. Keeping the load factor bounded usually involves resizing.',
+      'Worked resize trace (this demo does not resize): start with 4 buckets and double whenever keys would outnumber buckets. Key 5 copies 4 keys into 8 buckets; key 9 copies 8 into 16; key 17 copies 16 into 32. After 17 adds: 17 placements plus 4 + 8 + 16 = 28 copies, about 2.6 steps per add. Each resize copies fewer keys than all the earlier adds together, so copies stay under 2 per key on average. That average is what expected amortized O(1) insertion means, even though the add that triggers a resize costs O(n).'],
     'An array of buckets is only the storage. Lookup is by key, not by position; keys have no required sorted order.',
     'An API gateway stores the current request count for each customer ID.',
     'Use for fast exact lookups without order. Use a balanced search tree for ordered iteration or range queries.',

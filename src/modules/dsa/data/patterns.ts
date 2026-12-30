@@ -97,7 +97,7 @@ def solve(nums):
     name: 'Sliding Window',
     tagline: 'Grow right, shrink left while invalid — a contiguous range in O(n).',
     intuition:
-      'Think of a caterpillar crawling over the array: the head (right) always advances; the tail (left) catches up only when the window breaks a rule. Each index enters and leaves once, so the total work is linear even though the loop looks nested.',
+      'Think of a caterpillar crawling over the array: the head (right) always advances; the tail (left) catches up only when the window breaks a rule. Each index enters and leaves once, so the total work is linear even though the loop looks nested. Picture it as two markers on the array, l and r, with the window being every position from l to r. Moving r adds one element; moving l drops one. Both must move because adding can break the rule (too many distinct letters) and only dropping from the left can fix it. Two flavours: a fixed-width window ("window size k") moves l and r together, one step each; a variable-width window grows r every step and moves l only while the window is invalid.',
     signals: ['"contiguous subarray / substring"', 'longest / shortest / count windows with a property', '"at most k distinct / replacements"', 'window size k'],
     template: `
 def solve(s):
@@ -118,7 +118,7 @@ def solve(s):
     backend: [
       { title: 'Sliding-window rate limiter', detail: 'Count requests in the last 60 s per API key; evict timestamps that fall out of the window before deciding.' },
       { title: 'Anomaly detection on metrics', detail: 'Rolling error-rate / p99 over the last N minutes in a monitoring pipeline.' },
-      { title: 'TCP flow control', detail: 'The sender window advances as acks arrive — literally a sliding window over the byte stream.' },
+      { title: 'TCP flow control', detail: 'The sender may have only a limited range of bytes "in flight" (sent but not yet confirmed). When the receiver acknowledges (ACKs) bytes, the left edge moves forward; the receiver also advertises how much more it can accept, which sets the right edge. The range of allowed bytes slides along the stream like the l..r window.' },
     ],
     selfExplain: ['What exactly makes the window invalid in this problem?', 'Why is the algorithm O(n) even though there is a while inside a for?'],
     distractors: [
