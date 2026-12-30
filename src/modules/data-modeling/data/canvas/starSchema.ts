@@ -5,7 +5,7 @@ const retail: Scenario = {
   id: 'retail-sales',
   title: 'Retail sales star',
   context:
-    'A 300-store retailer has 2M orders (6M order lines) a year. Analysts query **sales_wide**, a one-big-table export with the product, store and customer copied onto every line. Merchandising renames categories and rebrands products every week, and finance now wants shipping revenue. Design the warehouse model: a **star schema** at the right grain.',
+    'A 300-store retailer has 2M orders (6M order lines) a year. Analysts query **sales_wide**, a one-big-table export with the product, store and customer copied onto every line. Merchandising renames categories and rebrands products every week, and finance now wants shipping revenue. First decide what **one row** of the main table stands for; that choice is called the **grain**. One row per order (2M rows) or one row per order line (6M rows, one per product in a basket)? Picture order 1001: three lines and a single $6 shipping fee. If you copy the $6 onto each line and finance sums the lines, it reports $18. Shipping is recorded once per order, so at line grain it must be split across the lines (or kept in an order-level table). Then design the warehouse model: a **star schema**, meaning one central table of measurable events (the fact table) joined to descriptive tables (dimensions) such as product, store, customer and date.',
   paradigm: 'olap',
   attrs: [
     at('order_id', 'id', { doc: 'Order number. Kept in the fact as a degenerate dimension (no dim table of its own).' }),
