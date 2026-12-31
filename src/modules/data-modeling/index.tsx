@@ -5,6 +5,7 @@ import { useDmReport } from './store';
 import { Home } from './pages/Home';
 import { Method } from './pages/Method';
 import { Review } from './pages/Review';
+import { Drill } from './pages/Drill';
 import { TopicPage } from './pages/TopicPage';
 import { DmNotFound } from './pages/NotFound';
 
@@ -36,6 +37,7 @@ export default function DataModelingModule() {
         <Routes>
           <Route index element={<Home />} />
           <Route path="review" element={<Review />} />
+          <Route path="drill" element={<Drill />} />
           <Route path="method" element={<Method />} />
           <Route path="t/:id" element={<TopicPage />} />
           <Route path="t/:id/:mode" element={<TopicPage />} />

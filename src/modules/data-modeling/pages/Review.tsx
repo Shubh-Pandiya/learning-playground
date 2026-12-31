@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Brain, CalendarClock, RefreshCw, Shuffle } from 'lucide-react';
-import { Button, Callout, Tag } from '@/shared/ui';
+import { ArrowLeft, Brain, CalendarClock, RefreshCw, Shuffle, Timer } from 'lucide-react';
+import { Button, buttonClass, Callout, Tag } from '@/shared/ui';
 import type { RecallGrade } from '@/shared/progress';
 import { TOPICS } from '../data/topics';
 import { dueQuestions, useDm } from '../store';
@@ -100,7 +100,10 @@ export function Review() {
               {right}/{answered} right
             </Tag>
           )}
-          <Button size="xs" variant="ghost" className="ml-auto" icon={<Shuffle size={12} />} onClick={again}>
+          <Link to="/data-modeling/drill" className={buttonClass({ size: 'xs', variant: 'secondary', className: 'ml-auto' })}>
+            <Timer size={12} /> Timed round
+          </Link>
+          <Button size="xs" variant="ghost" icon={<Shuffle size={12} />} onClick={again}>
             New set
           </Button>
         </div>

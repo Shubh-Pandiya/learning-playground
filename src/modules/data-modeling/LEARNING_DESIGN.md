@@ -90,8 +90,8 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 | L5 | partial | Animated canvas, but not every step has a caption beside it. | Add a short caption beside each canvas step. |
 | L6 | partial | Concrete scenarios; no everyday analogy or "picture it" prompt per topic. | Add an analogy and a "picture it" prompt before each formal model. |
 | L7 | met | Predictions come before guided reveals. |  |
-| L8 | partial | Judgment labs exist; no own-words explanation with a reference in every topic. | Add a "why this model, what does it cost" box with a reference. |
-| L9 | gap | No timed practice. | Add timed schema-design drills with feedback on missed constraints. |
+| L8 | met | `ui/Brief.tsx` `ExplainBack` (in every Recall): "why this model, what does it cost" in 25+ own words unlocks the key points (from the topic quiz explanations) as a tick list. |  |
+| L9 | met | `pages/Drill.tsx` (`/data-modeling/drill`): 10 interview cues, 30 s each, timeouts count as misses; results name each confusion ("picked X when it was Y"), its cues, and link the topic. |  |
 | L10 | met | Interactive schema building and row-level labs. |  |
 | L11 | partial | Terms appear without first-use definitions. | Define terms (functional dependency, grain, SCD) at first use. |
 | L12 | met | Starts from rows and queries; good vs bad model comparisons (`labs/normalize`). |  |
