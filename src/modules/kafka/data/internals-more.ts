@@ -224,8 +224,8 @@ export const MORE_DIVES: Dive[] = [
       },
       {
         title: 'Record timestamps drive time retention',
-        body: 'With `message.timestamp.type=CreateTime` (the default), the **producer’s clock** sets record timestamps. A producer clock years in the future pins a segment forever, and one in the past gets data deleted early. Guard with `log.message.timestamp.before/after.max.ms` (3.6+), or use `LogAppendTime`.',
-        viz: { kind: 'segments', segments: [{ base: 0, next: 4000 }, { base: 4000, next: 8000, mark: true }, { base: 8000, next: 9000, active: true }], note: 'The marked segment contains one record stamped 2031, so time retention never deletes it.' },
+        body: 'With `message.timestamp.type=CreateTime` (the default), the **producer’s clock** sets record timestamps. Retention deletes a segment based on its newest timestamp, so a clock that is far ahead keeps the segment from expiring, and a clock that is behind gets data deleted early. `message.timestamp.after.max.ms` (3.6+) bounds future timestamps: since Kafka 4.0 its default is 1 hour, so the broker rejects records stamped further ahead. `message.timestamp.before.max.ms` still defaults to unlimited, so past timestamps are accepted unless you set it. Alternatively use `LogAppendTime`, where the broker stamps each record.',
+        viz: { kind: 'segments', segments: [{ base: 0, next: 4000 }, { base: 4000, next: 8000, mark: true }, { base: 8000, next: 9000, active: true }], note: 'The marked segment holds one record stamped 2031 (accepted by a pre-4.0 broker, or with the future bound raised), so time retention will not delete it until 2031.' },
       },
       {
         title: 'Why brokers got fat',

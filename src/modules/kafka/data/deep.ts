@@ -229,7 +229,7 @@ export const DEEP: Record<string, DeepExtra> = {
           ['Sticky (eager)', 'all revoked', 'minimal movement', 'still stop-the-world'],
           ['Cooperative-sticky', 'only moving partitions', 'minimal', 'two rounds; the usual client default choice'],
           ['Static membership', 'none for restarts < session timeout', 'none', 'needs a stable id per pod'],
-          ['KIP-848 consumer protocol', 'per-member, incremental', 'minimal, server-side', 'new default direction (4.0+)'],
+          ['KIP-848 consumer protocol', 'per-member, incremental', 'minimal, server-side', 'GA in 4.0; opt in with group.protocol=consumer (client default is still classic in 4.2)'],
         ],
       },
     ],

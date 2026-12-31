@@ -429,7 +429,7 @@ export const L3: Lesson = {
       title: 'linger.ms trades a little latency for big batches',
       body: '`linger.ms=20` + `batch.size=64KB`: the producer waits up to 20 ms to fill a batch. Batches grow ~10×, requests drop ~10×, and compression works again. Produce p99 goes up by roughly the linger time. That’s fine for analytics, but not for a trading engine.',
       ops: [{ set: ['web', { lingerMs: 20, batchKb: 64 }] }],
-      internals: 'Since Kafka 3.x the default batch.size is 16 KB and linger.ms is 5 ms (KIP-1030). High-throughput producers typically use 64–256 KB and 10–50 ms. `buffer.memory` (32 MB) caps unsent data; when full, `send()` blocks up to max.block.ms.',
+      internals: 'The default batch.size is 16 KB. The default linger.ms is 5 ms since Kafka 4.0 (KIP-1030); before 4.0 it was 0, so older clients send as soon as the sender thread is free. High-throughput producers typically use 64–256 KB and 10–50 ms. `buffer.memory` (32 MB) caps unsent data; when full, `send()` blocks up to max.block.ms.',
       focus: 'web',
     },
   ],
