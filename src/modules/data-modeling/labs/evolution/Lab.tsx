@@ -89,7 +89,7 @@ export default function EvolutionLab({ topic }: { topic: LabTopic }) {
   return (
     <div className="split-pane flex h-full min-h-0">
       {/* left: narration */}
-      <aside className="flex w-[360px] shrink-0 flex-col border-r border-line bg-paper">
+      <aside className="flex w-full lg:w-[360px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="flex border-b border-line">
           {(
             [

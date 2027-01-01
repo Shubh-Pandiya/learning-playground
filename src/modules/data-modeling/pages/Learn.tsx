@@ -74,12 +74,18 @@ export function Learn({ topic }: { topic: CanvasTopic }) {
 
   const answered = answers[step];
   const revealed = !st.predict || answered !== undefined;
+  const predictions = stored?.predictions ?? {};
+  // Steps with a prediction the learner has not answered yet (this visit or a saved earlier one).
+  const skipped = topic.guided.flatMap((g, i) => (g.predict && answers[i] === undefined && !(`g${i}` in predictions) ? [i] : []));
 
   useEffect(() => {
     setGuidedStep(topic.id, step);
-    if (step === n - 1) completeGuided(topic.id);
     setFocusOverride(undefined);
-  }, [step, topic.id, n, setGuidedStep, completeGuided]);
+  }, [step, topic.id, setGuidedStep]);
+
+  useEffect(() => {
+    if (step === n - 1 && skipped.length === 0) completeGuided(topic.id);
+  }, [step, n, skipped.length, topic.id, completeGuided]);
 
   useEffect(() => {
     if (stepper.playing && !revealed) stepper.pause();
@@ -103,13 +109,12 @@ export function Learn({ topic }: { topic: CanvasTopic }) {
 
   const sel = selected ? schema.tables.find((t) => t.id === selected) : undefined;
   const isLast = step === n - 1;
-  const predictions = stored?.predictions ?? {};
   const predRight = Object.values(predictions).filter(Boolean).length;
   const predTotal = Object.keys(predictions).length;
 
   return (
     <div className="split-pane flex h-full min-h-0">
-      <aside className="flex w-[400px] shrink-0 flex-col border-r border-line bg-paper">
+      <aside className="flex w-full lg:w-[400px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="flex border-b border-line">
           {(
             [
@@ -178,7 +183,15 @@ export function Learn({ topic }: { topic: CanvasTopic }) {
                   </span>
                 </Callout>
               )}
-              {isLast && (
+              {isLast && revealed && skipped.length > 0 && (
+                <div role="status" className="rounded-xl border border-warn/40 bg-warn/[0.07] p-3 text-[12.5px] text-muted">
+                  <span className="font-semibold text-ink">Not finished yet.</span> You skipped the prediction on step{skipped.length > 1 ? 's' : ''} {skipped.map((i) => i + 1).join(', ')}. Guessing first is what makes the idea stick.{' '}
+                  <button type="button" className="font-medium text-accent underline" onClick={() => stepper.goTo(skipped[0])}>
+                    Go to step {skipped[0] + 1}
+                  </button>
+                </div>
+              )}
+              {isLast && skipped.length === 0 && (
                 <div className="rounded-xl border border-ok/40 bg-ok/[0.07] p-3">
                   <div className="flex items-center gap-1.5 font-mono text-[12px] font-semibold text-ok">
                     <CheckCircle2 size={14} /> Walkthrough complete
@@ -235,8 +248,26 @@ export function Learn({ topic }: { topic: CanvasTopic }) {
             ← make a prediction to play this step
           </div>
         )}
+        <p className="pointer-events-none absolute bottom-3 left-3 right-14 rounded-lg border border-line bg-surface/95 px-2.5 py-1.5 text-[12px] leading-snug text-muted shadow-paper">
+          <span className="font-mono text-[11px] text-faint">Step {step + 1}/{n} · </span>
+          {!revealed ? (
+            <>This is the model before the step. Predict on the left, then watch it change.</>
+          ) : (
+            <>
+              <span className="font-medium text-ink">{st.title}.</span>{' '}
+              {fresh.length || Object.keys(changed).length
+                ? [
+                    fresh.length ? `New: ${fresh.map((id) => schema.tables.find((t) => t.id === id)?.name ?? id).join(', ')}` : '',
+                    Object.keys(changed).length ? `Changed: ${Object.keys(changed).map((id) => schema.tables.find((t) => t.id === id)?.name ?? id).join(', ')}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join('. ') + '. Highlighted tables show it.'
+                : 'No tables change here; read the numbers in the cost panel.'}
+            </>
+          )}
+        </p>
         {focus && (
-          <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-lg border border-accent/40 bg-surface/95 px-2.5 py-1.5 text-[12px] shadow-paper">
+          <div className="absolute bottom-16 left-3 flex items-center gap-2 rounded-lg border border-accent/40 bg-surface/95 px-2.5 py-1.5 text-[12px] shadow-paper">
             <span className="text-muted">Tracing</span>
             <span className="font-medium text-ink">{ev.impact.reads[focus]?.name}</span>
             <button onClick={() => setFocusOverride(null)} className="text-faint hover:text-ink" aria-label="Stop tracing">
@@ -246,7 +277,7 @@ export function Learn({ topic }: { topic: CanvasTopic }) {
         )}
       </main>
 
-      <aside className="flex w-[340px] shrink-0 flex-col border-l border-line bg-paper">
+      <aside className="flex w-full lg:w-[340px] shrink-0 flex-col border-l border-line bg-paper">
         {sel ? (
           <Inspector key={sel.id} sc={sc} table={sel} impact={ev.impact} verdict={ev.verdicts[sel.id]} editable={false} onClose={() => setSelected(null)} onRemove={() => undefined} />
         ) : (

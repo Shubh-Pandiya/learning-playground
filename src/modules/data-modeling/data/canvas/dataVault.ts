@@ -596,6 +596,12 @@ export const dataVaultTopic: CanvasTopic = {
         'Worse, `sat_invoice` has 7.5M rows for 3M invoices: `SUM(amount)` straight from it counts each invoice ~2.5×. The engine counts joins; this one you must know.',
       ],
       focus: 'revenue',
+      predict: {
+        question: 'The CRM team wants each customer\'s industry. Which table holds it?',
+        options: ['hub_customer', 'link_customer_invoice', 'sat_customer_profile', 'sat_customer_activity'],
+        answer: 2,
+        explain: 'A hub holds only the business key. A link holds only the keys of a pair. Descriptive columns live in satellites, and industry changes slowly, so it sits in the **profile** satellite. That is why every question needs joins.',
+      },
       keyIdea: 'The vault is optimised for loading and auditing, not for querying.',
       goodToKnow: 'A **PIT** (point-in-time) table stores, per hub key and snapshot date, the `load_ts` of each satellite row that was current. A **bridge** table precomputes hub-link-hub paths. Both turn "latest version" logic into plain equi-joins.',
     },

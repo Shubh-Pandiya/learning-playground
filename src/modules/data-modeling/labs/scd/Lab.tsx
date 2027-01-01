@@ -413,7 +413,7 @@ export default function ScdLab({ topic }: { topic: LabTopic }) {
   return (
     <div className="split-pane flex h-full min-h-0">
       {/* left: narration + exercises */}
-      <aside className="flex w-[380px] shrink-0 flex-col border-r border-line bg-paper">
+      <aside className="flex w-full lg:w-[380px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="flex border-b border-line">
           {(
             [
@@ -590,7 +590,7 @@ export default function ScdLab({ topic }: { topic: LabTopic }) {
       </main>
 
       {/* right: reports */}
-      <aside className="flex w-[340px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-paper p-3.5">
+      <aside className="flex w-full lg:w-[340px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-paper p-3.5">
         <div className="flex items-center justify-between">
           <span className="eyebrow">Revenue by {dim}</span>
           <div className="flex rounded border border-line bg-surface p-0.5">

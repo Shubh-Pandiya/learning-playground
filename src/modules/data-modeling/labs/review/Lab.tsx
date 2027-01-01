@@ -92,7 +92,7 @@ export default function ReviewLab({ topic }: { topic: LabTopic }) {
   return (
     <div className="split-pane flex h-full min-h-0">
       {/* ── left: PR + tagging ── */}
-      <aside className="flex w-[370px] shrink-0 flex-col border-r border-line bg-paper">
+      <aside className="flex w-full lg:w-[370px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="border-b border-line p-2">
           <div className="grid grid-cols-5 gap-1 rounded-lg bg-sunken p-1">
             {SCHEMAS.map((s, i) => (

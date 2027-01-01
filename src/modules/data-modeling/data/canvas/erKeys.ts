@@ -43,7 +43,7 @@ const university: Scenario = {
     grain('section_id instructor_id', 26_000, 'teaching assignments'),
   ],
   templates: [
-    tpl('students', 'students', 'entity', 'student_id* student_email^ student_name', 'One row per student. Surrogate PK, email as a UNIQUE candidate key.'),
+    tpl('students', 'students', 'entity', 'student_id* student_email^ student_name', 'One row per student. The PK is a made-up id (a surrogate key); email stays UNIQUE, so it is also a candidate key.'),
     tpl('courses', 'courses', 'entity', 'course_id* course_code course_title credits', 'One row per course in the catalogue.'),
     tpl('sections', 'sections', 'entity', 'section_id* course_id term', 'One offering of a course in a term.'),
     tpl('enrolments', 'enrolments', 'bridge', 'student_id* section_id*^ grade enrolled_at', 'Students N:M sections, with the grade. Extra index on section_id.'),
@@ -138,7 +138,7 @@ const university: Scenario = {
     students: {
       verdict: 'good',
       title: 'students: surrogate key, natural key kept unique',
-      body: '`student_id` is the primary key: meaningless, never changes, 8 bytes. `student_email` is a **candidate key**: still unique (UNIQUE index, used for sign-in), but nothing references it, so a change is a 1-row UPDATE.',
+      body: '`student_id` is the primary key: a **surrogate key**, a number the database makes up. It means nothing, never changes and takes 8 bytes. `student_email` is a **candidate key** (a column that could also identify the row): still unique (UNIQUE index, used for sign-in), but nothing references it, so a change is a 1-row UPDATE.',
       tradeoffs: ['+ stable references', '+ email change touches 1 row', '− one extra column and index'],
     },
     courses: { verdict: 'good', title: 'courses: the catalogue', body: '`course_code` ("CS101") is a natural candidate key; departments renumber courses, so children reference `course_id` instead. Give `course_code` a UNIQUE constraint to keep it a key.' },
@@ -339,10 +339,16 @@ export const erKeysTopic: CanvasTopic = {
       title: 'Resolve N:M with a bridge',
       tag: 'technique',
       body: [
-        'Students N:M sections (a section is a course in one term). Neither side can hold the other: a FK holds one value, a list breaks 1NF. Add **enrolments** keyed by (`student_id`, `section_id`), one row per pair.',
-        'The bridge is an **associative entity**: it carries `grade` and `enrolled_at`, facts that exist only for the pair. `students` loses the list and gains a UNIQUE index on `student_email` for sign-in.',
+        'One student joins many sections, and one section has many students (N:M). A section is a course in one term. Neither table can hold the other: a foreign key (FK) column holds one value, and a list in a column breaks 1NF. Add **enrolments** keyed by (`student_id`, `section_id`), one row per pair.',
+        'This bridge does more than link: it carries `grade` and `enrolled_at`, facts that exist only for the pair. A bridge with its own facts is called an **associative entity**. `students` loses the list and gains a UNIQUE index on `student_email` for sign-in.',
       ],
       ops: [{ remove: 'students_list' }, { add: 'students' }, { add: 'sections' }, { add: 'enrolments' }],
+      predict: {
+        question: '30k students, 20k sections, and each student takes ~40 sections over a degree. How many rows will enrolments hold?',
+        options: ['~30k: one per student', '~1.2M: one per pair that exists', '~600M: every student × every section', '~20k: one per section'],
+        answer: 1,
+        explain: 'A bridge gets a row only for pairs that really exist: 30k × ~40 ≈ **1.2M**, not all 600M possible pairs.',
+      },
       keyIdea: 'N:M is always a table of pairs. If the pair has facts, the bridge holds them.',
       goodToKnow: 'Grain check: enrolments holds ~1.2M rows (30k students × ~40 enrolments over a degree), not 30k × 20k possible pairs. Only pairs that exist get a row.',
     },
@@ -398,7 +404,7 @@ export const erKeysTopic: CanvasTopic = {
       title: 'Surrogate primary key, unique natural key',
       tag: 'technique',
       body: [
-        'Reference the **surrogate** `student_id`: meaningless, immutable, 8 bytes. Keep `student_email` as a **candidate key** on `students` only, with a UNIQUE index so sign-in is a seek and duplicates are rejected.',
+        'Point to `student_id`, the **surrogate key**: a number the database makes up. It means nothing, never changes and takes 8 bytes. Keep `student_email` as a **candidate key** on `students` only, with a UNIQUE index so sign-in is a seek and duplicates are rejected.',
         'Same for courses: `course_code` ("CS101" renumbered to "COMP1010") is UNIQUE on `courses`; children hold `course_id`. Composite natural keys like (course_code, term, section_no) are fine as UNIQUE constraints but expensive as FKs: three columns copied into every child.',
       ],
       ops: [{ remove: 'enrolments_email' }],

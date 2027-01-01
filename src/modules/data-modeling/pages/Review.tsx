@@ -86,7 +86,7 @@ export function Review() {
           <Brain size={22} className="text-accent" /> Interleaved review
         </h1>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-muted">
-          Questions from different topics, shuffled together, so you practise <em>choosing</em> the technique (normalize? SCD2? bridge table? partition key?), not just recalling it.
+          Questions from different topics, shuffled together, so you practise <em>choosing</em> the technique (split the table? keep history rows? add a bridge table? pick a partition key?), not just recalling it.
           Rate your confidence honestly: a lucky guess comes back sooner.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -165,7 +165,7 @@ export default function DynamoTab({ topic, active }: { topic: LabTopic; active: 
         </div>
       </main>
 
-      <aside className="flex w-[340px] shrink-0 flex-col border-l border-line bg-paper">
+      <aside className="flex w-full lg:w-[340px] shrink-0 flex-col border-l border-line bg-paper">
         <LatestChange changes={lab.changes} />
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
           <section className="space-y-3">

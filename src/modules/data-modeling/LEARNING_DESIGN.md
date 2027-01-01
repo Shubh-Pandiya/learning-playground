@@ -87,7 +87,7 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 | L2 | met | SM-2 reviews; due cards reported to home (`store.ts:185`). |  |
 | L3 | met | Review interleaves topics. |  |
 | L4 | met | Learn, Build, Challenge with hints fading from three to two. |  |
-| L5 | partial | Animated canvas, but not every step has a caption beside it. | Add a short caption beside each canvas step. |
+| L5 | met | Every walkthrough step captions the canvas with the step number, title and the tables it adds or changes (`pages/Learn.tsx`). |  |
 | L6 | partial | Concrete scenarios; no everyday analogy or "picture it" prompt per topic. | Add an analogy and a "picture it" prompt before each formal model. |
 | L7 | met | Predictions come before guided reveals. |  |
 | L8 | met | `ui/Brief.tsx` `ExplainBack` (in every Recall): "why this model, what does it cost" in 25+ own words unlocks the key points (from the topic quiz explanations) as a tick list. |  |

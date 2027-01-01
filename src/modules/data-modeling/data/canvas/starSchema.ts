@@ -5,7 +5,7 @@ const retail: Scenario = {
   id: 'retail-sales',
   title: 'Retail sales star',
   context:
-    'A 300-store retailer has 2M orders (6M order lines) a year. Analysts query **sales_wide**, a one-big-table export with the product, store and customer copied onto every line. Merchandising renames categories and rebrands products every week, and finance now wants shipping revenue. First decide what **one row** of the main table stands for; that choice is called the **grain**. One row per order (2M rows) or one row per order line (6M rows, one per product in a basket)? Picture order 1001: three lines and a single $6 shipping fee. If you copy the $6 onto each line and finance sums the lines, it reports $18. Shipping is recorded once per order, so at line grain it must be split across the lines (or kept in an order-level table). Then design the warehouse model: a **star schema**, meaning one central table of measurable events (the fact table) joined to descriptive tables (dimensions) such as product, store, customer and date.',
+    'A 300-store retailer has 2M orders (6M order lines) a year. Analysts query **sales_wide**: one big exported table with the product, store and customer copied onto every line. Merchandising renames categories and rebrands products every week. Finance now wants shipping revenue. First decide what **one row** of the main table stands for; that choice is called the **grain**. One row per order (2M rows) or one row per order line (6M rows, one per product in a basket)? Picture order 1001: three lines and a single $6 shipping fee. If you copy the $6 onto each line and finance sums the lines, it reports $18. Shipping is recorded once per order, so at line grain it must be split across the lines (or kept in an order-level table). Then design the warehouse model: a **star schema**. It has one central table of things you count or add up (the fact table). Around it sit tables that describe them (dimensions), such as product, store, customer and date.',
   paradigm: 'olap',
   attrs: [
     at('order_id', 'id', { doc: 'Order number. Kept in the fact as a degenerate dimension (no dim table of its own).' }),
@@ -186,7 +186,7 @@ const retail: Scenario = {
       body: 'Keyed by the surrogate `product_sk`; the SKU is a normal attribute. Category is flattened in (denormalised on purpose): renaming a category touches ~250 dimension rows, nothing in the 6M-row fact.',
     },
     dim_store: { verdict: 'good', title: 'dim_store', body: 'City and region live here, so "by region" is one join from the fact.' },
-    dim_customer: { verdict: 'good', title: 'dim_customer', body: 'Segment changes touch 1 row (Type 1 here; Type 2 history is a later topic, and the reason the surrogate key exists).' },
+    dim_customer: { verdict: 'good', title: 'dim_customer', body: 'Segment changes touch 1 row. Here a change simply overwrites the old value (SCD Type 1). Keeping old values as extra rows (SCD Type 2, one row per version) comes in a later topic, and it is the reason the surrogate key exists.' },
     fact_orders: {
       verdict: 'wrong',
       title: 'Wrong grain: one row per order',
@@ -208,7 +208,7 @@ const retail: Scenario = {
     fact_sales_nk: {
       verdict: 'wrong',
       title: 'Fact joined on the natural key',
-      body: 'The SKU looks stable until the source recycles it, two systems disagree, or you start keeping product history (SCD2): then one SKU matches several dimension rows and every join fans out.',
+      body: 'The SKU looks stable until the source recycles it, two systems disagree, or you start keeping product history (SCD Type 2: a new dimension row for each version). Then one SKU matches several dimension rows, and every join returns several rows where you expected one (a fan-out).',
       instead: 'Store product_sk, looked up from the SKU when the line is loaded.',
     },
     dim_category: {
@@ -430,7 +430,7 @@ export const starSchemaTopic: CanvasTopic = {
       title: 'Steps 1 and 2: business process, then grain',
       tag: 'technique',
       body: [
-        'Kimball step 1: the **business process** is retail sales. Step 2, before any column: **declare the grain**, a sentence saying what one fact row is.',
+        'Kimball\'s four steps are the standard recipe for a star. Step 1: name the **business process**, here retail sales. Step 2, before any column: **declare the grain**, a sentence saying what one fact row is.',
         'Choose the **atomic** grain the source captures: one row per **order line**, key (`order_id`, `line_no`). Coarser grains can be rolled up from it; a finer one can never be recovered.',
         '`fact_sales` holds keys to its dimensions and the measures true at that grain. (We will come back to shipping.)',
       ],
@@ -452,6 +452,12 @@ export const starSchemaTopic: CanvasTopic = {
         '`dim_date` is a generated table, 3,650 rows for 10 years, carrying month, weekday and holiday flags so nobody recomputes calendars in SQL.',
       ],
       ops: [{ add: 'dim_date' }, { add: 'dim_product' }, { add: 'dim_store' }, { add: 'dim_customer' }, { remove: 'sales_wide' }],
+      predict: {
+        question: 'Analysts want to compare holiday and normal days. Where should is_holiday live?',
+        options: ['On fact_sales, one value per line', 'On dim_date, one value per day', 'On dim_store', 'Computed in every query'],
+        answer: 1,
+        explain: 'A holiday describes the **day**, not the sale. In `dim_date` it is one column on ~3,650 rows. On the fact it would repeat on every line and adding it would mean a 6M-row backfill.',
+      },
       focus: 'rev-cat-month',
       goodToKnow: 'Watch the writes: a category rename drops from ~30k rows to ~250 (the products in it, inside a 50k-row dimension). The fact is not touched at all.',
     },

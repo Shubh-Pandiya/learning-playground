@@ -217,7 +217,7 @@ export default function TenancyLab({ topic }: { topic: LabTopic }) {
   return (
     <div className="split-pane flex h-full min-h-0">
       {/* ───────── left ───────── */}
-      <aside className="flex w-[400px] shrink-0 flex-col border-r border-line bg-paper">
+      <aside className="flex w-full lg:w-[400px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="flex border-b border-line">
           {(
             [

@@ -224,7 +224,7 @@ export function Workbench({ topic, mode }: { topic: CanvasTopic; mode: 'build' |
 
   return (
     <div className="split-pane flex h-full min-h-0">
-      <aside className="flex w-[268px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
+      <aside className="flex w-full lg:w-[268px] shrink-0 flex-col overflow-y-auto border-r border-line bg-paper p-3.5">
         <div className="eyebrow">{mode === 'build' ? 'Scenario' : 'Transfer challenge · new domain'}</div>
         <h2 className="mt-1 font-mono text-[15px] font-semibold leading-snug">{sc.title}</h2>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
@@ -314,7 +314,7 @@ export function Workbench({ topic, mode }: { topic: CanvasTopic; mode: 'build' |
         )}
       </main>
 
-      <aside className="flex w-[360px] shrink-0 flex-col border-l border-line bg-paper">
+      <aside className="flex w-full lg:w-[360px] shrink-0 flex-col border-l border-line bg-paper">
         {sel ? (
           <div className="flex min-h-0 flex-1 flex-col">
             {log[0]?.subject === sel.id && (

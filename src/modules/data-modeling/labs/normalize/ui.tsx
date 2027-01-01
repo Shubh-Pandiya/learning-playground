@@ -13,7 +13,7 @@ import { analyzeNF, laneKind, lanesFor, NF_LABEL, showVal, type FD, type NF, typ
 export function Shell({ header, footer, left, center }: { header: ReactNode; footer: ReactNode; left: ReactNode; center: ReactNode }) {
   return (
     <div className="split-pane flex h-full min-h-0">
-      <aside className="flex w-[390px] shrink-0 flex-col border-r border-line bg-paper">
+      <aside className="flex w-full lg:w-[390px] shrink-0 flex-col border-r border-line bg-paper">
         {header}
         <div tabIndex={0} role="region" aria-label="Lesson content" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">{left}</div>
         {footer}

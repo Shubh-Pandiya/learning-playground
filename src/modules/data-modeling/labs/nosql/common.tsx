@@ -126,7 +126,7 @@ export function Walkthrough<S>({
   const answered = answers[step];
   const revealed = !st.predict || answered !== undefined;
   return (
-    <aside className="flex w-[380px] shrink-0 flex-col border-r border-line bg-paper">
+    <aside className="flex w-full lg:w-[380px] shrink-0 flex-col border-r border-line bg-paper">
       <div tabIndex={0} role="region" aria-label="Lesson content" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
         <div className="flex flex-wrap gap-1">
           {steps.map((s, i) => (

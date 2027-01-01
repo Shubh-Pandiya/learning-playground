@@ -252,7 +252,7 @@ export const normalizationTopic: CanvasTopic = {
     'A column holds comma-separated ids',
   ],
   learn: [
-    "Find each column's determinant and split tables by key",
+    "Find what decides each column's value (its determinant) and split tables by key",
     'Explain 1NF, 2NF, 3NF in terms of update, insert and delete anomalies',
     'Tell a deliberate snapshot (price paid) from accidental duplication',
     'Measure the cost of normalising: joins per query and the indexes they need',
@@ -297,6 +297,12 @@ export const normalizationTopic: CanvasTopic = {
         'Move them into `products`, keyed by `product_id`. The sheet keeps `product_id` as a foreign key.',
       ],
       ops: [{ add: 'products' }, { copy: 'category_name', to: 'products' }, { drop: 'product_name', from: 'order_sheet' }, { drop: 'list_price', from: 'order_sheet' }, { drop: 'category_id', from: 'order_sheet' }, { drop: 'category_name', from: 'order_sheet' }],
+      predict: {
+        question: 'The key is (order_id, product_id). Which column is decided by product_id alone, so it should move to products?',
+        options: ['qty', 'unit_price (the price paid on this line)', 'list_price', 'order_id'],
+        answer: 2,
+        explain: '`list_price` is the same on every line of that product, so it describes the product. `qty` and `unit_price` describe this product **in this order**: they need the whole key and stay on the line.',
+      },
       keyIdea: '2NF: every non-key column depends on the whole key.',
       goodToKnow: '`products` still holds `category_name`, which depends on `category_id`, not on the product. Watch its badge: 2NF, not 3NF. We fix it in two steps.',
     },
@@ -304,15 +310,15 @@ export const normalizationTopic: CanvasTopic = {
       title: 'Same move for order-level columns',
       tag: 'technique',
       body: [
-        "`order_date` and the customer depend on `order_id` alone. Move them into `orders`. What remains on the line is (`order_id`, `product_id`, `qty`, `unit_price`): the classic **order_lines** bridge that resolves orders N:M products.",
-        "`unit_price` stays on the line on purpose: it is the price **paid**, a fact about this sale. `list_price` is today's price. Same shape, different determinant.",
+        "`order_date` and the customer depend on `order_id` alone. Move them into `orders`. What remains on the line is (`order_id`, `product_id`, `qty`, `unit_price`): the classic **order_lines** bridge table. It links orders and products, because one order holds many products and one product appears in many orders (N:M).",
+        "`unit_price` stays on the line on purpose: it is the price **paid**, a fact about this sale. `list_price` is today's price. The columns look alike, but a different key decides each one.",
       ],
       ops: [{ add: 'orders' }, { copy: 'customer_name', to: 'orders' }, { copy: 'customer_email', to: 'orders' }, { copy: 'customer_city', to: 'orders' }, { remove: 'order_sheet' }, { add: 'order_lines' }],
       predict: {
         question: 'Customer columns now sit in orders (2M rows). When Asha moves, how many rows change?',
         options: ['1', 'About 10: one per order she placed', 'About 30', '2M'],
         answer: 1,
-        explain: 'Better than 30, but still ~10 (2M orders ÷ 200k customers). `orders` is in 2NF but has a **transitive** dependency: order → customer_id → city.',
+        explain: 'Better than 30, but still ~10 (2M orders ÷ 200k customers). `orders` is in 2NF, but the city depends on the customer, not on the order. A column that depends on the key only through another column is a **transitive** dependency: order → customer_id → city.',
       },
     },
     {
