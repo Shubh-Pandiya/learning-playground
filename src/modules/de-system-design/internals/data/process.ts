@@ -30,6 +30,7 @@ const FLINK: Internals = {
       options: [
         { label: 'HashMap (heap)', effect: 'Fastest access, state is Java objects; limited by heap and GC pauses; full snapshots.', when: 'Small state (≤ a few GB per TaskManager).' },
         { label: 'RocksDB (embedded)', effect: 'State on local SSD, TBs possible, incremental checkpoints; each access serializes, ~2–10× slower than heap.', when: 'Large keyed state, long windows, joins, dedup over days.' },
+        { label: 'ForSt (disaggregated, Flink 2.0+, experimental)', effect: 'State lives in object storage (S3/HDFS) with local disk only as a cache; reads are asynchronous so the operator keeps working while a remote read is in flight. Restores and rescales skip the big state download, at the cost of remote-read latency.', when: 'Very large state on Kubernetes where local disk or recovery time is the limit; small state is still faster on HashMap or RocksDB.' },
       ],
     },
     {
@@ -69,11 +70,12 @@ const FLINK: Internals = {
     { name: 'Idle partition freezes watermarks', symptom: 'One Kafka partition gets no traffic; the job’s watermark stops and no window ever fires.', fix: '`withIdleness(1 min)`, or fewer partitions than active producers.' },
     { name: 'Kafka transaction timeout', symptom: 'After a long outage, the recovered job’s pre-committed transactions were aborted by the broker: data lost.', fix: 'Sink `transaction.timeout.ms` > checkpoint interval + max recovery time, and ≤ broker `transaction.max.timeout.ms` (default 15 min, often raised).' },
   ],
-  numbers: ['Checkpoint every 10–60 s typical', 'Throughput: ~10k–100k+ events/s per slot for simple ops', 'Latency: milliseconds (at-least-once) to the checkpoint interval (2PC sinks)', 'Network buffer 32 KB; key groups = maxParallelism (≥128)', 'RocksDB state: TBs per job with incremental checkpoints'],
+  numbers: ['Checkpoint every 10–60 s typical', 'Throughput: ~10k–100k+ events/s per slot for simple ops', 'Latency: milliseconds (at-least-once) to the checkpoint interval (2PC sinks)', 'Network buffer 32 KB; key groups = maxParallelism (≥128)', 'RocksDB state: TBs per job with incremental checkpoints', 'Flink 2.0 ForSt: state in object storage, restore time no longer grows with state size (experimental)'],
   interview: [
     { q: 'Explain how Flink achieves end-to-end exactly-once.', a: 'Sources record their offsets in state. The coordinator injects a numbered barrier into every source; each operator waits until it has the barrier from all inputs (alignment), snapshots its state and forwards the barrier. When every task has acknowledged, the checkpoint (offsets + state) is a consistent cut. Sinks take part via two-phase commit: pre-commit on the barrier, commit when the checkpoint completes. On failure everything restores to the last checkpoint, sources rewind, uncommitted transactions are aborted. Internal state is exactly-once; the output is only exactly-once with a transactional or idempotent sink.' },
     { q: 'What is a watermark and what happens to a late event?', a: 'A watermark W(t) is the operator’s assertion that it has seen all events with timestamp ≤ t, usually `max_event_time − bound`. Windows fire when the watermark passes their end. An event older than the current watermark is late: within `allowedLateness` it updates the window and re-emits a result; beyond it, it is dropped or routed to a side output for a correction job. The bound trades latency for completeness.' },
     { q: 'Checkpoint vs savepoint?', a: 'Checkpoints are automatic, frequent, owned by Flink and optimized for recovery (incremental, may be in a native format). Savepoints are user-triggered, portable snapshots used for upgrades, rescaling, migrations and A/B of code versions; you restore a new job version from a savepoint. Stable operator `uid`s are what make state mappable across versions.' },
+    { q: 'A job has 30 TB of RocksDB state and every restore takes 40 minutes. What can you change?', a: 'The 40 minutes is mostly downloading state to local disk before processing can resume. First, cheap steps: keep incremental checkpoints on, turn on task-local recovery so a restarted task on the same machine reuses its local copy, and set TTL on state that should expire. Second, in Flink 2.0+ consider the **ForSt** backend: state stays in object storage and the job reads it on demand with a local cache, so recovery does not wait for a full download. The trade is slower per-key reads (remote I/O hidden by asynchronous state access), and ForSt is still marked experimental, so load-test it on the real job before switching.' },
   ],
   lab: 'flink',
   kafka: true,
@@ -109,6 +111,7 @@ const SPARK_SS: Internals = {
         { label: 'Default (ASAP)', effect: 'Lowest latency, ~seconds; one small commit per batch, so many small files.', when: 'Low-latency pipelines into Kafka or a KV store.' },
         { label: 'ProcessingTime (1–5 min)', effect: 'Fewer, larger commits and files; latency ≈ interval + batch time.', when: 'Lakehouse ingestion (Delta/Iceberg) where minutes are fine.' },
         { label: 'AvailableNow', effect: 'Processes the backlog then stops: streaming semantics with batch cost.', when: 'Hourly/daily incremental jobs scheduled by Airflow.' },
+        { label: 'Real-time (Spark 4.1+)', effect: 'Long-running tasks, one per input partition, process each record as it arrives, so latency drops from the ~100 ms micro-batch floor to a few ms. The trigger duration (default 5 min) now mainly sets how often progress is checkpointed.', when: 'Fraud checks and alerts that need ms latency. Started with stateless queries only; check the docs for which stateful operators your version supports.' },
       ],
     },
     {
@@ -128,7 +131,7 @@ const SPARK_SS: Internals = {
     },
   ],
   implementations: [
-    { name: 'Apache Spark', how: 'Micro-batch engine with Kafka, file and rate sources, Delta/Iceberg/Kafka/foreachBatch sinks, RocksDB state store since 3.2, `dropDuplicatesWithinWatermark` since 3.5.' },
+    { name: 'Apache Spark', how: 'Micro-batch engine with Kafka, file and rate sources, Delta/Iceberg/Kafka/foreachBatch sinks, RocksDB state store since 3.2, `dropDuplicatesWithinWatermark` since 3.5, `transformWithState` (timers, TTL, value/list/map state; replaces `flatMapGroupsWithState`) since 4.0, and Real-time Mode since 4.1.' },
     { name: 'Databricks', how: 'Adds Auto Loader (`cloudFiles`) for incremental file ingest, RocksDB changelog checkpointing, and declarative pipelines (formerly Delta Live Tables) that manage checkpoints and retries.' },
     { name: 'AWS Glue / EMR streaming', how: 'Managed Spark clusters running Structured Streaming jobs against Kinesis/MSK with checkpoints on S3.' },
   ],
@@ -139,10 +142,10 @@ const SPARK_SS: Internals = {
     { name: 'Falling behind', symptom: 'Batch duration exceeds the trigger interval; latency grows and Kafka lag climbs.', fix: 'More executors/partitions, cap `maxOffsetsPerTrigger`, fix skew, simplify the batch.' },
     { name: 'Checkpoint incompatible after a change', symptom: 'Changing the aggregation keys or shuffle partitions makes the query fail to restart from its checkpoint.', fix: 'Plan state-compatible changes; otherwise start a new checkpoint and backfill from the source.' },
   ],
-  numbers: ['Latency: ~1 s to minutes (trigger + batch time)', 'Default `spark.sql.shuffle.partitions` = 200, fixed per checkpoint', 'Typical lakehouse triggers: 1–5 min', 'Checkpoint retains ~100 recent batches by default (`minBatchesToRetain`)'],
+  numbers: ['Latency: ~1 s to minutes (trigger + batch time); a few ms in Real-time Mode (Spark 4.1+)', 'Default `spark.sql.shuffle.partitions` = 200, fixed per checkpoint', 'Typical lakehouse triggers: 1–5 min', 'Checkpoint retains ~100 recent batches by default (`minBatchesToRetain`)'],
   interview: [
     { q: 'How does Structured Streaming give exactly-once output?', a: 'Three pieces: replayable sources (Kafka offsets), a write-ahead offset log so a re-run of batch N reads exactly the same data, and idempotent sinks keyed by batch id (Delta/Iceberg record which batches committed; foreachBatch can MERGE or use txnVersion). State is versioned per batch, so a re-run starts from the same state version. Commit log entries mark completion.' },
-    { q: 'Spark Structured Streaming or Flink?', a: 'Spark SS when latency of seconds to minutes is fine, the team already runs Spark for batch, and the main sink is a lakehouse table: one engine, one API, AvailableNow for incremental batch. Flink when you need millisecond to sub-second latency, very large keyed state, complex event-time logic (session windows, timers, CEP) or per-record processing. Both give exactly-once with the right sinks.' },
+    { q: 'Spark Structured Streaming or Flink?', a: 'Spark SS when latency of seconds to minutes is fine, the team already runs Spark for batch, and the main sink is a lakehouse table: one engine, one API, AvailableNow for incremental batch. Flink when you need very large keyed state, complex event-time logic (session windows, timers, CEP) or low latency on stateful work. Since Spark 4.1, Real-time Mode also gives millisecond latency for stateless pipelines (filter, enrich, route), so latency alone no longer forces Flink; check which stateful operators your Spark version supports in that mode. Both give exactly-once with the right sinks.' },
   ],
   kafka: true,
 };
