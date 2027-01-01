@@ -134,8 +134,8 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 | L5 | partial | Animated dataflow; captions are not beside every step. | Add a caption beside each dataflow step. |
 | L6 | partial | Concrete scenarios; no analogy or "picture it" prompt per unit. | Add an analogy and a "picture the data moving" prompt per pattern. |
 | L7 | met | Incident prediction comes before outcomes. |  |
-| L8 | partial | ADR practice exists; no own-words rationale in every pattern. | Add a required rationale with a reference comparison per pattern. |
-| L9 | partial | Incident drills give feedback; no timer. | Add a timed mode to drills with missed-item feedback. |
+| L8 | met | Every pattern's Recall tab ends with "Explain it to a teammate": 25+ words unlock the key points as a self-check list (`pages/Learn.tsx`, `shared/ui/ExplainBack.tsx`); ADR practice adds written rationale. |  |
+| L9 | met | `/de-system-design/drill`: 10 interview cues, 30 s each, named confusions with Revise links (`shared/ui/CueDrill.tsx`). |  |
 | L10 | met | Interactive builds and labs (`/de-system-design/inside/:kind?tab=lab`). |  |
 | L11 | partial | Internals text is dense with undefined terms. | Add first-use definitions across pattern and internals text. |
 | L12 | partial | Failure injection exists; late-data, replay and backfill simulations only in some patterns. | Add a late-data, replay or backfill control to each pattern. |

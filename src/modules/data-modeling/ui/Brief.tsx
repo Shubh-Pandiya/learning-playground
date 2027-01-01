@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { Building2, CheckCircle2 } from 'lucide-react';
 import { Tag } from '@/shared/ui';
-import { RevealButton } from '@/shared/ui/RevealButton';
-import { countWords } from '@/shared/progress/reveal';
-import { explainPoints } from '../practice';
+import { explainPoints } from '@/shared/progress/cueRound';
+import { ExplainBack } from '@/shared/ui/ExplainBack';
 import { useDm } from '../store';
 import type { Topic } from '../types';
 import { QuizCard } from './Quiz';
@@ -65,49 +63,14 @@ export function Recall({ topic }: { topic: Topic }) {
       {topic.quiz.map((q) => (
         <QuizCard key={q.id} item={q} onGraded={(g) => grade(q.id, g)} />
       ))}
-      <ExplainBack key={topic.id} topic={topic} />
+      <ExplainBack
+        key={topic.id}
+        title="Explain it to a teammate"
+        prompt="Why would you choose this model, and what does it cost you? Use one concrete row or query as your example."
+        placeholder="I'd model it this way because… For example, a row like… The cost is…"
+        points={explainPoints(topic.quiz)}
+        renderText={(t) => <Rich text={t} />}
+      />
     </div>
-  );
-}
-
-/** "Why this model, and what does it cost?" in the learner's words, then a reference (LEARNING_STANDARD.md L8). Not saved. */
-function ExplainBack({ topic }: { topic: Topic }) {
-  const [text, setText] = useState('');
-  const [shown, setShown] = useState(false);
-  const [said, setSaid] = useState<Set<number>>(new Set());
-  const points = explainPoints(topic.quiz);
-  if (!points.length) return null;
-  return (
-    <section className="space-y-2 rounded-xl border border-line bg-surface p-3">
-      <div className="eyebrow">Explain it to a teammate</div>
-      {!shown ? (
-        <>
-          <label className="block text-[12.5px] leading-relaxed text-muted">
-            Why would you choose this model, and what does it cost you? Use one concrete row or query as your example.
-            <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="I'd model it this way because… For example, a row like… The cost is…" className="mt-1 block w-full resize-y rounded-lg border border-line bg-paper p-2 text-[12.5px] leading-relaxed text-ink focus:border-accent" />
-          </label>
-          <RevealButton size="xs" variant="secondary" words={countWords(text)} min={25} onReveal={() => setShown(true)}>
-            Compare with the key points
-          </RevealButton>
-        </>
-      ) : (
-        <>
-          <p className="text-[12px] text-muted">Tick each point your explanation included.</p>
-          <ul className="space-y-1.5">
-            {points.map((p, k) => (
-              <li key={p}>
-                <label className="flex gap-2 text-[12.5px] leading-relaxed">
-                  <input type="checkbox" className="mt-1 shrink-0" checked={said.has(k)} onChange={(e) => setSaid((cur) => { const n = new Set(cur); if (e.target.checked) n.add(k); else n.delete(k); return n; })} />
-                  <span><Rich text={p} /></span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          <p role="status" className="text-[12px] text-muted">
-            {said.size === points.length ? 'You covered every key point.' : `You covered ${said.size} of ${points.length}. Explain the missing ones out loud, then try again tomorrow.`}
-          </p>
-        </>
-      )}
-    </section>
   );
 }

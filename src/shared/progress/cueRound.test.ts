@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cueMisses, explainPoints, makeCueRound } from './practice.ts';
+import { cueMisses, explainPoints, makeCueRound } from './cueRound.ts';
 
 test('explain points take the first sentence of each why, without repeats', () => {
   const pts = explainPoints([
@@ -35,4 +35,14 @@ test('misses name the confusion and count timeouts', () => {
     { topicId: 'a', pickedId: 'b', ms: 1 },
     { topicId: 'c', pickedId: null, ms: 30000 },
   ]), [{ topicId: 'a', pickedId: 'b', count: 2 }, { topicId: 'c', pickedId: null, count: 1 }]);
+});
+
+test('every course that uses cue rounds gives each unit a cue no other unit shares', async () => {
+  const { PATTERNS } = await import('../../modules/de-system-design/data/patterns/index.ts');
+  for (const p of PATTERNS) assert.ok(p.signals.length, `${p.id} has no signals`);
+  for (const c of makeCueRound(PATTERNS, 7, PATTERNS.length)) {
+    assert.equal(c.optionIds.length, 4);
+    assert.equal(c.optionIds.filter((id) => PATTERNS.find((p) => p.id === id)!.signals.includes(c.signal)).length, 1, c.signal);
+  }
+  assert.ok(explainPoints(PATTERNS[0].quiz).length >= 2);
 });

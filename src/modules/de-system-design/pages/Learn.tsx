@@ -10,6 +10,8 @@ import { guidedFrame } from '../engine/graph';
 import { ChangeCard } from '../ui/ChangeLog';
 import { simulate } from '../engine/simulate';
 import { useDesd } from '../store';
+import { explainPoints } from '@/shared/progress/cueRound';
+import { ExplainBack } from '@/shared/ui/ExplainBack';
 import type { Graph, Pattern, StepTag, Verdict } from '../types';
 import { Canvas } from '../ui/Canvas';
 import { Inspector } from '../ui/Inspector';
@@ -55,12 +57,19 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
   const optOrder = useOptionOrder(`${p.id}:${step}`, st.predict?.options.length ?? 0);
   const revealed = !st.predict || answered !== undefined;
 
+  const savedPredictions = stored?.predictions ?? {};
+  // Steps with a prediction the learner has not answered yet (this visit or a saved earlier one).
+  const skipped = p.guided.flatMap((g, i) => (g.predict && answers[i] === undefined && !(i in savedPredictions) ? [i] : []));
+
   useEffect(() => {
     setGuidedStep(p.id, step);
-    if (step === p.guided.length - 1) completeGuided(p.id);
     setChaos({});
     setTrafficOverride(null);
-  }, [step, p.id, p.guided.length, setGuidedStep, completeGuided]);
+  }, [step, p.id, setGuidedStep]);
+
+  useEffect(() => {
+    if (step === p.guided.length - 1 && skipped.length === 0) completeGuided(p.id);
+  }, [step, p.guided.length, skipped.length, p.id, completeGuided]);
 
   // Don't auto-advance past an unanswered prediction.
   useEffect(() => {
@@ -223,7 +232,15 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
                   </span>
                 </Callout>
               )}
-              {isLast && (
+              {isLast && revealed && skipped.length > 0 && (
+                <div role="status" className="rounded-xl border border-warn/40 bg-warn/[0.07] p-3 text-[12.5px] text-muted">
+                  <span className="font-semibold text-ink">Not finished yet.</span> You skipped the prediction on step{skipped.length > 1 ? 's' : ''} {skipped.map((i) => i + 1).join(', ')}. Guessing first is what makes the idea stick.{' '}
+                  <button type="button" className="font-medium text-accent underline" onClick={() => stepper.goTo(skipped[0])}>
+                    Go to step {skipped[0] + 1}
+                  </button>
+                </div>
+              )}
+              {isLast && skipped.length === 0 && (
                 <div className="rounded-xl border border-ok/40 bg-ok/[0.07] p-3">
                   <div className="flex items-center gap-1.5 font-mono text-[12px] font-semibold text-ok">
                     <CheckCircle2 size={14} /> Walkthrough complete
@@ -293,6 +310,14 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
             {p.quiz.map((q) => (
               <QuizCard key={q.id} item={q} onGraded={(g) => grade(q.id, g)} />
             ))}
+            <ExplainBack
+              key={p.id}
+              title="Explain it to a teammate"
+              prompt="Why does this pattern fit, and what does it cost you? Name one failure it protects against, with a number (rate, delay or size)."
+              placeholder="I'd use it because… It protects against… The cost is…"
+              points={explainPoints(p.quiz)}
+              renderText={(t) => <Rich text={t} />}
+            />
           </div>
         )}
       </aside>

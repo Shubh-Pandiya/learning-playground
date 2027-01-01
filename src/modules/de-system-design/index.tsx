@@ -6,6 +6,7 @@ import { Home } from './pages/Home';
 import { Method } from './pages/Method';
 import { PatternPage } from './pages/PatternPage';
 import { Review } from './pages/Review';
+import { Drill } from './pages/Drill';
 import { Inside } from './pages/Inside';
 import { Practice } from './pages/Practice';
 import { DesignReview } from './pages/DesignReview';
@@ -41,6 +42,7 @@ export default function DeSystemDesignModule() {
         <Routes>
           <Route index element={<Home />} />
           <Route path="review" element={<Review />} />
+          <Route path="drill" element={<Drill />} />
           <Route path="method" element={<Method />} />
           <Route path="inside" element={<Inside />} />
           <Route path="inside/:kind" element={<Inside />} />
