@@ -19,7 +19,8 @@ import { Capabilities, MetricStrip } from '../ui/Metrics';
 import { QuizCard } from '../ui/Quiz';
 import { Rich } from '../ui/Rich';
 import { TrafficBar } from '../ui/TrafficBar';
-import { ChaosBar, ChaosResultCard } from '../ui/ChaosBar';
+import { ChaosBar, ChaosResultCard, DataIncidents } from '../ui/ChaosBar';
+import { chaosDef } from '../engine/chaos';
 import { freshTarget } from '../ui/Metrics';
 import { runChaos } from '../engine/chaos';
 
@@ -110,6 +111,21 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
   const nameOf = (id: string) => byId.get(id)?.label ?? (byId.get(id) ? COMPONENTS[byId.get(id)!.kind].name : id);
   const sel = selected ? byId.get(selected) : undefined;
   const isLast = step === p.guided.length - 1;
+
+  /** One line beside the canvas saying what this step shows (LEARNING_STANDARD.md L5). */
+  const caption = useMemo(() => {
+    if (!revealed) return 'This is the design before the step. Predict on the left, then watch it change.';
+    const prevNodes = step > 0 ? guidedFrame(p, step - 1, true).graph.nodes : [];
+    const prevName = (id: string) => { const n = prevNodes.find((x) => x.id === id); return n ? n.label ?? COMPONENTS[n.kind].name : id; };
+    const parts = [
+      frame.added.length ? `Added: ${frame.added.map(nameOf).join(', ')}` : '',
+      frame.removed.length ? `Removed: ${frame.removed.map(prevName).join(', ')}` : '',
+      st.kill?.length ? `Killed: ${st.kill.map(nameOf).join(', ')}` : '',
+      frame.chaos ? `Incident: ${chaosDef(frame.chaos).name}` : '',
+      frame.traffic !== 1 ? `Traffic ×${frame.traffic}` : '',
+    ].filter(Boolean);
+    return parts.length ? `${parts.join('. ')}. Highlighted parts show it.` : 'Nothing is added here; read the numbers and the red or green parts.';
+  }, [revealed, step, p, frame, st]);
   const predictions = stored?.predictions ?? {};
   const predRight = Object.values(predictions).filter(Boolean).length;
   const predTotal = Object.keys(predictions).length;
@@ -123,7 +139,7 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
   return (
     <div className="split-pane flex h-full min-h-0">
       {/* left: narration */}
-      <aside className="flex w-[400px] shrink-0 flex-col border-r border-line bg-paper">
+      <aside className="flex w-full lg:w-[400px] shrink-0 flex-col border-r border-line bg-paper">
         <div className="flex border-b border-line">
           {(
             [
@@ -240,6 +256,7 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
                   </button>
                 </div>
               )}
+              {isLast && revealed && <DataIncidents key={p.id} graph={graph} wl={wl} onHighlight={setHot} onResult={(_, __, right) => recordChaos(right)} />}
               {isLast && skipped.length === 0 && (
                 <div className="rounded-xl border border-ok/40 bg-ok/[0.07] p-3">
                   <div className="flex items-center gap-1.5 font-mono text-[12px] font-semibold text-ok">
@@ -356,13 +373,16 @@ export function Learn({ pattern: p }: { pattern: Pattern }) {
             ← make a prediction to play this step
           </div>
         )}
-        {!sel && revealed && (
-          <div className="pointer-events-none absolute right-3 top-[76px] font-mono text-[10.5px] text-faint">click a component to inspect, look inside, or kill it</div>
-        )}
+        <p className="pointer-events-none absolute bottom-16 left-3 max-w-[min(440px,calc(100%-3.75rem))] lg:bottom-auto lg:top-[76px] rounded-lg border border-line bg-surface/95 px-2.5 py-1.5 text-[12px] leading-snug text-muted shadow-paper lg:max-w-[45%]">
+          <span className="font-mono text-[11px] text-faint">Step {step + 1}/{p.guided.length} · </span>
+          {revealed && <span className="font-medium text-ink">{st.title}. </span>}
+          {caption}
+          {!sel && revealed && <span className="mt-0.5 block font-mono text-[10.5px] text-faint">Click a component to inspect, look inside, or kill it.</span>}
+        </p>
       </main>
 
       {/* right: inspector / capabilities */}
-      <aside tabIndex={0} aria-label="Side panel" className="flex w-[330px] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper p-3.5">
+      <aside tabIndex={0} aria-label="Side panel" className="flex w-full lg:w-[330px] shrink-0 flex-col overflow-y-auto border-l border-line bg-paper p-3.5">
         {sel ? (
           <>
             <div className="mb-2 flex items-center justify-between">

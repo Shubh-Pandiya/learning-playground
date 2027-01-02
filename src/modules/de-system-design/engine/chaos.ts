@@ -67,6 +67,13 @@ export const CHAOS: ChaosDef[] = [
     question: 'The source is unreachable for 2 hours, then recovers. What happens?',
   },
   {
+    id: 'backfill',
+    name: 'Backfill after a logic fix',
+    icon: 'History',
+    blurb: 'A bug in the revenue logic is fixed. The last 90 days must be re-computed from the raw events (a **backfill**: re-running old dates through the pipeline).',
+    question: 'You re-run the last 90 days through the fixed logic. What happens to the numbers?',
+  },
+  {
     id: 'smallfiles',
     name: 'Small-files explosion',
     icon: 'Files',
@@ -259,6 +266,59 @@ function replay(ctx: Ctx): Finding[] {
   return out;
 }
 
+const LAKE: ComponentKind[] = ['lakehouse', 'object-store', 'raw-files'];
+
+/** Node ids reachable downstream of `from` (inclusive). */
+function reach(ctx: Ctx, from: string[]): Set<string> {
+  const seen = new Set(from);
+  const q = [...from];
+  while (q.length) for (const e of ctx.out.get(q.pop()!) ?? []) if (!seen.has(e.to)) { seen.add(e.to); q.push(e.to); }
+  return seen;
+}
+
+/** Re-run old dates through fixed logic: needs raw history upstream of the last processor, and an output that overwrites instead of appending. */
+function backfill(ctx: Ctx): Finding[] {
+  const out: Finding[] = [];
+  for (const p of ctx.paths) {
+    let lastProc = -1;
+    p.forEach((id, i) => { if (F(ctx, id).role === 'process') lastProc = i; });
+    if (lastProc < 0) {
+      out.push({ o: 'absorbed', at: p[p.length - 1], why: 'The logic runs at query time over raw rows, so fixing the query fixes every past day at once.' });
+      continue;
+    }
+    const upstream = p.slice(0, lastProc);
+    const proc = p[lastProc];
+    // Raw history: on this path before the processor, or on a side branch fed from it (e.g. the log also lands in a raw lake).
+    const downstream = reach(ctx, [proc]);
+    // A full-history table that a stream job lands events in (e.g. Iceberg) can be re-read as a bounded source.
+    const landed = (id: string) => LAKE.includes(K(ctx, id)) && (ctx.inn.get(id) ?? []).some((e) => isStreamProc(ctx.byId.get(e.from)!));
+    const archived = upstream.find((id) => F(ctx, id).replay === 'full') ?? [...reach(ctx, upstream)].find((id) => F(ctx, id).replay === 'full' && !downstream.has(id));
+    const snapshot = F(ctx, p[0]).durable && upstream.some((id) => K(ctx, id) === 'cdc');
+    const full = archived ?? (snapshot ? undefined : [...downstream].find(landed));
+    const log = upstream.find((id) => F(ctx, id).replay === 'log');
+    if (!full && snapshot) {
+      out.push({ o: 'delayed', at: proc, why: `The source database still holds the current rows, so you re-snapshot it through CDC and rebuild. Current state comes out right; older in-between values are only as good as what was kept.` });
+      continue;
+    }
+    if (!full && !log) {
+      out.push({ o: 'wrong', at: proc, why: `Nothing before ${name(ctx, proc)} keeps the raw history, so there is nothing to re-run. The wrong numbers for past days stay wrong.` });
+      continue;
+    }
+    if (!full) {
+      out.push({ o: 'wrong', at: log, why: `${name(ctx, log!)} only keeps a few days of records (its retention), and no raw archive exists. You can fix the last week; older days stay wrong because their raw events are gone.` });
+      continue;
+    }
+    const after = p.slice(lastProc);
+    const dup = after.find((id) => F(ctx, id).rerunDups || (F(ctx, id).role === 'store' && F(ctx, id).sink === 'append'));
+    if (dup && !after.some((id) => F(ctx, id).dedup)) {
+      out.push({ o: 'wrong', at: dup, why: `${name(ctx, dup)} appends, so the re-run adds the 90 days on top of the old rows. Those days are now counted twice.` });
+      continue;
+    }
+    out.push({ o: 'delayed', at: proc, why: `${name(ctx, full)} keeps the full raw history, so you re-run ${name(ctx, proc)} over each old date with the fixed logic and overwrite (or merge) its output. The numbers are right once the backfill finishes.` });
+  }
+  return out;
+}
+
 function outage(ctx: Ctx): Finding[] {
   const airflow = controlled(ctx, 'airflow');
   const out: Finding[] = [];
@@ -328,6 +388,7 @@ const NONE: Record<ChaosId, string> = {
   replay: 'Replays have nowhere to double-count.',
   outage: 'The pipeline catches up when the source recovers.',
   smallfiles: 'Writers here commit large batches; no small-file buildup.',
+  backfill: 'Nothing here needs re-computing.',
 };
 
 export function runChaos(g: Graph, wl: Workload, id: ChaosId): ChaosResult {
@@ -340,6 +401,7 @@ export function runChaos(g: Graph, wl: Workload, id: ChaosId): ChaosResult {
     : id === 'crash' ? crash(ctx)
     : id === 'replay' ? replay(ctx)
     : id === 'outage' ? outage(ctx)
+    : id === 'backfill' ? backfill(ctx)
     : smallfiles(ctx, g, wl);
   return combine(found, NONE[id]);
 }

@@ -24,7 +24,7 @@ export const req = {
     R('fresh', `Data visible to consumers within ${dur(sec)}`, { type: 'freshness', lte: sec }, hint),
   throughput: (eps: number, unit = 'records', hint = 'Find the bottleneck: the node that turns red first when you raise volume.') =>
     R('tput', `Sustain ${eps.toLocaleString()} ${unit}/s without falling behind`, { type: 'throughput', gte: eps }, hint),
-  exactlyOnce: (hint = 'Retries and replays will happen. Something must deduplicate by key, or write transactionally/idempotently.') =>
+  exactlyOnce: (hint = 'Retries and replays will happen. Something must drop repeats by key (deduplicate), or write so that a repeat does no harm: all-or-nothing (transactional) or overwrite-by-key (idempotent: writing the same record twice leaves one copy).') =>
     R('eo', 'Every record counted exactly once (retries, replays and restarts included)', { type: 'exactlyOnce' }, hint),
   noLoss: (hint = 'Anything holding data only in memory, or dropping it under load, loses records. Put something durable first.') =>
     R('noloss', 'No acknowledged record is ever lost', { type: 'noLoss' }, hint),
@@ -61,7 +61,7 @@ export const W = {
   },
   dualWrite: {
     why: 'Writing to the DB and then publishing an event from app code is two non-atomic writes. A crash or timeout between them leaves the DB and the stream permanently disagreeing.',
-    instead: 'Change data capture from the DB’s write-ahead log (Debezium), or a transactional outbox table read by CDC.',
+    instead: 'Change data capture (CDC): a tool such as Debezium reads the database’s own change log (the write-ahead log, where every committed change is recorded first) and turns each change into an event. Or write the event into an outbox table in the same transaction as the data, and let CDC publish it.',
   },
   fullDump: {
     why: 'A nightly `SELECT *` of every table scans the production primary (hurting customers), takes hours as tables grow, misses deletes and intermediate updates, and gives you day-old data.',
@@ -85,7 +85,7 @@ export const W = {
   },
   tinyWriter: {
     why: 'Writing one object per event creates millions of tiny files: S3 PUT and listing costs explode and query engines spend minutes just planning the scan.',
-    instead: 'Buffer in a log and let the stream processor commit batched files every minute or so, plus compaction.',
+    instead: 'Buffer in a log and let the stream processor commit batched files every minute or so. Add compaction: a background job that merges many small files into a few large ones.',
   },
   memBuffer: {
     why: 'Buffering events in application memory before shipping them means every deploy, crash or OOM silently drops up to a minute of data, and nothing can be replayed.',

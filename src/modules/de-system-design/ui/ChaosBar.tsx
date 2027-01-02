@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Clock, Copy, FileWarning, Files, Flame, Skull, Sparkles, Unplug, X, type LucideIcon } from 'lucide-react';
+import { Clock, Copy, FileWarning, Files, History, Flame, Skull, Sparkles, Unplug, X, type LucideIcon } from 'lucide-react';
 import { cn } from '@/shared/cn';
 import { Button, Callout } from '@/shared/ui';
 import { CHAOS, OUTCOMES, chaosDef, outcomeLabel, runChaos, type ChaosResult } from '../engine/chaos';
 import type { ChaosId, Graph, OutcomeKey, Workload } from '../types';
 import { Rich } from './Rich';
 
-export const CHAOS_ICON: Record<string, LucideIcon> = { Clock, FileWarning, Flame, Skull, Copy, Unplug, Files };
+export const CHAOS_ICON: Record<string, LucideIcon> = { Clock, FileWarning, Flame, Skull, Copy, Unplug, Files, History };
 
 const OUTCOME_TONE: Record<OutcomeKey, 'ok' | 'info' | 'warn' | 'bad'> = Object.fromEntries(OUTCOMES.map((o) => [o.key, o.tone])) as Record<OutcomeKey, 'ok' | 'info' | 'warn' | 'bad'>;
 
@@ -132,5 +132,60 @@ export function ChaosBar({ graph, wl, onResult, onHighlight }: ChaosBarProps) {
         </div>
       )}
     </div>
+  );
+}
+
+const DATA_INCIDENTS: ChaosId[] = ['late', 'replay', 'backfill'];
+
+/**
+ * Late data, replays and backfills on the finished design (LEARNING_STANDARD.md L12): pick one,
+ * predict the outcome, then see what this design does and where.
+ */
+export function DataIncidents({ graph, wl, onResult, onHighlight }: ChaosBarProps) {
+  const [pick, setPick] = useState<ChaosId | null>(null);
+  const [res, setRes] = useState<{ r: ChaosResult; guess: OutcomeKey } | null>(null);
+  const choose = (id: ChaosId) => {
+    setPick(id);
+    setRes(null);
+    onHighlight?.([]);
+  };
+  const predict = (guess: OutcomeKey) => {
+    if (!pick) return;
+    const r = runChaos(graph, wl, pick);
+    setRes({ r, guess });
+    onHighlight?.(r.hot);
+    onResult?.(pick, r, guess === r.outcome);
+  };
+  return (
+    <section aria-label="Data incidents" className="space-y-2 rounded-xl border border-line bg-surface p-3">
+      <div className="eyebrow">Stress-test the finished design</div>
+      <p className="text-[12px] text-muted">Pick a data incident, predict what happens, then see where it shows up.</p>
+      <div className="flex flex-wrap gap-1.5">
+        {DATA_INCIDENTS.map((id) => {
+          const c = chaosDef(id);
+          const Icon = CHAOS_ICON[c.icon] ?? Sparkles;
+          return (
+            <Button key={id} size="xs" variant="secondary" active={pick === id} icon={<Icon size={12} />} aria-pressed={pick === id} onClick={() => choose(id)}>
+              {c.name}
+            </Button>
+          );
+        })}
+      </div>
+      {pick && (
+        <div className="space-y-2">
+          <p className="text-[12px] leading-snug text-muted">
+            <Rich text={chaosDef(pick).blurb} />
+          </p>
+          {res ? (
+            <ChaosResultCard id={pick} r={res.r} guess={res.guess} />
+          ) : (
+            <>
+              <p className="text-[12.5px] font-semibold">{chaosDef(pick).question}</p>
+              <OutcomePicker onPick={predict} />
+            </>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

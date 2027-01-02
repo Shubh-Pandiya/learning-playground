@@ -28,7 +28,7 @@ export const exactlyOnce: Pattern = {
       'A payments company shows every merchant their revenue today, live, in the merchant app. 40,000 payment events/s at peak. Producers retry on timeouts, consumers restart during deploys, and the numbers are money: a duplicate is a support ticket and a refund dispute.',
     workload: { eps: 40000, unit: 'payment', dup: 0.01 },
     requirements: [
-      req.exactlyOnce('Duplicates arrive (producer retries) and restarts re-read data. Deduplicate in a stateful processor, or write idempotently.'),
+      req.exactlyOnce('Duplicates arrive (producer retries) and restarts re-read data. Drop repeats in a processor that remembers the ids it has seen, or write idempotently (writing the same record twice leaves one copy).'),
       req.noLoss(),
       req.fresh(10, 'Merchants expect seconds, not an hourly batch.'),
       req.throughput(40000, 'payments'),
@@ -302,7 +302,7 @@ export const lateData: Pattern = {
       tag: 'technique',
       body: [
         'Replace the job with **Flink** in event-time mode. Each source partition tracks the largest event time so far and emits a **watermark** = max − 10 min, a claim that “events older than this should not arrive any more”. A downstream operator uses the **lowest** watermark it receives from upstream.',
-        'The window [10:00, 11:00) fires when the watermark passes 11:00. Events from slightly out-of-order phones (within 10 minutes) are already inside, and nothing is misattributed: a 23:50 lesson goes to yesterday, whenever it arrives.',
+        'The window [10:00, 11:00) fires (closes and emits its result) when the watermark passes 11:00. Events from slightly out-of-order phones (within 10 minutes) are already inside, and nothing is misattributed: a 23:50 lesson goes to yesterday, whenever it arrives.',
       ],
       add: ['flink'],
       remove: ['pt'],
@@ -313,7 +313,7 @@ export const lateData: Pattern = {
         answer: 1,
         explain: 'Watermarks advance with event time, not the wall clock. When every partition has seen 11:10 or later, the minimum watermark passes 11:00 and the window fires. One idle partition holds everything back, which is why Flink has `withIdleness()`.',
       },
-      keyIdea: 'A watermark is a heuristic, not a guarantee. A longer delay buys completeness and costs latency.',
+      keyIdea: 'A watermark is a best guess, not a promise. A longer delay catches more late events, but results arrive later.',
     },
     {
       title: 'Allowed lateness: update instead of drop',

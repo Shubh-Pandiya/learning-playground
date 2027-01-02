@@ -33,7 +33,8 @@
     "test:java-mock": "node --experimental-strip-types --test src/modules/java-spring/basics/mock.test.ts",
     "test:kafka-round": "node --experimental-strip-types --test src/modules/kafka/mockRound.test.ts",
     "test:sql-selfcheck": "node --experimental-strip-types --test src/modules/sql/selfCheck.test.ts",
-    "test:cue-round": "node --experimental-strip-types --test src/shared/progress/cueRound.test.ts"
+    "test:cue-round": "node --experimental-strip-types --test src/shared/progress/cueRound.test.ts",
+    "test:desd-chaos": "jiti src/modules/de-system-design/engine/chaos.test.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

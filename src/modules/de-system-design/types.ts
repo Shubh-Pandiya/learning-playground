@@ -178,7 +178,7 @@ export interface RefEdge {
   hideWhen?: string | string[];
 }
 
-export type ChaosId = 'late' | 'schema' | 'skew' | 'crash' | 'replay' | 'outage' | 'smallfiles';
+export type ChaosId = 'late' | 'schema' | 'skew' | 'crash' | 'replay' | 'outage' | 'smallfiles' | 'backfill';
 
 export type OutcomeKey = 'absorbed' | 'delayed' | 'wrong' | 'broken' | 'lost';
 

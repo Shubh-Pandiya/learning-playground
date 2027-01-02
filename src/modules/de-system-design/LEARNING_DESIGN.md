@@ -131,11 +131,11 @@ Audited 2026-12-28. `met` = in essentially every lesson; `partial` = present but
 | L2 | met | SM-2 reviews; due cards reported to home (`store.ts`). |  |
 | L3 | met | Review mixes patterns. |  |
 | L4 | met | Learn, Build, Challenge with fading hints. |  |
-| L5 | partial | Animated dataflow; captions are not beside every step. | Add a caption beside each dataflow step. |
+| L5 | met | Every walkthrough step captions the canvas: step, title, and what was added, removed, killed or injected (`pages/Learn.tsx`). |  |
 | L6 | partial | Concrete scenarios; no analogy or "picture it" prompt per unit. | Add an analogy and a "picture the data moving" prompt per pattern. |
 | L7 | met | Incident prediction comes before outcomes. |  |
 | L8 | met | Every pattern's Recall tab ends with "Explain it to a teammate": 25+ words unlock the key points as a self-check list (`pages/Learn.tsx`, `shared/ui/ExplainBack.tsx`); ADR practice adds written rationale. |  |
 | L9 | met | `/de-system-design/drill`: 10 interview cues, 30 s each, named confusions with Revise links (`shared/ui/CueDrill.tsx`). |  |
 | L10 | met | Interactive builds and labs (`/de-system-design/inside/:kind?tab=lab`). |  |
 | L11 | partial | Internals text is dense with undefined terms. | Add first-use definitions across pattern and internals text. |
-| L12 | partial | Failure injection exists; late-data, replay and backfill simulations only in some patterns. | Add a late-data, replay or backfill control to each pattern. |
+| L12 | met | Chaos menu on every canvas, plus a predict-first "Stress-test the finished design" card (late data, duplicate replay, backfill after a logic fix) on the last step of every pattern (`ui/ChaosBar.tsx` `DataIncidents`, `engine/chaos.ts` `backfill`, tested in `engine/chaos.test.ts`). |  |

@@ -110,7 +110,7 @@ function Detail({ kind }: { kind: ComponentKind }) {
   const tab = q.get('tab');
   return (
     <div className="split-pane flex h-full min-h-0">
-      <aside className="hidden w-[230px] shrink-0 overflow-y-auto border-r border-line bg-paper p-3 md:block">
+      <aside className="hidden w-full lg:w-[230px] shrink-0 overflow-y-auto border-r border-line bg-paper p-3 md:block">
         <Link to="/de-system-design/inside" className="mb-2 inline-flex items-center gap-1 font-mono text-[12px] text-faint hover:text-ink">
           <ArrowLeft size={13} /> All components
         </Link>
